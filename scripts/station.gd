@@ -23,6 +23,7 @@ var ship_interior_refs: Dictionary = {}
 var pad_marker: Marker3D
 var gangway: BoardingGangway  # null when the old procedural hub is in use
 var city_boxes: Array[PackedFloat32Array] = []
+var heightmap: StationHeightmap
 var _walk_bodies: Array[StaticBody3D] = []
 
 
@@ -57,6 +58,7 @@ func _ready() -> void:
 	ship_upgrades = result.get("ship_upgrades", {})
 	ship_interior_refs = result.get("ship_interior_refs", {})
 	city_boxes = result.get("city_boxes", city_boxes)
+	heightmap = result["heightmap"]
 	gangway = result.get("gangway", null)
 	if parked_ship != null:
 		_build_pad_marker()

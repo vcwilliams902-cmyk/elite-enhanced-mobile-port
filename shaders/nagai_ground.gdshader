@@ -11,6 +11,15 @@ uniform vec3 shadow_tint : source_color = vec3(0.20, 0.30, 0.56);
 uniform float cylinder_radial_light = 0.36;
 uniform vec2 snap_resolution = vec2(640.0, 480.0);
 uniform float snap_strength : hint_range(0.0, 1.0) = 0.0;
+// Per-pixel land colour for the wild ground: height above the sea and steepness are worked out here, from
+// local_pos, so the colour bands follow the real surface instead of one colour per mesh cell.
+uniform float z0_m = -13200.0;
+uniform float z1_m = 12200.0;
+uniform float sea_m = 110.0;
+// Land cover, one texel per quarter of a terrain cell (see StationCover): R = code / 255.
+// 0 bare land, 1 wheat, 2 barley, 3 maize, 4 ploughed earth, 6 woodland.
+uniform sampler2D cover_tex : filter_nearest, repeat_disable;
+uniform bool has_cover = false;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -22,6 +31,50 @@ float ground_hash(ivec2 c) {
 	h = (h ^ (h >> 13u)) * 1274126177u;
 	h = h ^ (h >> 16u);
 	return float(h & 0xffffu) / 65535.0;
+}
+
+float value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 w = f * f * (3.0 - 2.0 * f);
+	float a = ground_hash(ivec2(i));
+	float b = ground_hash(ivec2(i + vec2(1.0, 0.0)));
+	float c = ground_hash(ivec2(i + vec2(0.0, 1.0)));
+	float d = ground_hash(ivec2(i + vec2(1.0, 1.0)));
+	return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+// Nagai palette, sRGB values; converted to linear for the shading.
+vec3 lin(vec3 c) {
+	return pow(c, vec3(2.2));
+}
+
+vec3 wild_colour(float h, float slope, vec2 surf_m) {
+	// Edges wander by a few metres, so the bands look painted rather than contoured
+	float wob = (value_noise(surf_m / 55.0) - 0.5) * 14.0;
+	float hh = h + wob;
+	if (slope + (value_noise(surf_m / 40.0 + 7.0) - 0.5) * 4.0 > 20.0) {
+		return lin(vec3(0.62, 0.54, 0.44));  // steep ground is rock
+	}
+	if (hh < sea_m - 12.0) return lin(vec3(0.08, 0.34, 0.48));
+	if (hh < sea_m + 10.0) return lin(vec3(0.92, 0.85, 0.68));
+	if (hh < sea_m + 75.0) return lin(vec3(0.28, 0.55, 0.30));
+	if (hh < sea_m + 165.0) return lin(vec3(0.48, 0.54, 0.34));
+	return lin(vec3(0.62, 0.54, 0.44));
+}
+
+vec3 crop_colour(int code, vec2 surf_m) {
+	// Rows run round the ring, at fixed steps along the axis, so they line up with the ring grid
+	float row = step(0.5, fract(surf_m.y / 6.5));
+	float dab = value_noise(surf_m / 3.0);
+	if (code == 6) {
+		return lin(vec3(0.12, 0.38, 0.20)) * (0.88 + 0.24 * dab);
+	}
+	vec3 c = lin(vec3(0.87, 0.75, 0.38));
+	if (code == 2) c = lin(vec3(0.66, 0.72, 0.34));
+	if (code == 3) c = lin(vec3(0.26, 0.52, 0.20));
+	if (code == 4) c = lin(vec3(0.48, 0.36, 0.24));
+	return c * mix(0.90, 1.06, row) * (0.94 + 0.12 * dab);
 }
 
 void vertex() {
@@ -39,10 +92,25 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = COLOR.rgb;
 	// Seamless cylindrical surface coordinates in metres: arc length around Z and axial Z.
 	float angle = atan(local_pos.y, local_pos.x);
 	vec2 surf_m = vec2(angle * radius_m, local_pos.z);
+	vec3 col = COLOR.rgb;
+	if (is_urban < 0.5) {
+		float h = radius_m - length(local_pos.xy);
+		vec3 outward = normalize(vec3(local_pos.xy, 0.0));
+		float slope = degrees(acos(clamp(abs(dot(normalize(local_normal), outward)), 0.0, 1.0)));
+		col = wild_colour(h, slope, surf_m);
+		if (has_cover) {
+			ivec2 sz = textureSize(cover_tex, 0);
+			float u01 = fract(angle / 6.283185307 + 1.0);
+			float t = clamp((local_pos.z - z0_m) / (z1_m - z0_m), 0.0, 0.99999);
+			int code = int(texelFetch(cover_tex, ivec2(clamp(int(u01 * float(sz.x)), 0, sz.x - 1), clamp(int(t * float(sz.y)), 0, sz.y - 1)), 0).r * 255.0 + 0.5);
+			if (code != 0 && h >= sea_m - 4.0) {
+				col = crop_colour(code, surf_m);
+			}
+		}
+	}
 
 	vec3 view_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 world_pos = (MODEL_MATRIX * vec4(local_pos, 1.0)).xyz;

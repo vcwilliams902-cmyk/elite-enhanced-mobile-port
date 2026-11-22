@@ -82,7 +82,7 @@ func _build_station() -> void:
 	_build_window_banks()
 	_build_stationary_docking_hub(st_tint)
 	StationPort.build_drum_part(spinning_drum)
-	flight_volume = StationFlightVolume.new(42)
+	flight_volume = StationFlightVolume.new()
 
 
 func _apply_hull_materials(node: Node, mat_map: Dictionary) -> void:

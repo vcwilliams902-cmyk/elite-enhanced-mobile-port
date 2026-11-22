@@ -37,6 +37,7 @@ var scale_factor: float = 100.0
 var _ring_cars: Array[Dictionary] = []
 var _axial_cars: Array[Dictionary] = []
 var _time_acc: float = 0.0
+var _roads: StationRoads
 var _shadow_mm: MultiMesh
 
 
@@ -45,7 +46,8 @@ static func create(
 	p_prom_u: float,
 	p_prom_z_m: float,
 	p_scale_factor: float,
-	seed_val: int
+	seed_val: int,
+	p_roads: StationRoads
 ) -> NagaiTraffic:
 	var node := NagaiTraffic.new()
 	node.name = "NagaiHoverTraffic"
@@ -53,6 +55,7 @@ static func create(
 	node.prom_u = p_prom_u
 	node.prom_z_m = p_prom_z_m
 	node.scale_factor = p_scale_factor
+	node._roads = p_roads
 	node._setup(seed_val)
 	return node
 
@@ -132,8 +135,8 @@ func _setup(seed_val: int) -> void:
 			"sh_sz": sh_sz,
 		})
 
-	var z0 := -100.0 * scale_factor
-	var z1 := 86.0 * scale_factor
+	var z0 := _roads.axial_start().y + 60.0
+	var z1 := _roads.axial_end().y - 60.0
 	for i in range(axial_count):
 		var lane := i & 1
 		var kind: String = axial_mix[(i + rng.randi_range(0, 2)) % axial_mix.size()]
@@ -151,7 +154,6 @@ func _setup(seed_val: int) -> void:
 			"z1": z1,
 			"du_m": -3.2 if lane == 0 else 3.2,
 			"speed": 52.0 if lane == 0 else -56.0,
-			"h_m": 172.55,
 			"sh_sz": sh_sz,
 		})
 
@@ -219,19 +221,24 @@ func _update_transforms(delta: float) -> void:
 		elif z < z0:
 			z = z1
 		car["z"] = z
-		var h_m: float = car["h_m"] + 0.07 * sin(_time_acc * 3.2 + float(idx))
+		var deck := _roads.axial_height(z)
+		var h_m := deck + 0.55 + 0.07 * sin(_time_acc * 3.2 + float(idx))
 		var r_cyl := radius_m - h_m
 		var u := u_ax + float(car["du_m"]) / r_cyl
 		var pos := Vector3(r_cyl * cos(u), r_cyl * sin(u), z)
 		var up := Vector3(-cos(u), -sin(u), 0.0).normalized()
-		var fwd := Vector3.BACK if float(car["speed"]) >= 0.0 else Vector3.FORWARD
+		var rise := _roads.axial_height(z + 12.0) - _roads.axial_height(z - 12.0)
+		var fwd := (Vector3.BACK * 24.0 + up * rise).normalized()
+		if float(car["speed"]) < 0.0:
+			fwd = -fwd
+		up = (up - fwd * up.dot(fwd)).normalized()
 		var bz := -fwd
 		var bx := up.cross(bz).normalized()
 		var v_node: Node3D = car["node"]
 		v_node.transform = Transform3D(Basis(bx, up, bz), pos)
 		if _shadow_mm != null:
 			var sh_sz: Vector2 = car["sh_sz"]
-			var r_sh := radius_m - 172.08
+			var r_sh := radius_m - deck - 0.08
 			var sh_pos := Vector3(r_sh * cos(u), r_sh * sin(u), z)
 			_shadow_mm.set_instance_transform(idx, Transform3D(Basis(bx * sh_sz.x, up, bz * sh_sz.y), sh_pos))
 		idx += 1

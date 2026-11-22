@@ -29,17 +29,6 @@ const PROM_Z_HALF := 1.2
 const WATER_LEVEL := 1.1
 
 
-static func in_promenade(u: float, z: float) -> bool:
-	var uw := atan2(sin(u), cos(u))
-	return absf(uw - PROM_U_CENTER) <= PROM_U_HALF * 2.5 and absf(z - PROM_Z_CENTER) <= PROM_Z_HALF * 2.5
-
-
-static func height_at(u: float, z: float, seed_val: int) -> float:
-	if in_promenade(u, z):
-		return 1.6
-	return NagaiTerrain.natural_height(u, z, seed_val)
-
-
 static func map_point(kind: SurfaceKind, radius: float, u: float, z: float, h: float, scale_factor: float) -> Vector3:
 	if kind == SurfaceKind.CYLINDER:
 		var r := (radius - h) * scale_factor
@@ -113,10 +102,10 @@ static func build_interior(
 	station_name: String = "Lave Orbital",
 	palette: PaletteResource = null
 ) -> Dictionary:
-	var districts := NagaiTerrain.make_districts(seed_val, PROM_U_CENTER, PROM_Z_CENTER)
-
-	# 1. Hiroshi Nagai Terrain + Sea (cylinder-mapped)
-	NagaiTerrain.build(parent, radius, z_min, z_max, seed_val, scale_factor, districts)
+	# 1. Hiroshi Nagai Terrain + Sea (cylinder-mapped), from one baked heightmap that the towns are then placed on
+	var heightmap := StationHeightmap.create(radius * scale_factor, z_min * scale_factor, z_max * scale_factor, seed_val)
+	var districts := StationSites.settle(heightmap, PROM_U_CENTER, PROM_Z_CENTER, scale_factor)
+	NagaiTerrain.build(parent, heightmap)
 
 	# 2. Starport hub (before the city, which must leave room for its rail line): the StationSpec promenade kit, or the procedural hub if the kit is missing
 	var hub_pos := map_point(kind, radius, PROM_U_CENTER, PROM_Z_CENTER, 1.6095, scale_factor)
@@ -146,6 +135,7 @@ static func build_interior(
 		PROM_Z_CENTER,
 		PROM_U_HALF,
 		PROM_Z_HALF,
+		heightmap,
 		rail.get("corridor", PackedVector2Array())
 	)
 
@@ -340,6 +330,7 @@ static func build_interior(
 		"rail_hook": hub_res.get("rail_hook", {}),
 		"gangway": hub_res.get("gangway", null),
 		"city_boxes": NagaiCity.flight_boxes,
+		"heightmap": heightmap,
 	}
 
 

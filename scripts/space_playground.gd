@@ -186,6 +186,7 @@ func _build_habitat() -> void:
 	ship.gangway = habitat.gangway
 	if habitat.gangway != null:
 		habitat.gangway.set_extended(false, true)
+	station_ext.flight_volume.heightmap = habitat.heightmap
 	station_ext.flight_volume.set_city_boxes(habitat.city_boxes)
 
 

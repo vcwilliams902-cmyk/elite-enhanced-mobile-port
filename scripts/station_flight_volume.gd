@@ -7,16 +7,13 @@ extends RefCounted
 
 enum Region { SPACE, SLOT, TUNNEL, FUNNEL, HABITAT }
 
-const NagaiTerrain := preload("res://scripts/nagai_terrain.gd")
 const NagaiCity := preload("res://scripts/nagai_city.gd")
 
 const FLOOR_R := 3560.0
-const SEA_H := 110.0
 const DECK_H := 161.25
 const HUB_FLAT_R := 110.0
 const AFT_Z := -13250.0
-const TERRAIN_Z0 := -13200.0
-const TERRAIN_Z1 := 12200.0
+const GROUND_CHECK_R := 2600.0  # inside this radius (960 m up) there is never ground; see StationHeightmap.MAX_M
 
 ## Hull extents from the ship origin, in ship axes (-Z is the nose). The gear feet are the tail point.
 const NOSE := Vector3(0.0, 0.0, -50.0)
@@ -25,18 +22,15 @@ const RING_R := 23.0
 const RING_Z := 2.0
 const HULL_SPHERE_R := 23.0
 
-var seed_value := 42
+var heightmap: StationHeightmap  # the same one the terrain mesh was drawn from
 var pad_pos := Vector3.ZERO  # drum coordinates
-var _districts: Array[Dictionary] = []
 var _hull: Array[Vector3] = []
 var _city: Array[PackedFloat32Array] = []   # u0, u1, z0, z1, top height
 var _city_grid: Dictionary = {}             # Vector2i cell -> PackedInt32Array
 const CELL_M := 128.0
 
 
-func _init(seed_val: int) -> void:
-	seed_value = seed_val
-	_districts = NagaiTerrain.make_districts(seed_val, InteriorGen.PROM_U_CENTER, InteriorGen.PROM_Z_CENTER)
+func _init() -> void:
 	_hull = [NOSE, TAIL]
 	for i in 8:
 		var a := TAU * float(i) / 8.0
@@ -88,27 +82,13 @@ func _wall_mid(z: float) -> float:
 	return 200.0
 
 
-## Ground height (metres above the floor radius) at a drum-coordinate point, sampled like the terrain mesh.
+## Ground or sea height (metres above the floor radius) at a drum-coordinate point.
 func ground_height(u: float, z: float) -> float:
 	var du := wrapf(u - InteriorGen.PROM_U_CENTER, -PI, PI) * FLOOR_R
 	var dz := z - InteriorGen.PROM_Z_CENTER * 100.0
 	if du * du + dz * dz < HUB_FLAT_R * HUB_FLAT_R:
 		return DECK_H
-	var fu := fposmod(u, TAU) / TAU * float(NagaiTerrain.U_SEGS)
-	var fz := clampf(inverse_lerp(TERRAIN_Z0, TERRAIN_Z1, z), 0.0, 0.9999) * float(NagaiTerrain.Z_SEGS)
-	var iu := floorf(fu)
-	var iz := floorf(fz)
-	var tu := fu - iu
-	var tz := fz - iz
-	var h0 := lerpf(_grid_height(iu, iz), _grid_height(iu + 1.0, iz), tu)
-	var h1 := lerpf(_grid_height(iu, iz + 1.0), _grid_height(iu + 1.0, iz + 1.0), tu)
-	return maxf(SEA_H, lerpf(h0, h1, tz) * 100.0)
-
-
-func _grid_height(iu: float, iz: float) -> float:
-	var u := TAU * iu / float(NagaiTerrain.U_SEGS)
-	var z := lerpf(TERRAIN_Z0, TERRAIN_Z1, iz / float(NagaiTerrain.Z_SEGS)) / 100.0
-	return float(NagaiTerrain.height_at(u, z, seed_value, _districts)["h"])
+	return maxf(heightmap.water_at(u, z), heightmap.height_at(u, z))
 
 
 func _support(basis: Basis, dir: Vector3) -> float:
@@ -221,7 +201,7 @@ func _resolve_interior(p: Vector3, basis: Basis, drum_angle: float, out: Diction
 		_contact(out, -n, r + _support(basis, n) - wall)
 		return
 
-	if r < 2550.0:
+	if r < GROUND_CHECK_R - 50.0:
 		return  # above the highest peak
 	# Ground: deepest hull point wins
 	var deepest := 0.0
@@ -229,7 +209,7 @@ func _resolve_interior(p: Vector3, basis: Basis, drum_angle: float, out: Diction
 	for hp in _hull:
 		var q := p + basis * hp
 		var qr := Vector2(q.x, q.y).length()
-		if qr < 2600.0:
+		if qr < GROUND_CHECK_R:
 			continue
 		var depth := qr - (FLOOR_R - ground_height(atan2(q.y, q.x) - drum_angle, q.z))
 		if depth > deepest:
