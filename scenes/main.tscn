@@ -1,0 +1,60 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/station.gd" id="2_station"]
+[ext_resource type="Script" path="res://scripts/ship.gd" id="3_ship"]
+[ext_resource type="Script" path="res://scripts/promenade_player.gd" id="4_player"]
+
+[sub_resource type="Environment" id="Environment_space"]
+background_mode = 1
+background_color = Color(0.02, 0.03, 0.06, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.62, 0.72, 1)
+ambient_light_energy = 0.75
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_ship"]
+radius = 6.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_space")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.819152, 0.40558, -0.40558, 0, 0.707107, 0.707107, 0.573576, -0.579228, 0.579228, 0, 0, 0)
+light_energy = 1.4
+
+[node name="ONeillStation" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -17500)
+script = ExtResource("2_station")
+
+[node name="SpaceShip" type="CharacterBody3D" parent="."]
+script = ExtResource("3_ship")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SpaceShip"]
+shape = SubResource("SphereShape3D_ship")
+
+[node name="ShipCamera" type="Camera3D" parent="SpaceShip"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 14)
+current = true
+fov = 65.0
+near = 0.5
+far = 120000.0
+
+[node name="PromenadePlayer" type="Node3D" parent="."]
+script = ExtResource("4_player")
+
+[node name="PromenadeCamera" type="Camera3D" parent="PromenadePlayer"]
+fov = 68.0
+near = 0.4
+far = 35000.0
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="HudLabel" type="Label" parent="CanvasLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 48.0
+text = "Loading..."

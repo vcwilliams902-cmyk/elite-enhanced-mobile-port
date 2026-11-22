@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/milestone1_demo.gd" id="1_demo"]
+[ext_resource type="Environment" path="res://resources/nagai_env.tres" id="2_env"]
+[ext_resource type="PackedScene" path="res://scenes/ShipInterior.tscn" id="3_ship_interior"]
+[ext_resource type="PackedScene" path="res://scenes/StationPromenade.tscn" id="4_promenade"]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="5_player"]
+
+[node name="Milestone1Demo" type="Node3D"]
+script = ExtResource("1_demo")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("2_env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.848048, 0.34202, -0.40558, 0, 0.766044, 0.642788, 0.529919, -0.545115, 0.649642, 0, 40, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.65
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_mode = 1
+directional_shadow_max_distance = 140.0
+
+[node name="ShipInterior" parent="." instance=ExtResource("3_ship_interior")]
+
+[node name="StationPromenade" parent="." instance=ExtResource("4_promenade")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 200, 0, 0)
+
+[node name="Player" parent="." instance=ExtResource("5_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.35, 0.6)
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="HudLabel" type="Label" parent="CanvasLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 1100.0
+offset_bottom = 72.0
+text = "Loading Milestone 1..."

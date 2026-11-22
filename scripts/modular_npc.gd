@@ -1,0 +1,459 @@
+class_name ModularNPC
+extends Node3D
+
+const NPC_GLB := preload("res://assets/models/npc_modular.glb")
+
+const FACE_OVERLAYS_M: Array[Texture2D] = [
+	preload("res://assets/textures/npc_faces/face_m_sharp_blue.png"),
+	preload("res://assets/textures/npc_faces/face_m_sharp_brown.png"),
+	preload("res://assets/textures/npc_faces/face_m_sharp_green.png"),
+	preload("res://assets/textures/npc_faces/face_m_sharp_amber.png"),
+	preload("res://assets/textures/npc_faces/face_m_calm_blue.png"),
+	preload("res://assets/textures/npc_faces/face_m_calm_brown.png"),
+	preload("res://assets/textures/npc_faces/face_m_calm_green.png"),
+	preload("res://assets/textures/npc_faces/face_m_calm_amber.png"),
+]
+
+const FACE_OVERLAYS_F: Array[Texture2D] = [
+	preload("res://assets/textures/npc_faces/face_f_bright_blue.png"),
+	preload("res://assets/textures/npc_faces/face_f_bright_brown.png"),
+	preload("res://assets/textures/npc_faces/face_f_bright_green.png"),
+	preload("res://assets/textures/npc_faces/face_f_bright_amber.png"),
+	preload("res://assets/textures/npc_faces/face_f_cool_blue.png"),
+	preload("res://assets/textures/npc_faces/face_f_cool_brown.png"),
+	preload("res://assets/textures/npc_faces/face_f_cool_green.png"),
+	preload("res://assets/textures/npc_faces/face_f_cool_amber.png"),
+]
+
+const SKIN_TONES_EARTH: Array[Color] = [
+	Color(0.96, 0.84, 0.76),
+	Color(0.95, 0.81, 0.71),
+	Color(0.89, 0.72, 0.58),
+	Color(0.75, 0.56, 0.42),
+	Color(0.55, 0.39, 0.28),
+]
+
+const SKIN_TONES_DRYAS: Array[Color] = [
+	Color(0.98, 0.88, 0.76),
+	Color(0.93, 0.78, 0.62),
+	Color(0.83, 0.64, 0.46),
+	Color(0.70, 0.50, 0.34),
+]
+
+const SKIN_TONES_ZETAN: Array[Color] = [
+	Color(0.88, 0.90, 0.95),
+	Color(0.84, 0.86, 0.92),
+	Color(0.78, 0.82, 0.90),
+	Color(0.72, 0.76, 0.84),
+]
+
+const HAIR_COLORS: Array[Color] = [
+	Color(0.08, 0.09, 0.13),  # Ink black
+	Color(0.26, 0.16, 0.10),  # Espresso brown
+	Color(0.48, 0.28, 0.16),  # Chestnut
+	Color(0.11, 0.17, 0.36),  # P3 anime navy-blue
+	Color(0.64, 0.16, 0.14),  # Auburn crimson
+	Color(0.82, 0.68, 0.34),  # Honey blonde
+]
+
+const HAIR_COLORS_DRYAS: Array[Color] = [
+	Color(0.92, 0.88, 0.72),  # Platinum blonde
+	Color(0.86, 0.72, 0.34),  # Solar gold
+	Color(0.11, 0.17, 0.36),  # Deep anime navy
+	Color(0.68, 0.18, 0.16),  # Auburn crimson
+]
+
+const HAIR_COLORS_ZETAN: Array[Color] = [
+	Color(0.08, 0.10, 0.18),  # Void indigo
+	Color(0.76, 0.80, 0.88),  # Glacial silver
+	Color(0.12, 0.24, 0.54),  # Belter cobalt
+	Color(0.42, 0.46, 0.54),  # Cool ash
+]
+
+const PRO_PRIMARY: Array[Color] = [
+	Color(0.14, 0.20, 0.34),  # 80s slate navy
+	Color(0.24, 0.25, 0.28),  # Charcoal suit
+	Color(0.62, 0.48, 0.34),  # Camel blazer / trench
+	Color(0.46, 0.12, 0.16),  # Burgundy
+	Color(0.14, 0.30, 0.24),  # Forest executive
+	Color(0.82, 0.40, 0.12),  # SA1 burnt orange
+]
+
+const PRO_SECONDARY: Array[Color] = [
+	Color(0.94, 0.94, 0.92),  # Crisp white
+	Color(0.88, 0.80, 0.60),  # Cream / tan bolero
+	Color(0.78, 0.84, 0.92),  # Powder blue shirt
+	Color(0.16, 0.17, 0.22),  # Dark turtleneck
+]
+
+const PRO_PANTS: Array[Color] = [
+	Color(0.12, 0.13, 0.18),  # Dark slacks
+	Color(0.22, 0.24, 0.30),  # Slate grey
+	Color(0.46, 0.40, 0.30),  # Khaki / taupe
+	Color(0.10, 0.14, 0.24),  # Navy
+]
+
+const STREET_PRIMARY: Array[Color] = [
+	Color(0.10, 0.56, 0.64),  # Electric JSR teal
+	Color(0.92, 0.40, 0.10),  # Tangerine orange
+	Color(0.14, 0.36, 0.82),  # Cobalt blue
+	Color(0.88, 0.72, 0.14),  # Mustard yellow
+	Color(0.78, 0.18, 0.42),  # Magenta / berry
+	Color(0.24, 0.68, 0.34),  # Arcade green
+]
+
+const EARTH_CLASH_SECONDARY: Array[Color] = [
+	Color(0.96, 0.86, 0.22),  # Acid yellow
+	Color(0.94, 0.24, 0.54),  # Hot magenta
+	Color(0.22, 0.86, 0.78),  # Electric mint
+	Color(0.96, 0.96, 0.94),  # Crisp retro white
+]
+
+const ZETAN_COOL_PRIMARY: Array[Color] = [
+	Color(0.12, 0.42, 0.64),  # Orbital cyan-slate
+	Color(0.18, 0.22, 0.42),  # Deep vacuum indigo
+	Color(0.26, 0.32, 0.44),  # Gunmetal steel
+	Color(0.32, 0.24, 0.52),  # Belter violet-slate
+	Color(0.10, 0.54, 0.60),  # Zero-G teal
+]
+
+const ZETAN_COOL_SECONDARY: Array[Color] = [
+	Color(0.86, 0.92, 0.98),  # Ice silver
+	Color(0.68, 0.82, 0.94),  # Frosted cyan
+	Color(0.74, 0.78, 0.86),  # Coolant grey
+]
+
+const STREET_PANTS: Array[Color] = [
+	Color(0.12, 0.13, 0.17),  # Charcoal street
+	Color(0.16, 0.26, 0.44),  # 90s denim
+	Color(0.28, 0.32, 0.22),  # Cargo olive
+	Color(0.56, 0.50, 0.38),  # Khaki
+]
+
+const COALITION_DIVISIONS := {
+	"coalition_command": Color(0.86, 0.14, 0.16),
+	"coalition_ops": Color(0.94, 0.72, 0.12),
+	"coalition_science": Color(0.10, 0.56, 0.76),
+}
+
+const HAT_SAFE_HAIR_F: Array[String] = ["Hair_Bob", "Hair_Long", "Hair_Curtains"]
+const HAT_SAFE_HAIR_M: Array[String] = ["Hair_Curtains", "Hair_Bowl"]
+
+const COALITION_NAVY := Color(0.09, 0.14, 0.28)
+const COALITION_GOLD := Color(0.95, 0.78, 0.18)
+
+@export_enum("civilian_pro", "civilian_street", "coalition_command", "coalition_ops", "coalition_science")
+var archetype: String = "civilian_pro"
+
+@export_enum("auto", "earthling", "dryas", "zetan_belter")
+var species_origin: String = "auto"
+
+@export_enum("random", "male", "female")
+var body_type: String = "random"
+
+@export var seed_id: int = 0
+
+@export_enum("Idle", "Walk", "Talk")
+var initial_anim: String = "Idle"
+
+var _rig_root: Node3D
+var _anim_player: AnimationPlayer
+var _meshes: Dictionary = {}  # String part_name -> MeshInstance3D
+var _resolved_species: String = "earthling"
+
+
+func _ready() -> void:
+	_instantiate_rig()
+	_add_contact_shadow()
+	var rng := RandomNumberGenerator.new()
+	if seed_id != 0:
+		rng.seed = seed_id
+	else:
+		rng.randomize()
+	randomize_appearance(rng)
+	play_animation(initial_anim)
+
+
+func _add_contact_shadow() -> void:
+	var sh := MeshInstance3D.new()
+	sh.name = "ContactBlobShadow"
+	sh.mesh = GlowHaloLib.make_xz_quad_mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = GlowHaloLib.BLOB_SHADER
+	mat.set_shader_parameter("base_opacity", 0.72)
+	sh.material_override = mat
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sh.position = Vector3(0.0, 0.045, 0.0)
+	sh.scale = Vector3(1.18, 1.0, 1.18)
+	add_child(sh)
+
+
+func _instantiate_rig() -> void:
+	if _rig_root != null:
+		return
+	_rig_root = NPC_GLB.instantiate() as Node3D
+	add_child(_rig_root)
+	_collect_nodes(_rig_root)
+
+
+func _collect_nodes(node: Node) -> void:
+	if node is MeshInstance3D:
+		_meshes[node.name] = node
+	elif node is AnimationPlayer and _anim_player == null:
+		_anim_player = node
+	for child in node.get_children():
+		_collect_nodes(child)
+
+
+func randomize_appearance(rng: RandomNumberGenerator) -> void:
+	var is_female: bool
+	if body_type == "male":
+		is_female = false
+	elif body_type == "female":
+		is_female = true
+	else:
+		is_female = rng.randf() < 0.5
+
+	if species_origin == "auto":
+		var sp_roll := rng.randf()
+		if sp_roll < 0.45:
+			_resolved_species = "earthling"
+		elif sp_roll < 0.75:
+			_resolved_species = "dryas"
+		else:
+			_resolved_species = "zetan_belter"
+	else:
+		_resolved_species = species_origin
+
+	var parts: Array[String] = []
+	var mat_map := _build_semantic_materials(rng, is_female, _resolved_species)
+
+	# 1. Head
+	parts.append("Head_F_Base" if is_female else "Head_M_Base")
+
+	var hat := ""
+	# 2. Hair / Hats (stackable Hat_Sunhat/Hat_Beret over Bob/Ponytail or standalone headgear)
+	if archetype.begins_with("coalition_"):
+		var col_hair_f := ["Hair_Bob", "Hair_Ponytail", "Hair_Bun", "Hair_SideBraid", "Hair_Curtains"]
+		var col_hair_m := ["Hair_Slicked", "Hair_Curtains", "Hair_Spiky", "Hair_Bowl", "Hair_Swept"]
+		parts.append(_pick(rng, col_hair_f if is_female else col_hair_m))
+	elif archetype == "civilian_pro":
+		var pro_hair_f := ["Hair_Bob", "Hair_Long", "Hair_Ponytail", "Hair_Bun", "Hair_SideBraid", "Hair_Curtains"]
+		var pro_hair_m := ["Hair_Slicked", "Hair_Curtains", "Hair_Swept", "Hair_Bowl"]
+		var wears_sunhat := is_female and rng.randf() < 0.22
+		parts.append(_pick(rng, HAT_SAFE_HAIR_F if wears_sunhat else (pro_hair_f if is_female else pro_hair_m)))
+		if wears_sunhat:
+			parts.append("Hat_Sunhat")
+	else:
+		var st_hair_f := ["Hair_Bob", "Hair_Ponytail", "Hair_TwinTails", "Hair_Spiky", "Hair_Long"]
+		var st_hair_m := ["Hair_Spiky", "Hair_Swept", "Hair_Curtains", "Hair_Bowl", "Hair_Slicked"]
+		var hat_roll := rng.randf()
+		if hat_roll < 0.18:
+			hat = "Hat_BaseballCap"
+		elif hat_roll < 0.30 and is_female:
+			hat = "Hat_Beret"
+		elif hat_roll < 0.38:
+			hat = "Hat_Helmet_JSR"
+		if hat.is_empty():
+			parts.append(_pick(rng, st_hair_f if is_female else st_hair_m))
+		else:
+			# Only styles with a flat crown fit under a hat
+			parts.append(_pick(rng, HAT_SAFE_HAIR_F if is_female else HAT_SAFE_HAIR_M))
+			parts.append(hat)
+
+	# 3. Torso + 4. Legs + 5. Shoes + 6. Accessories
+	if archetype.begins_with("coalition_"):
+		var torso: String = _pick(rng, ["Torso_F_Coalition_Duty", "Torso_F_Coalition_Dress"] if is_female else ["Torso_M_Coalition_Duty", "Torso_M_Coalition_Jumpsuit"])
+		parts.append(torso)
+		if torso == "Torso_F_Coalition_Dress":
+			parts.append("Legs_F_SlenderLegs")
+		elif is_female:
+			parts.append("Legs_F_FittedTrousers")
+		else:
+			parts.append("Legs_M_PleatedSlacks")
+		parts.append("Shoes_CoalitionBoots")
+		if rng.randf() < (0.55 if _resolved_species == "zetan_belter" else 0.35):
+			parts.append("Acc_PADD")
+		if rng.randf() < (0.45 if _resolved_species == "zetan_belter" else 0.15):
+			parts.append("Acc_Glasses_80s")
+	elif archetype == "civilian_pro":
+		var torso: String = _pick(rng, ["Torso_F_PowerBlazer", "Torso_F_BoleroDress"] if is_female else ["Torso_M_PowerSuit", "Torso_M_TrenchCoat"])
+		parts.append(torso)
+		if torso == "Torso_F_BoleroDress":
+			parts.append("Legs_F_SlenderLegs")
+			parts.append(_pick(rng, ["Shoes_Flats", "Shoes_DressLoafers"]))
+		elif is_female:
+			parts.append(_pick(rng, ["Legs_F_PencilSkirt", "Legs_F_FittedTrousers"]))
+			parts.append(_pick(rng, ["Shoes_Flats", "Shoes_DressLoafers"]))
+		else:
+			parts.append("Legs_M_PleatedSlacks")
+			parts.append("Shoes_DressLoafers")
+		if _resolved_species == "zetan_belter" and rng.randf() < 0.45:
+			parts.append("Acc_Visor_JSR")
+		elif rng.randf() < 0.28:
+			parts.append("Acc_Glasses_80s")
+		if _resolved_species == "zetan_belter" and rng.randf() < 0.40:
+			parts.append("Acc_PADD")
+		elif not is_female and rng.randf() < 0.38:
+			parts.append("Acc_Briefcase")
+		elif is_female and rng.randf() < 0.35:
+			parts.append("Acc_Handbag")
+	else:
+		# civilian_street
+		var torso: String = _pick(rng, ["Torso_F_ModDress", "Torso_F_StreetCrop"] if is_female else ["Torso_M_Windbreaker", "Torso_M_Hoodie"])
+		parts.append(torso)
+		if torso == "Torso_F_ModDress":
+			parts.append("Legs_F_SlenderLegs")
+			parts.append(_pick(rng, ["Shoes_ChunkySneakers", "Shoes_Flats"]))
+		elif is_female:
+			parts.append(_pick(rng, ["Legs_F_BellBottoms", "Legs_F_FittedTrousers"]))
+			parts.append("Shoes_ChunkySneakers")
+		else:
+			parts.append(_pick(rng, ["Legs_M_BaggyStreet", "Legs_M_Shorts"]))
+			parts.append("Shoes_ChunkySneakers")
+		var acc_roll := rng.randf()
+		if hat != "":
+			pass
+		elif acc_roll < (0.52 if _resolved_species == "zetan_belter" else 0.24):
+			parts.append("Acc_Visor_JSR")
+		elif acc_roll < 0.65:
+			parts.append("Acc_Headphones")
+
+	apply_preset(parts, mat_map)
+
+	# Species-based height and build proportions
+	# Width follows height closely so big anime heads are never stretched
+	var h_scale: float
+	var w_scale: float
+	match _resolved_species:
+		"dryas":
+			h_scale = rng.randf_range(1.07, 1.12) if is_female else rng.randf_range(1.09, 1.14)
+			w_scale = h_scale * rng.randf_range(0.95, 0.99)
+		"zetan_belter":
+			h_scale = rng.randf_range(1.03, 1.08) if is_female else rng.randf_range(1.05, 1.10)
+			w_scale = h_scale * rng.randf_range(0.92, 0.95)
+		_:
+			h_scale = rng.randf_range(0.94, 1.00) if is_female else rng.randf_range(0.97, 1.03)
+			w_scale = h_scale * rng.randf_range(0.98, 1.04)
+	scale = Vector3(w_scale, h_scale, w_scale)
+
+
+func apply_preset(active_parts: Array[String], material_overrides: Dictionary = {}) -> void:
+	_instantiate_rig()
+	for part_name: String in _meshes.keys():
+		var mesh_inst: MeshInstance3D = _meshes[part_name]
+		var is_on := part_name in active_parts
+		mesh_inst.visible = is_on
+		if not is_on or mesh_inst.mesh == null:
+			continue
+		for surf_idx in mesh_inst.mesh.get_surface_count():
+			var base_mat := mesh_inst.mesh.surface_get_material(surf_idx)
+			if base_mat == null:
+				continue
+			var mat_name := base_mat.resource_name
+			if material_overrides.has(mat_name):
+				mesh_inst.set_surface_override_material(surf_idx, material_overrides[mat_name])
+			else:
+				mesh_inst.set_surface_override_material(surf_idx, null)
+
+
+func play_animation(anim_name: String) -> void:
+	_instantiate_rig()
+	if _anim_player == null:
+		return
+	var target := _resolve_anim_name(anim_name)
+	if target.is_empty():
+		return
+	var anim := _anim_player.get_animation(target)
+	if anim != null:
+		anim.loop_mode = Animation.LOOP_LINEAR
+	_anim_player.play(target)
+
+
+func _resolve_anim_name(anim_name: String) -> String:
+	if _anim_player.has_animation(anim_name):
+		return anim_name
+	for candidate in _anim_player.get_animation_list():
+		if candidate.ends_with(anim_name):
+			return candidate
+	return ""
+
+
+func _build_semantic_materials(rng: RandomNumberGenerator, is_female: bool, species: String) -> Dictionary:
+	var skin_pool: Array[Color] = SKIN_TONES_EARTH
+	var hair_pool: Array[Color] = HAIR_COLORS
+	if species == "dryas":
+		skin_pool = SKIN_TONES_DRYAS
+		hair_pool = HAIR_COLORS_DRYAS
+	elif species == "zetan_belter":
+		skin_pool = SKIN_TONES_ZETAN
+		hair_pool = HAIR_COLORS_ZETAN
+
+	var skin_col: Color = _pick(rng, skin_pool)
+	var face_tex: Texture2D = _pick(rng, FACE_OVERLAYS_F if is_female else FACE_OVERLAYS_M)
+	var hair_col: Color = _pick(rng, hair_pool)
+
+	var mat_skin := _vc(skin_col)
+	var mat_face := PS2MaterialLib.make_material(skin_col, face_tex, Vector2.ONE, Color.BLACK, 0.0, Color(0.20, 0.28, 0.56), true, 0.0, 0.0, true)
+	var mat_hair := _vc(hair_col)
+
+	var is_pro := archetype == "civilian_pro"
+	var pri_col: Color
+	var sec_col: Color
+	var pants_col: Color
+	if species == "zetan_belter":
+		pri_col = _pick(rng, ZETAN_COOL_PRIMARY)
+		sec_col = _pick(rng, ZETAN_COOL_SECONDARY)
+		pants_col = Color(0.11, 0.14, 0.24)
+	elif species == "earthling" and not is_pro:
+		pri_col = _pick(rng, STREET_PRIMARY)
+		sec_col = _pick(rng, EARTH_CLASH_SECONDARY)
+		pants_col = _pick(rng, STREET_PANTS)
+	else:
+		pri_col = _pick(rng, PRO_PRIMARY if is_pro else STREET_PRIMARY)
+		sec_col = _pick(rng, PRO_SECONDARY)
+		pants_col = _pick(rng, PRO_PANTS if is_pro else STREET_PANTS)
+
+	var shoe_col: Color = Color(0.10, 0.10, 0.12) if is_pro else _pick(rng, [Color(0.12, 0.12, 0.15), Color(0.82, 0.18, 0.16), Color(0.14, 0.32, 0.74)])
+	var acc_col: Color = _pick(rng, [Color(0.68, 0.14, 0.16), Color(0.92, 0.62, 0.12), Color(0.14, 0.58, 0.72), Color(0.24, 0.16, 0.14)])
+
+	var div_col: Color = COALITION_DIVISIONS.get(archetype, COALITION_DIVISIONS["coalition_command"])
+	var col_navy := COALITION_NAVY
+	var col_gold := COALITION_GOLD
+	if species == "zetan_belter":
+		div_col = div_col.lerp(Color(0.16, 0.52, 0.76), 0.32)
+		col_navy = Color(0.07, 0.11, 0.24)
+		col_gold = Color(0.82, 0.86, 0.94)
+	elif species == "dryas":
+		col_navy = Color(0.10, 0.16, 0.34)
+		col_gold = Color(0.98, 0.82, 0.22)
+
+	if not archetype.begins_with("coalition_"):
+		col_navy = pants_col  # slacks and fitted trousers share the uniform material
+
+	return {
+		"Mat_Skin": mat_skin,
+		"Mat_Face_M": mat_face,
+		"Mat_Face_F": mat_face,
+		"Mat_Hair": mat_hair,
+		"Mat_Primary": _vc(pri_col),
+		"Mat_Secondary": _vc(sec_col),
+		"Mat_Pants": _vc(pants_col),
+		"Mat_Shoes": _vc(shoe_col),
+		"Mat_Sole": _vc(Color(0.94, 0.94, 0.92)),
+		"Mat_Accent": _vc(acc_col),
+		"Mat_Coalition_Primary": _vc(div_col),
+		"Mat_Coalition_Navy": _vc(col_navy),
+		"Mat_Coalition_Black": _vc(Color(0.07, 0.08, 0.11)),
+		"Mat_Coalition_Gold": _vc(col_gold),
+		"Mat_Visor": PS2MaterialLib.make_material(Color(0.12, 0.85, 0.95), null, Vector2.ONE, Color(0.12, 0.85, 0.95), 0.35),
+	}
+
+
+func _pick(rng: RandomNumberGenerator, items: Array):
+	return items[rng.randi_range(0, items.size() - 1)]
+
+
+## Flat colour with the soft shading painted into the mesh's vertex colours.
+func _vc(color: Color) -> ShaderMaterial:
+	return PS2MaterialLib.make_material(color, null, Vector2.ONE, Color.BLACK, 0.0, Color(0.20, 0.28, 0.56), true)

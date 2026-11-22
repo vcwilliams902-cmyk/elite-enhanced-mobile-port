@@ -1,3 +1,10 @@
 /target
 Cargo.lock
 *.wasm
+
+# Godot
+.godot/
+
+# Blender and Python leftovers
+*.blend1
+__pycache__/

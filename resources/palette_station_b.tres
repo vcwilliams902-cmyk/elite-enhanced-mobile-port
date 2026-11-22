@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PaletteResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/palette_resource.gd" id="1_palette"]
+
+[resource]
+script = ExtResource("1_palette")
+station_name = "Station B — Warm Amber / Teal"
+primary_concrete = Color(0.95, 0.87, 0.74, 1)
+secondary_trim = Color(0.08, 0.42, 0.46, 1)
+accent_color = Color(0.92, 0.54, 0.18, 1)
+overhang_color = Color(0.98, 0.91, 0.80, 1)
+water_color = Color(0.08, 0.56, 0.58, 1)
+kiosk_body_color = Color(0.10, 0.34, 0.38, 1)
+kiosk_glow_color = Color(1.0, 0.72, 0.28, 1)
+sky_top_color = Color(0.08, 0.22, 0.42, 1)
+sky_horizon_color = Color(0.98, 0.72, 0.46, 1)
+ambient_indigo = Color(0.18, 0.20, 0.38, 1)
+shadow_tint = Color(0.18, 0.28, 0.38, 1)

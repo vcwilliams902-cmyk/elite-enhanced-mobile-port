@@ -1,0 +1,56 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/space_playground.gd" id="1_playground"]
+[ext_resource type="PackedScene" path="res://scenes/HeroShip.tscn" id="2_hero_ship"]
+[ext_resource type="Script" path="res://scripts/orbital_station_exterior.gd" id="3_station_ext"]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="4_player"]
+[ext_resource type="Script" path="res://scripts/ps2_post_layer.gd" id="5_ps2post"]
+[ext_resource type="Shader" path="res://shaders/space_starfield.gdshader" id="6_star_shader"]
+
+[sub_resource type="ShaderMaterial" id="SkyMat_space"]
+shader = ExtResource("6_star_shader")
+
+[sub_resource type="Sky" id="Sky_space"]
+sky_material = SubResource("SkyMat_space")
+
+[sub_resource type="Environment" id="Env_space"]
+background_mode = 2
+sky = SubResource("Sky_space")
+ambient_light_source = 2
+ambient_light_color = Color(0.24, 0.34, 0.58, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 2
+tonemap_white = 1.2
+
+[node name="SpacePlayground" type="Node3D"]
+script = ExtResource("1_playground")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_space")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.848048, 0.34202, -0.40558, 0, 0.766044, 0.642788, 0.529919, -0.545115, 0.649642, 0, 120, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.9
+shadow_enabled = true
+shadow_blur = 0.0
+directional_shadow_max_distance = 120.0
+
+[node name="HeroShip" parent="." instance=ExtResource("2_hero_ship")]
+
+[node name="SectorRoot" type="Node3D" parent="."]
+
+[node name="OrbitalStationExterior" type="Node3D" parent="SectorRoot"]
+script = ExtResource("3_station_ext")
+station_scale = 100.0
+rpm = 0.5
+
+[node name="WalkPlayer" parent="." instance=ExtResource("4_player")]
+visible = false
+
+[node name="PS2PostLayer" type="CanvasLayer" parent="."]
+visible = true
+script = ExtResource("5_ps2post")
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+layer = 2

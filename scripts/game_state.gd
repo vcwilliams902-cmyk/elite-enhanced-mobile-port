@@ -1,0 +1,104 @@
+extends Node
+
+var credits: int = 1000
+var cargo_cap: int = 20
+var hull_hp: int = 78
+var hull_max: int = 100
+var shield_hp: int = 60
+var shield_max: int = 100
+var fuel_pct: int = 86
+var station_name: String = "Lave Orbital"
+var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
+
+var cargo: Dictionary = {
+	"Food": 2,
+	"Textiles": 0,
+	"Alloys": 1,
+	"Computers": 0,
+	"Luxuries": 0,
+	"Artifacts": 0,
+}
+
+var prices: Dictionary = {
+	"Food": 18,
+	"Textiles": 26,
+	"Alloys": 75,
+	"Computers": 140,
+	"Luxuries": 220,
+	"Artifacts": 480,
+}
+
+var missions: Array[Dictionary] = [
+	{"title": "Coalition Patrol: Wolf 359 Perimeter", "reward": 580, "accepted": false},
+	{"title": "DCT Liaison: Earth Curios -> Tau Ceti", "reward": 720, "accepted": false},
+	{"title": "Atlantis-Tech: Pre-Dryas Alloy Escort", "reward": 1200, "accepted": false},
+]
+
+var parts: Array[Dictionary] = [
+	{"name": "Pulse Laser Mk II", "cost": 650, "owned": false, "upgrade_key": "laser"},
+	{"name": "Shield Booster (+40)", "cost": 520, "owned": false, "upgrade_key": "shield"},
+	{"name": "Cargo Rack (+10t)", "cost": 400, "owned": false, "upgrade_key": "cargo"},
+	{"name": "Fuel Scoop", "cost": 350, "owned": false, "upgrade_key": "scoop"},
+]
+
+var star_routes: Array[String] = [
+	"Sol / Lave Orbital (Current Berth)",
+	"Alpha Centauri (4.37 LY — Terran Core)",
+	"Wolf 359 (7.86 LY — Border Flare)",
+	"Sirius (8.60 LY — High-Tech Outpost)",
+	"Tau Ceti (11.90 LY — Agricultural Ring)",
+	"40 Eridani (16.30 LY — Erani Enclave)",
+]
+
+var video_preset: int = 0
+var spawn_in_ship: bool = false
+var spawn_at_berth: bool = false
+var spawn_ship_deck: int = 2
+var launched_from_dock: bool = false
+var ship_location_mode: String = "DOCKED_STATION"  # "DOCKED_STATION" or "IN_SPACE"
+var saved_space_pos: Vector3 = Vector3(4800.0, 1900.0, 20800.0)
+var saved_space_basis: Basis = Basis.IDENTITY
+var saved_space_wp_idx: int = 0
+var resume_space_coords: bool = false
+
+
+func total_cargo() -> int:
+	var sum := 0
+	for k in cargo.keys():
+		sum += int(cargo[k])
+	return sum
+
+
+func active_mission_count() -> int:
+	var count := 0
+	for m in missions:
+		if bool(m.get("accepted", false)):
+			count += 1
+	return count
+
+
+func is_upgrade_owned(key: String) -> bool:
+	for p in parts:
+		if String(p.get("upgrade_key", "")) == key and bool(p.get("owned", false)):
+			return true
+	return false
+
+
+func hull_ratio() -> float:
+	return clampf(float(hull_hp) / float(maxi(1, hull_max)), 0.0, 1.0)
+
+
+func shield_ratio() -> float:
+	return clampf(float(shield_hp) / float(maxi(1, shield_max)), 0.0, 1.0)
+
+
+func apply_hull_damage(amount: int) -> void:
+	if amount <= 0:
+		return
+	var rem := amount
+	if shield_hp > 0:
+		var absorbed := mini(shield_hp, rem)
+		shield_hp -= absorbed
+		rem -= absorbed
+	if rem > 0:
+		hull_hp = maxi(5, hull_hp - rem)

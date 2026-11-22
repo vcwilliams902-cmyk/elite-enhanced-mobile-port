@@ -1,0 +1,42 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/tng_ship_interior_scene.gd" id="1_tng_scene"]
+[ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/ps2_post_layer.gd" id="3_ps2post"]
+[ext_resource type="PackedScene" path="res://assets/models/ship_interior_tng.glb" id="4_tng_glb"]
+
+[sub_resource type="Environment" id="Environment_tng_ship"]
+background_mode = 1
+background_color = Color(0.02, 0.03, 0.08, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.74, 0.72, 0.68, 1)
+ambient_light_energy = 0.72
+tonemap_mode = 2
+tonemap_white = 1.25
+
+[node name="TNGShipInterior" type="Node3D"]
+script = ExtResource("1_tng_scene")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_tng_ship")
+
+[node name="InteriorSun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 12, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.65
+shadow_enabled = false
+
+[node name="TNG_ShipModel" parent="." instance=ExtResource("4_tng_glb")]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 3.75, 2.8)
+
+[node name="PS2PostLayer" type="CanvasLayer" parent="."]
+visible = true
+script = ExtResource("3_ps2post")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="SpawnPoint" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 3.75, 2.8)

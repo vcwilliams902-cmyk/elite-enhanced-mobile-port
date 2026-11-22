@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PaletteResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/palette_resource.gd" id="1_palette"]
+
+[resource]
+script = ExtResource("1_palette")
+station_name = "Station A — Coalition Ivory / Cobalt"
+primary_concrete = Color(0.93, 0.89, 0.80, 1)
+secondary_trim = Color(0.14, 0.32, 0.68, 1)
+accent_color = Color(0.88, 0.46, 0.16, 1)
+overhang_color = Color(0.96, 0.93, 0.86, 1)
+water_color = Color(0.08, 0.58, 0.76, 1)
+kiosk_body_color = Color(0.14, 0.22, 0.42, 1)
+kiosk_glow_color = Color(0.28, 0.88, 1, 1)
+sky_top_color = Color(0.05, 0.14, 0.48, 1)
+sky_horizon_color = Color(0.96, 0.78, 0.74, 1)
+ambient_indigo = Color(0.14, 0.22, 0.44, 1)
+shadow_tint = Color(0.20, 0.28, 0.56, 1)
