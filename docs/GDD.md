@@ -2,7 +2,7 @@
 
 **Genre:** Arcade Space Trading, Combat & Diplomacy Sim  
 **Aesthetic Target:** Hypothetical 2003 PS2 Remake of 1984 *Elite* meets broadcast *Star Trek*  
-**Tech Stack:** Cleanroom Rust (`macroquad` or `wgpu`) compiled to WebAssembly (HTML5/PWA) and native binaries  
+**Tech Stack:** Godot 4.7 (GDScript, Mobile renderer, Jolt Physics) exporting to HTML5/PWA and native Android/desktop builds  
 **Primary Platforms:** Retroid Pocket 6 (1080p 16:9 / 640×448 internal render option, dual-stick + triggers) & Desktop Browsers (Mouse/Keyboard + Gamepad)  
 **Target Cartridge Size:** Under 5 MB total (embedded assets, offline-capable)
 
@@ -12,13 +12,13 @@
 
 ## 2. Explicit Scope Guardrails: What *2kSpace* IS NOT
 
-To keep the project finishable as a focused, ultra-portable Rust cartridge—and to avoid the empty-content traps of modern space sims—the following features are **strictly out of scope**:
+To keep the project finishable as a focused, ultra-portable Godot cartridge—and to avoid the empty-content traps of modern space sims—the following features are **strictly out of scope**:
 
 - **NO Seamless Atmospheric Planetary Landings:** There is no procedural terrain generation, atmospheric flight physics, or empty 1:1 rocky moons to drive across. Planetary visits use a 2-second orbital descent transition straight into a curated landing-pad concourse.
 - **NO Hardcore Newtonian Drift Physics:** Ships do not drift endlessly at 3,000 m/s until you burn counter-thrust for ten minutes. Flight uses **Newtonian-Lite** arcade damping so dogfights and docking feel crisp on dual thumbsticks.
 - **NO Per-Triangle Mesh Collisions or Complex Physics:** All ship/laser/station collisions use simple bounding spheres, oriented bounding boxes (OBBs), and 2D floor AABBs on foot.
 - **NO Deep Dialogue Trees or Voice Acting:** Diplomacy uses short, punchy 2-line template-driven subspace hails with 3–4 D-pad/click choices and 128×128 modular portraits.
-- **NO PBR Shaders, High-Poly Meshes, or External Asset Servers:** All ships sit at **400–500 triangles** with **128×128 textures** (Gouraud/vertex-lit), baked directly into the Rust binary via `include_bytes!()`.
+- **NO PBR Shaders, High-Poly Meshes, or External Asset Servers:** All ships sit at **400–500 triangles** with **128×128 textures** (Gouraud/vertex-lit), stored as assets inside the Godot project so the export is fully self-contained.
 
 ## 3. Core Gameplay Loop
 
@@ -31,10 +31,11 @@ To keep the project finishable as a focused, ultra-portable Rust cartridge—and
 
 | Pillar | Specification | Implementation Notes |
 | :--- | :--- | :--- |
-| **Renderer** | 640×448 (4:3) or 854×480 (16:9) internal buffer upscaled cleanly | Toggleable subtle PS2 scanline/dither pass; nearest-neighbor or crisp bilinear filtering |
-| **Ship Assets** | 400–500 tris per hull; 128×128 PNG textures (shared 512×512 atlas) | Modeled in Blockbench (or procedural hex-loft), exported as `.obj`/`.glb`, embedded at compile time |
+| **Renderer** | 640×448 (4:3) or 854×480 (16:9) internal buffer upscaled cleanly | Godot Mobile renderer; toggleable subtle PS2 scanline/dither pass; nearest-neighbor or crisp bilinear filtering via viewport stretch (`canvas_items`, `expand`) |
+| **Ship Assets** | 400–500 tris per hull; 128×128 PNG textures (shared 512×512 atlas) | Modeled in Blockbench (or procedural hex-loft in `hero_ship_builder.gd`), imported into the Godot project |
 | **Station Assets** | O'Neill Cylinders, Von Braun Rings, Stanford Toruses | Outer habitat ring rotates (`spin_angle += speed * dt`); central docking hub remains stationary (`0.0` roll) for frustration-free entry |
-| **Audio** | Retro synth SFX + tracker/MOD space-docking theme | Embedded via `quad-snd` / `oximod` with zero external streaming |
+| **Audio** | Retro synth SFX + tracker/MOD space-docking theme | Godot audio bus, embedded in the project with zero external streaming |
+| **Physics** | Simple bounding spheres, OBBs, and 2D floor AABBs | Jolt Physics engine (`3d/physics_engine`); no per-triangle mesh collision |
 
 ## 5. Mechanics to Implement
 
@@ -84,6 +85,6 @@ To keep the project finishable as a focused, ultra-portable Rust cartridge—and
 
 ## 6. Weekend Build Milestones
 
-- **Milestone 1 (Core Flight):** Rust + `macroquad` window compiling to `wasm32` + Linux/Android; starfield, quaternion 6DoF flight controller, and Retroid Pocket 6 gamepad mapping.
+- **Milestone 1 (Core Flight):** Godot 4.7 project exporting to Web (`wasm32`) + Linux/Android; starfield, quaternion 6DoF flight controller, and Retroid Pocket 6 gamepad mapping.
 - **Milestone 2 (Space Loop):** 4 low-poly ships + 1 spinning O'Neill/Wheel station from Blockbench (or procedural hex-loft); laser combat, bounding-sphere hits, and central-axis docking.
 - **Milestone 3 (Galaxy & Concourse):** Baked 50-LY `stars.bin` starmap, commodity market screen, template hail popup, and 1 walk-around Bio-Dome/Box concourse scene.
