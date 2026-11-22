@@ -147,16 +147,16 @@ func _instantiate_tng_glb() -> void:
 		Color(0.84, 0.90, 0.94), Color(0.56, 0.68, 0.78), Color(0.24, 0.88, 1.0), 128
 	)
 	var padded_cyan_tex := PS2TextureGen.make_tng_padded_wall_texture(
-		Color(0.15, 0.42, 0.60), Color(0.08, 0.24, 0.36), Color(0.28, 0.66, 0.86), 16, 128
+		Color(0.13, 0.36, 0.50), Color(0.07, 0.20, 0.31), Color(0.24, 0.56, 0.74), 16, 128
 	)
 	var carpet_cyan_tex := PS2TextureGen.make_tng_carpet_texture(
-		Color(0.11, 0.42, 0.58), Color(0.24, 0.72, 0.90), 128
+		Color(0.12, 0.34, 0.46), Color(0.14, 0.40, 0.53), 128
 	)
 	var carpet_slate_tex := PS2TextureGen.make_tng_carpet_texture(
-		Color(0.20, 0.34, 0.48), Color(0.18, 0.58, 0.76), 128
+		Color(0.20, 0.31, 0.43), Color(0.23, 0.37, 0.50), 128
 	)
 	var carpet_bridge_tex := PS2TextureGen.make_tng_carpet_texture(
-		Color(0.13, 0.30, 0.50), Color(0.28, 0.82, 0.98), 128
+		Color(0.13, 0.25, 0.42), Color(0.15, 0.31, 0.50), 128
 	)
 	var wood_walnut_tex := PS2TextureGen.make_tng_wood_grain_texture(
 		Color(0.52, 0.32, 0.18), Color(0.32, 0.18, 0.09), Color(0.68, 0.45, 0.27), 128
@@ -164,7 +164,7 @@ func _instantiate_tng_glb() -> void:
 	var door_xbrace_tex := PS2TextureGen.make_tng_door_panel_texture(
 		Color(0.22, 0.52, 0.72), Color(0.12, 0.28, 0.42), Color(0.32, 0.94, 1.0), 128
 	)
-	var grate_tex := PS2MaterialLib.make_grid_texture(Color(0.32, 0.42, 0.52), Color(0.16, 0.24, 0.34), 128, 16)
+	var grate_tex := PS2MaterialLib.make_grid_texture(Color(0.30, 0.36, 0.43), Color(0.17, 0.22, 0.29), 128, 16)
 	var lcars_amber_tex := PS2TextureGen.make_lcars_panel_texture(Color(1.0, 0.64, 0.18), Color(0.32, 0.88, 1.0))
 	var lcars_cyan_tex := PS2TextureGen.make_lcars_panel_texture(Color(0.24, 0.86, 1.0), Color(1.0, 0.64, 0.18))
 	var lcars_pink_tex := PS2TextureGen.make_lcars_panel_texture(Color(0.96, 0.38, 0.68), Color(0.28, 0.88, 1.0))
@@ -183,16 +183,16 @@ func _instantiate_tng_glb() -> void:
 	var mat_map := {
 		"TNG_Beige_Rib": PS2MaterialLib.make_material(Color.WHITE, rib_panel_tex, Vector2(1.0, 1.0), Color.BLACK, 0.0, st_tint),
 		"TNG_Cream_Wall": PS2MaterialLib.make_material(Color.WHITE, locker_wall_tex, Vector2(1.0, 1.0), Color.BLACK, 0.0, st_tint),
-		"TNG_Slate_Pad": PS2MaterialLib.make_material(Color.WHITE, padded_cyan_tex, Vector2(2.0, 1.0), Color.BLACK, 0.0, st_tint),
-		"TNG_Carpet_Teal": PS2MaterialLib.make_material(Color.WHITE, carpet_cyan_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint),
-		"TNG_Carpet_Tan": PS2MaterialLib.make_material(Color.WHITE, carpet_slate_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint),
-		"TNG_Carpet_Crimson": PS2MaterialLib.make_material(Color.WHITE, carpet_bridge_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint),
+		"TNG_Slate_Pad": PS2MaterialLib.make_material(Color.WHITE, padded_cyan_tex, Vector2(2.0, 1.0), Color.BLACK, 0.0, st_tint, true),
+		"TNG_Carpet_Teal": PS2MaterialLib.make_material(Color.WHITE, carpet_cyan_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint, true),
+		"TNG_Carpet_Tan": PS2MaterialLib.make_material(Color.WHITE, carpet_slate_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint, true),
+		"TNG_Carpet_Crimson": PS2MaterialLib.make_material(Color.WHITE, carpet_bridge_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint, true),
 		"TNG_Door_Amber": PS2MaterialLib.make_material(Color.WHITE, door_xbrace_tex, Vector2(1.0, 1.0), Color(0.16, 0.56, 0.72), 0.35, st_tint, false, 0.0, 0.25),
-		"TNG_Wood_Walnut": PS2MaterialLib.make_material(Color.WHITE, wood_walnut_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint, false, 0.0, 0.32),
+		"TNG_Wood_Walnut": PS2MaterialLib.make_material(Color.WHITE, wood_walnut_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint, true, 0.0, 0.12),
 		"TNG_Console_Black": PS2MaterialLib.make_material(Color(0.05, 0.08, 0.13), null, Vector2.ONE, Color.BLACK, 0.0, st_tint, false, 0.0, 0.48),
 		"TNG_Metal_Dark": PS2MaterialLib.make_material(Color(0.14, 0.22, 0.32), rib_panel_tex, Vector2(1.5, 1.5), Color.BLACK, 0.0, st_tint, false, 0.0, 0.38),
 		"TNG_Chrome": PS2MaterialLib.make_material(Color(0.82, 0.90, 0.96), null, Vector2.ONE, Color.BLACK, 0.0, st_tint, false, 0.0, 0.84),
-		"TNG_Deck_Grate": PS2MaterialLib.make_material(Color(0.42, 0.54, 0.66), grate_tex, Vector2(1.5, 1.5), Color.BLACK, 0.0, st_tint),
+		"TNG_Deck_Grate": PS2MaterialLib.make_material(Color(0.80, 0.86, 0.92), grate_tex, Vector2(1.5, 1.5), Color.BLACK, 0.0, st_tint, true),
 		"TNG_Bed_Cream": PS2MaterialLib.make_material(Color(0.84, 0.93, 0.98), padded_cyan_tex, Vector2(1.5, 1.5), Color.BLACK, 0.0, st_tint),
 		"TNG_Ceiling_Light": PS2MaterialLib.make_material(Color(0.92, 0.98, 1.0), null, Vector2.ONE, Color(0.82, 0.96, 1.0), 1.48, st_tint),
 		"TNG_LCARS_Amber": PS2MaterialLib.make_material(Color.WHITE, lcars_amber_tex, Vector2.ONE, Color.WHITE, 1.15, st_tint, false, 1.0),
@@ -200,6 +200,11 @@ func _instantiate_tng_glb() -> void:
 		"TNG_LCARS_Pink": PS2MaterialLib.make_material(Color.WHITE, lcars_pink_tex, Vector2.ONE, Color.WHITE, 1.15, st_tint, false, 1.0),
 		"TNG_Warp_Core_Glow": _warp_core_mat,
 		"TNG_Glass": canopy_mat,
+		# v2 atlases: the texture comes from the glb, soft shading from its vertex colours
+		"SI_Paint": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true),
+		"SI_Gloss": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true, 0.0, 0.30),
+		"SI_Detail": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true),
+		"SI_Screen": PS2MaterialLib.make_material(Color(0.35, 0.35, 0.35), null, Vector2.ONE, Color.WHITE, 1.05, st_tint, false, 1.0),
 	}
 
 	_style_and_collide_recursive(_glb_root, mat_map)
@@ -214,10 +219,16 @@ func _style_and_collide_recursive(node: Node, mat_map: Dictionary) -> void:
 				var orig := mi.get_active_material(si)
 				var mname := orig.resource_name if orig != null else ""
 				if mat_map.has(mname):
+					if mname.begins_with("SI_") and orig is BaseMaterial3D:
+						var sm := mat_map[mname] as ShaderMaterial
+						sm.set_shader_parameter("albedo_tex", (orig as BaseMaterial3D).albedo_texture)
+						sm.set_shader_parameter("use_texture", true)
 					mi.set_surface_override_material(si, mat_map[mname])
 		var n := mi.name
+		# v2 visuals carry no collision; the glb brings its own simple *-colonly meshes
 		var skip_col := (
-			"LCARS" in n
+			n.begins_with("VIS_")
+			or "LCARS" in n
 			or "Glow" in n
 			or "Runner" in n
 			or "Ceil" in n
@@ -263,12 +274,12 @@ func _build_cargo_crates() -> void:
 	var st_tint := Color(0.16, 0.22, 0.44)
 	var crate_tex := PS2MaterialLib.make_crate_texture(Color(0.92, 0.62, 0.22), Color(0.18, 0.22, 0.32))
 	var specs := [
-		{"item": "Food",      "pos": Vector3(-2.4, 3.8 + 0.62, 2.2), "col": Color(0.32, 0.78, 0.42)},
-		{"item": "Textiles",  "pos": Vector3(-1.4, 3.8 + 0.62, 2.2), "col": Color(0.26, 0.76, 0.88)},
-		{"item": "Alloys",    "pos": Vector3(-0.2, 3.8 + 0.62, 2.4), "col": Color(0.92, 0.58, 0.18)},
-		{"item": "Computers", "pos": Vector3(0.8,  3.8 + 0.62, 2.4), "col": Color(0.22, 0.48, 0.92)},
-		{"item": "Luxuries",  "pos": Vector3(1.9,  3.8 + 0.62, 2.2), "col": Color(0.92, 0.40, 0.68)},
-		{"item": "Artifacts", "pos": Vector3(2.8,  3.8 + 0.62, 2.2), "col": Color(0.68, 0.42, 0.94)},
+		{"item": "Food",      "pos": Vector3(-2.4, 3.8 + 0.63, 2.2), "col": Color(0.32, 0.78, 0.42)},
+		{"item": "Textiles",  "pos": Vector3(-1.4, 3.8 + 0.63, 2.2), "col": Color(0.26, 0.76, 0.88)},
+		{"item": "Alloys",    "pos": Vector3(-0.2, 3.8 + 0.63, 2.4), "col": Color(0.92, 0.58, 0.18)},
+		{"item": "Computers", "pos": Vector3(0.8,  3.8 + 0.63, 2.4), "col": Color(0.22, 0.48, 0.92)},
+		{"item": "Luxuries",  "pos": Vector3(1.9,  3.8 + 0.63, 2.2), "col": Color(0.92, 0.40, 0.68)},
+		{"item": "Artifacts", "pos": Vector3(2.8,  3.8 + 0.63, 2.2), "col": Color(0.68, 0.42, 0.94)},
 	]
 	_cargo_crates.clear()
 	for sp in specs:
@@ -304,34 +315,6 @@ func _build_deck_lighting_and_signs() -> void:
 		add_child(omni)
 		if dl["name"] == "WarpCoreLight":
 			_warp_light = omni
-
-	var signs := [
-		{"pos": Vector3(0.0, 3.05, 4.85),  "rot": PI,        "txt": "DECK 1 // MAIN ENGINEERING & WARP CORE", "col": Color(0.38, 0.92, 1.0)},
-		{"pos": Vector3(4.95, 6.65, 0.0),  "rot": -PI * 0.5, "txt": "STARBOARD AIRLOCK // BERTH A-1 ACCESS",  "col": Color(1.0, 0.76, 0.28)},
-		{"pos": Vector3(-1.8, 6.45, -2.5), "rot": 0.0,       "txt": "DECK 2 // CARGO MANIFEST & TRADE",       "col": Color(1.0, 0.76, 0.28)},
-		{"pos": Vector3(-0.8, 10.45, 4.1), "rot": PI,        "txt": "DECK 3 // TEN-FORWARD & BBS LOUNGE",     "col": Color(0.98, 0.52, 0.78)},
-		{"pos": Vector3(-1.8, 14.15, 2.6), "rot": PI,        "txt": "DECK 4 // SICKBAY & CAPTAIN'S QUARTERS", "col": Color(0.42, 0.94, 1.0)},
-		{"pos": Vector3(0.0, 18.15, 3.3),  "rot": PI,        "txt": "DECK 5 // MAIN BRIDGE — LCARS OPS",      "col": Color(1.0, 0.78, 0.32)},
-	]
-	for di in range(1, 6):
-		var y_d := float(di - 1) * DECK_HEIGHT
-		signs.append({
-			"pos": Vector3(-4.45, y_d + 2.85, 0.0),
-			"rot": PI * 0.5,
-			"txt": "PORT TURBOLIFT SPINE // DECK 0%d [1-5 QUICK JUMP]" % di,
-			"col": Color(1.0, 0.76, 0.28),
-		})
-
-	for sg in signs:
-		var lbl := Label3D.new()
-		lbl.text = String(sg["txt"])
-		lbl.position = sg["pos"]
-		lbl.rotation.y = float(sg["rot"])
-		lbl.font_size = 28
-		lbl.pixel_size = 0.0075
-		lbl.outline_size = 6
-		lbl.modulate = sg["col"]
-		add_child(lbl)
 
 
 func _build_bridge_holo_starmap() -> void:

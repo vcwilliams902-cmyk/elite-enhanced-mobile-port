@@ -1,4 +1,5 @@
 """
+SUPERSEDED by build_ship_interior_v2_blender.py. Running this file overwrites the installed v2 model with the old one.
 Build the 5-Deck Octagonal Star Trek TNG ("Space Hilton") x Expanse ("MCRN Tachi") Ship Interior
 with the external Port-side Vertical Turbolift & Ladder Spine tower in Blender, and export to:
   - assets/models/ship_interior_tng.blend
