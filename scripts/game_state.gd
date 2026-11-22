@@ -9,6 +9,8 @@ var shield_max: int = 100
 var fuel_pct: int = 86
 var station_name: String = "Lave Orbital"
 var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
+var jump_target_id: String = ""  # starmap id of the chosen destination, from the system map
+var jump_target_name: String = ""
 
 var cargo: Dictionary = {
 	"Food": 2,
