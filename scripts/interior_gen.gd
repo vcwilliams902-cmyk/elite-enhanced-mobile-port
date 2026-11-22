@@ -19,6 +19,8 @@ const SPINE := Color(0.98, 0.98, 1.0)
 
 const NagaiTerrain := preload("res://scripts/nagai_terrain.gd")
 const NagaiCity := preload("res://scripts/nagai_city.gd")
+const PromenadeKit := preload("res://scripts/promenade_kit.gd")
+const StationRail := preload("res://scripts/station_rail.gd")
 
 const PROM_U_CENTER := -PI * 0.5
 const PROM_Z_CENTER := 68.0
@@ -116,7 +118,23 @@ static func build_interior(
 	# 1. Hiroshi Nagai Terrain + Sea (cylinder-mapped)
 	NagaiTerrain.build(parent, radius, z_min, z_max, seed_val, scale_factor, districts)
 
-	# 2. Hiroshi Nagai City, Roads, Viaducts, Pools & Palms (cylinder-mapped)
+	# 2. Starport hub (before the city, which must leave room for its rail line): the StationSpec promenade kit, or the procedural hub if the kit is missing
+	var hub_pos := map_point(kind, radius, PROM_U_CENTER, PROM_Z_CENTER, 1.6095, scale_factor)
+	var hub_xform := Transform3D(Basis.IDENTITY, hub_pos)
+	if kind == SurfaceKind.CYLINDER:
+		var h_up := Vector3(-cos(PROM_U_CENTER), -sin(PROM_U_CENTER), 0.0).normalized()
+		var h_right := Vector3(-sin(PROM_U_CENTER), cos(PROM_U_CENTER), 0.0).normalized()
+		hub_xform = Transform3D(Basis(h_right, h_up, Vector3.BACK), hub_pos)
+
+	var hub_res := PromenadeKit.build(parent, station_name, seed_val, palette, hub_xform)
+	var rail := {}
+	if kind == SurfaceKind.CYLINDER:
+		rail = StationRail.plan(
+			hub_res.get("rail_hook", {}), radius * scale_factor, PROM_U_CENTER, PROM_Z_CENTER * scale_factor,
+			1.6 * scale_factor, float(districts[0]["u_half"])
+		)
+
+	# 3. Hiroshi Nagai City, Roads, Viaducts, Pools & Palms (cylinder-mapped)
 	NagaiCity.build(
 		parent,
 		radius,
@@ -126,18 +144,13 @@ static func build_interior(
 		PROM_U_CENTER,
 		PROM_Z_CENTER,
 		PROM_U_HALF,
-		PROM_Z_HALF
+		PROM_Z_HALF,
+		rail.get("corridor", PackedVector2Array())
 	)
 
-	# 3. Script-Generated PS2/Dreamcast Architectural Starport Hub (reusable across stations & domes)
-	var hub_pos := map_point(kind, radius, PROM_U_CENTER, PROM_Z_CENTER, 1.6095, scale_factor)
-	var hub_xform := Transform3D(Basis.IDENTITY, hub_pos)
-	if kind == SurfaceKind.CYLINDER:
-		var h_up := Vector3(-cos(PROM_U_CENTER), -sin(PROM_U_CENTER), 0.0).normalized()
-		var h_right := Vector3(-sin(PROM_U_CENTER), cos(PROM_U_CENTER), 0.0).normalized()
-		hub_xform = Transform3D(Basis(h_right, h_up, Vector3.BACK), hub_pos)
+	if not rail.is_empty():
+		parent.add_child(StationRail.create(rail, hub_res.get("materials", {})))
 
-	var hub_res := PromenadeHubGen.build(parent, station_name, seed_val, palette, hub_xform)
 	var obstacles: Array[Dictionary] = []
 	var stations: Array[Dictionary] = hub_res.get("stations", [])
 
@@ -323,6 +336,7 @@ static func build_interior(
 		"parked_ship": ship_inst,
 		"ship_upgrades": ship_upgrades,
 		"ship_interior_refs": ship_interior_refs,
+		"rail_hook": hub_res.get("rail_hook", {}),
 	}
 
 

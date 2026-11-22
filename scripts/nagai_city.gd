@@ -35,6 +35,8 @@ const LINE_NEON := {
 
 const BLOCK_M := 128.0
 const STOREY_M := 3.5
+const RAIL_LOT_CLEAR_M := 4.4   # half the 6.8 m rail deck plus a metre
+const RAIL_PALM_CLEAR_M := 8.9  # half deck plus a large palm's fronds
 
 
 static func _map_cyl_m(radius_m: float, u: float, z_m: float, h_m: float) -> Vector3:
@@ -442,6 +444,25 @@ static func _build_viaducts(
 	_push_quad(st_line, ac0, ac1, ac2, ac3, ctr_col)
 
 
+## Rail corridor: centreline points as (metres spinward of the promenade, metres along the axis from it).
+## Both tests are used only AFTER a block has drawn its random numbers, so the city outside the
+## corridor is identical with or without a rail line.
+static func _corridor_hits_point(corridor: PackedVector2Array, s: float, a: float, clear_m: float) -> bool:
+	var q := Vector2(s, a)
+	for p in corridor:
+		if p.distance_squared_to(q) < clear_m * clear_m:
+			return true
+	return false
+
+
+static func _corridor_hits_rect(corridor: PackedVector2Array, s0: float, s1: float, a0: float, a1: float, clear_m: float) -> bool:
+	for p in corridor:
+		var q := Vector2(clampf(p.x, s0, s1), clampf(p.y, a0, a1))
+		if p.distance_squared_to(q) < clear_m * clear_m:
+			return true
+	return false
+
+
 static func _lot_palette(rng: RandomNumberGenerator, primary_idx: int) -> Array[Color]:
 	var primary: Color = NAGAI_PASTELS[primary_idx % 4]
 	var secondary: Color = NAGAI_PASTELS[(primary_idx + 1) % 4]
@@ -462,7 +483,8 @@ static func _build_starport_ring_road(
 	prom_u: float,
 	prom_z_m: float,
 	h_m: float,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	rail_corridor: PackedVector2Array = PackedVector2Array()
 ) -> void:
 	var asphalt_col := ASPHALT.srgb_to_linear()
 	var walk_col := SIDEWALK.srgb_to_linear()
@@ -542,8 +564,11 @@ static func _build_starport_ring_road(
 			var rp := r_mid + half_w + walk_w + 1.2
 			var pu := prom_u + s0 * rp / (radius_m - h_m)
 			var pz := prom_z_m + c0 * rp
-			palm_xforms.append(_instance_xform(radius_m, pu, pz, h_m, rng.randf_range(0.95, 1.3), rng.randf() * TAU))
-			palm_customs.append(Color(3.0 if i % 4 == 0 else 1.0, rng.randf(), 0.0, 0.0))
+			var palm_xf := _instance_xform(radius_m, pu, pz, h_m, rng.randf_range(0.95, 1.3), rng.randf() * TAU)
+			var palm_col := Color(3.0 if i % 4 == 0 else 1.0, rng.randf(), 0.0, 0.0)
+			if not _corridor_hits_point(rail_corridor, s0 * rp, c0 * rp, RAIL_PALM_CLEAR_M):
+				palm_xforms.append(palm_xf)
+				palm_customs.append(palm_col)
 
 	# 4 Cardinal Avenues connecting the Ring Road out into the Promenade Bay grid
 	var ave_reach := 260.0
@@ -631,7 +656,8 @@ static func build(
 	prom_u: float,
 	prom_z: float,
 	prom_u_half: float,
-	prom_z_half: float
+	prom_z_half: float,
+	rail_corridor: PackedVector2Array = PackedVector2Array()
 ) -> void:
 	var radius_m := radius * scale_factor
 	var st_road := SurfaceTool.new()
@@ -705,8 +731,13 @@ static func build(
 						continue
 					for side: float in [-1.0, 1.0]:
 						if rng.randf() < 0.72:
-							palm_xforms.append(_instance_xform(radius_m, pu, z_st_m + side * (half_w + 1.2), h_m, rng.randf_range(0.85, 1.25), rng.randf() * TAU))
-							palm_customs.append(Color(3.0 if rng.randf() < 0.7 else 1.0, rng.randf(), 0.0, 0.0))
+							var palm_z := z_st_m + side * (half_w + 1.2)
+							var palm_xf := _instance_xform(radius_m, pu, palm_z, h_m, rng.randf_range(0.85, 1.25), rng.randf() * TAU)
+							var palm_col := Color(3.0 if rng.randf() < 0.7 else 1.0, rng.randf(), 0.0, 0.0)
+							if _corridor_hits_point(rail_corridor, NagaiTerrain.wrap_u_diff(pu, prom_u) * (radius_m - h_m), palm_z - prom_z_m, RAIL_PALM_CLEAR_M):
+								continue
+							palm_xforms.append(palm_xf)
+							palm_customs.append(palm_col)
 
 		# Streets along Z (running axially), clipped outside the Starport Hub + Ring Road
 		for i in range(nu + 1):
@@ -776,6 +807,22 @@ static func build(
 					var lu1: float = lot[1]
 					var lz0: float = lot[2]
 					var lz1: float = lot[3]
+					var st_lot := st_bldg
+					var lot_halos := city_halos
+					var lot_mounds := mound_xforms
+					var lot_mound_cols := mound_customs
+					if _corridor_hits_rect(
+						rail_corridor,
+						NagaiTerrain.wrap_u_diff(lu0, prom_u) * (radius_m - h_m),
+						NagaiTerrain.wrap_u_diff(lu1, prom_u) * (radius_m - h_m),
+						lz0 - prom_z_m, lz1 - prom_z_m, RAIL_LOT_CLEAR_M
+					):
+						# Cleared for the rail line: same random draws, result thrown away
+						st_lot = SurfaceTool.new()
+						st_lot.begin(Mesh.PRIMITIVE_TRIANGLES)
+						lot_halos = [] as Array[Dictionary]
+						lot_mounds = [] as Array[Transform3D]
+						lot_mound_cols = [] as Array[Color]
 					var bid := rng.randf()
 					var cols := _lot_palette(rng, pal_idx)
 					var wall_c: Color = cols[0]
@@ -790,45 +837,45 @@ static func build(
 						var inset_u := (lu1 - lu0) * 0.11
 						var inset_z := (lz1 - lz0) * 0.11
 						# Ground-floor commercial podium + corner colonnade piers
-						_add_bldg_box(st_bldg, radius_m, lu0, lu1, lz0, lz1, h_m - 2.0, h_m + 5.0, 2.0, bid, NAGAI_WHITE, HVAC_SLATE)
+						_add_bldg_box(st_lot, radius_m, lu0, lu1, lz0, lz1, h_m - 2.0, h_m + 5.0, 2.0, bid, NAGAI_WHITE, HVAC_SLATE)
 						var col_du := 0.85 / (radius_m - h_m)
 						for cu_p: float in [lu0 - col_du * 0.6, lu1 + col_du * 0.6]:
 							for cz_p: float in [lz0 - 0.5, lz1 + 0.5]:
-								_add_bldg_box(st_bldg, radius_m, cu_p - col_du, cu_p + col_du, cz_p - 0.85, cz_p + 0.85, h_m - 0.5, h_m + 5.2, 6.0, bid, NAGAI_WHITE, NAGAI_WHITE)
+								_add_bldg_box(st_lot, radius_m, cu_p - col_du, cu_p + col_du, cz_p - 0.85, cz_p + 0.85, h_m - 0.5, h_m + 5.2, 6.0, bid, NAGAI_WHITE, NAGAI_WHITE)
 						# Backlit street-level neon signage in shadowed alleys
 						var sign_du := (lu1 - lu0) * 0.24
 						var sign_uc := 0.5 * (lu0 + lu1)
-						_add_bldg_box(st_bldg, radius_m, sign_uc - sign_du, sign_uc + sign_du, lz0 - 0.45, lz0 + 0.15, h_m + 3.4, h_m + 4.7, 5.0, bid, civic_c, civic_c)
+						_add_bldg_box(st_lot, radius_m, sign_uc - sign_du, sign_uc + sign_du, lz0 - 0.45, lz0 + 0.15, h_m + 3.4, h_m + 4.7, 5.0, bid, civic_c, civic_c)
 
 						# Main tower shaft (chamfered corners or L-stepped massing)
 						var use_chamfer := (rng.randf() < 0.65)
 						if use_chamfer:
-							_add_chamfered_bldg(st_bldg, radius_m, lu0 + inset_u, lu1 - inset_u, lz0 + inset_z, lz1 - inset_z, h_m + 5.0, h_m + bh, 0.16, 3.0, bid, wall_c, HVAC_SLATE)
+							_add_chamfered_bldg(st_lot, radius_m, lu0 + inset_u, lu1 - inset_u, lz0 + inset_z, lz1 - inset_z, h_m + 5.0, h_m + bh, 0.16, 3.0, bid, wall_c, HVAC_SLATE)
 						else:
-							_add_bldg_box(st_bldg, radius_m, lu0 + inset_u, lu1 - inset_u, lz0 + inset_z, lz1 - inset_z, h_m + 5.0, h_m + bh * 0.72, 3.0, bid, wall_c, HVAC_SLATE)
-							_add_bldg_box(st_bldg, radius_m, lu0 + inset_u * 1.4, lu1 - inset_u * 1.1, lz0 + inset_z * 1.1, lz1 - inset_z * 1.5, h_m + bh * 0.72, h_m + bh, 3.0, bid, wall_c, HVAC_SLATE)
+							_add_bldg_box(st_lot, radius_m, lu0 + inset_u, lu1 - inset_u, lz0 + inset_z, lz1 - inset_z, h_m + 5.0, h_m + bh * 0.72, 3.0, bid, wall_c, HVAC_SLATE)
+							_add_bldg_box(st_lot, radius_m, lu0 + inset_u * 1.4, lu1 - inset_u * 1.1, lz0 + inset_z * 1.1, lz1 - inset_z * 1.5, h_m + bh * 0.72, h_m + bh, 3.0, bid, wall_c, HVAC_SLATE)
 
 						# Mid-tower Federation civic accent collar
 						var collar_h := h_m + bh * 0.55
-						_add_bldg_box(st_bldg, radius_m, lu0 + inset_u * 0.65, lu1 - inset_u * 0.65, lz0 + inset_z * 0.65, lz1 - inset_z * 0.65, collar_h, collar_h + 1.15, 6.0, bid, civic_c, NAGAI_WHITE)
+						_add_bldg_box(st_lot, radius_m, lu0 + inset_u * 0.65, lu1 - inset_u * 0.65, lz0 + inset_z * 0.65, lz1 - inset_z * 0.65, collar_h, collar_h + 1.15, 6.0, bid, civic_c, NAGAI_WHITE)
 						# Projecting top roof cornice
-						_add_bldg_box(st_bldg, radius_m, lu0 + inset_u * 0.5, lu1 - inset_u * 0.5, lz0 + inset_z * 0.5, lz1 - inset_z * 0.5, h_m + bh - 0.8, h_m + bh + 0.4, 6.0, bid, NAGAI_WHITE, HVAC_SLATE)
+						_add_bldg_box(st_lot, radius_m, lu0 + inset_u * 0.5, lu1 - inset_u * 0.5, lz0 + inset_z * 0.5, lz1 - inset_z * 0.5, h_m + bh - 0.8, h_m + bh + 0.4, 6.0, bid, NAGAI_WHITE, HVAC_SLATE)
 						if rng.randf() < 0.65:
 							var fin_h0 := h_m + bh * 0.28
 							var fin_h1 := h_m + bh * 0.42
 							var fin_u := (lu1 - lu0) * 0.30
-							_add_bldg_box(st_bldg, radius_m, lu0 + fin_u, lu1 - fin_u, lz0 - 0.6, lz1 + 0.6, fin_h0, fin_h1, 6.0, bid, civic_c, NAGAI_WHITE)
+							_add_bldg_box(st_lot, radius_m, lu0 + fin_u, lu1 - fin_u, lz0 - 0.6, lz1 + 0.6, fin_h0, fin_h1, 6.0, bid, civic_c, NAGAI_WHITE)
 						# Darker mechanical setback penthouse + rooftop water tower & comms mast
 						var ph_u := (lu1 - lu0) * 0.24
 						var ph_z := (lz1 - lz0) * 0.24
-						_add_bldg_box(st_bldg, radius_m, lu0 + ph_u, lu1 - ph_u, lz0 + ph_z, lz1 - ph_z, h_m + bh, h_m + bh + 5.8, 3.0, bid, HVAC_SLATE, HVAC_DARK)
+						_add_bldg_box(st_lot, radius_m, lu0 + ph_u, lu1 - ph_u, lz0 + ph_z, lz1 - ph_z, h_m + bh, h_m + bh + 5.8, 3.0, bid, HVAC_SLATE, HVAC_DARK)
 						var bc_u := 0.5 * (lu0 + lu1)
 						var bc_z := 0.5 * (lz0 + lz1)
-						_add_water_tower_and_comms(st_bldg, radius_m, bc_u - (lu1 - lu0) * 0.08, bc_z, h_m + bh + 5.8, bid, rng)
+						_add_water_tower_and_comms(st_lot, radius_m, bc_u - (lu1 - lu0) * 0.08, bc_z, h_m + bh + 5.8, bid, rng)
 						# Blinking red aviation beacon + glow halo + rooftop neon billboard
 						var du_b := 0.7 / (radius_m - h_m - bh)
-						_add_bldg_box(st_bldg, radius_m, bc_u - du_b, bc_u + du_b, bc_z - 0.7, bc_z + 0.7, h_m + bh + 5.8, h_m + bh + 7.4, 4.0, bid, Color.RED, Color.RED)
-						city_halos.append({
+						_add_bldg_box(st_lot, radius_m, bc_u - du_b, bc_u + du_b, bc_z - 0.7, bc_z + 0.7, h_m + bh + 5.8, h_m + bh + 7.4, 4.0, bid, Color.RED, Color.RED)
+						lot_halos.append({
 							"pos": _map_cyl_m(radius_m, bc_u, bc_z, h_m + bh + 7.2),
 							"size": 7.5,
 							"color": Color(1.0, 0.22, 0.16, 0.85),
@@ -837,47 +884,47 @@ static func build(
 						})
 						if rng.randf() < 0.55:
 							var bb_du := (lu1 - lu0) * 0.28
-							_add_bldg_box(st_bldg, radius_m, bc_u - bb_du, bc_u + bb_du, lz0 + inset_z, lz0 + inset_z + 0.9, h_m + bh + 1.0, h_m + bh + 4.8, 5.0, bid, civic_c, civic_c)
+							_add_bldg_box(st_lot, radius_m, bc_u - bb_du, bc_u + bb_du, lz0 + inset_z, lz0 + inset_z + 0.9, h_m + bh + 1.0, h_m + bh + 4.8, 5.0, bid, civic_c, civic_c)
 					elif roll < 0.30:
 						# 80s Shop / Konbini with projecting awning, neon fascia & dark rooftop HVAC
 						var bh := float(rng.randi_range(1, 2)) * STOREY_M
-						_add_bldg_box(st_bldg, radius_m, lu0, lu1, lz0, lz1, h_m - 2.0, h_m + bh, 2.0, bid, NAGAI_WHITE, HVAC_SLATE)
+						_add_bldg_box(st_lot, radius_m, lu0, lu1, lz0, lz1, h_m - 2.0, h_m + bh, 2.0, bid, NAGAI_WHITE, HVAC_SLATE)
 						var du_aw := 1.1 / (radius_m - h_m)
-						_add_bldg_box(st_bldg, radius_m, lu0 - du_aw, lu1 + du_aw, lz0 - 1.1, lz1 + 1.1, h_m + 3.0, h_m + 3.45, 6.0, bid, civic_c, civic_c)
-						_add_bldg_box(st_bldg, radius_m, lu0 - 0.3 / (radius_m - h_m), lu1 + 0.3 / (radius_m - h_m), lz0 - 0.3, lz1 + 0.3, h_m + bh - 0.9, h_m + bh, 5.0, bid, trim_c, trim_c)
+						_add_bldg_box(st_lot, radius_m, lu0 - du_aw, lu1 + du_aw, lz0 - 1.1, lz1 + 1.1, h_m + 3.0, h_m + 3.45, 6.0, bid, civic_c, civic_c)
+						_add_bldg_box(st_lot, radius_m, lu0 - 0.3 / (radius_m - h_m), lu1 + 0.3 / (radius_m - h_m), lz0 - 0.3, lz1 + 0.3, h_m + bh - 0.9, h_m + bh, 5.0, bid, trim_c, trim_c)
 						# Darker rooftop HVAC unit
 						var hvac_u := 0.5 * (lu0 + lu1)
 						var hvac_z := 0.5 * (lz0 + lz1)
 						var du_hv := 1.9 / (radius_m - h_m - bh)
-						_add_bldg_box(st_bldg, radius_m, hvac_u - du_hv, hvac_u + du_hv, hvac_z - 1.9, hvac_z + 1.9, h_m + bh, h_m + bh + 1.4, 6.0, bid, HVAC_SLATE, HVAC_DARK)
+						_add_bldg_box(st_lot, radius_m, hvac_u - du_hv, hvac_u + du_hv, hvac_z - 1.9, hvac_z + 1.9, h_m + bh, h_m + bh + 1.4, 6.0, bid, HVAC_SLATE, HVAC_DARK)
 					elif roll < 0.68:
 						# Mid-rise arcology apartments with setbacks, colonnade awning & rooftop mechanical penthouse
 						var storeys := rng.randi_range(3, 6)
 						var bh := float(storeys) * STOREY_M
-						_add_bldg_box(st_bldg, radius_m, lu0, lu1, lz0, lz1, h_m - 2.0, h_m + bh, 1.0, bid, wall_c, HVAC_SLATE)
+						_add_bldg_box(st_lot, radius_m, lu0, lu1, lz0, lz1, h_m - 2.0, h_m + bh, 1.0, bid, wall_c, HVAC_SLATE)
 						# Ground-floor entry canopy
 						var du_c := 0.9 / (radius_m - h_m)
-						_add_bldg_box(st_bldg, radius_m, lu0 - du_c, lu1 + du_c, lz0 - 0.9, lz1 + 0.9, h_m + 3.2, h_m + 3.6, 6.0, bid, NAGAI_WHITE, NAGAI_WHITE)
+						_add_bldg_box(st_lot, radius_m, lu0 - du_c, lu1 + du_c, lz0 - 0.9, lz1 + 0.9, h_m + 3.2, h_m + 3.6, 6.0, bid, NAGAI_WHITE, NAGAI_WHITE)
 						# Horizontal civic balcony / sunshade slab mid-building
 						if storeys >= 4:
 							var bal_h := h_m + STOREY_M * 2.0
 							var du_b2 := 0.65 / (radius_m - bal_h)
-							_add_bldg_box(st_bldg, radius_m, lu0 - du_b2, lu1 + du_b2, lz0 - 0.65, lz1 + 0.65, bal_h, bal_h + 0.45, 6.0, bid, civic_c, NAGAI_WHITE)
+							_add_bldg_box(st_lot, radius_m, lu0 - du_b2, lu1 + du_b2, lz0 - 0.65, lz1 + 0.65, bal_h, bal_h + 0.45, 6.0, bid, civic_c, NAGAI_WHITE)
 						# Projecting top roof cornice
 						var du_top := 0.55 / (radius_m - h_m - bh)
-						_add_bldg_box(st_bldg, radius_m, lu0 - du_top, lu1 + du_top, lz0 - 0.55, lz1 + 0.55, h_m + bh - 0.5, h_m + bh + 0.2, 6.0, bid, NAGAI_WHITE, HVAC_SLATE)
+						_add_bldg_box(st_lot, radius_m, lu0 - du_top, lu1 + du_top, lz0 - 0.55, lz1 + 0.55, h_m + bh - 0.5, h_m + bh + 0.2, 6.0, bid, NAGAI_WHITE, HVAC_SLATE)
 						if storeys >= 5:
 							var st_u := (lu1 - lu0) * 0.18
 							var st_z := (lz1 - lz0) * 0.18
-							_add_chamfered_bldg(st_bldg, radius_m, lu0 + st_u, lu1 - st_u, lz0 + st_z, lz1 - st_z, h_m + bh + 0.2, h_m + bh + STOREY_M, 0.15, 1.0, bid, trim_c, HVAC_SLATE)
+							_add_chamfered_bldg(st_lot, radius_m, lu0 + st_u, lu1 - st_u, lz0 + st_z, lz1 - st_z, h_m + bh + 0.2, h_m + bh + STOREY_M, 0.15, 1.0, bid, trim_c, HVAC_SLATE)
 						# Darker rooftop mechanical penthouse & water tank
 						var sol_u0 := lu0 + (lu1 - lu0) * 0.25
 						var sol_u1 := lu0 + (lu1 - lu0) * 0.75
 						var sol_z0 := lz0 + (lz1 - lz0) * 0.25
 						var sol_z1 := lz0 + (lz1 - lz0) * 0.75
-						_add_bldg_box(st_bldg, radius_m, sol_u0, sol_u1, sol_z0, sol_z1, h_m + bh, h_m + bh + 1.5, 6.0, bid, HVAC_SLATE, HVAC_DARK)
+						_add_bldg_box(st_lot, radius_m, sol_u0, sol_u1, sol_z0, sol_z1, h_m + bh, h_m + bh + 1.5, 6.0, bid, HVAC_SLATE, HVAC_DARK)
 						if rng.randf() < 0.45:
-							_add_water_tower_and_comms(st_bldg, radius_m, 0.5 * (lu0 + lu1), 0.5 * (lz0 + lz1), h_m + bh + 1.5, bid, rng)
+							_add_water_tower_and_comms(st_lot, radius_m, 0.5 * (lu0 + lu1), 0.5 * (lz0 + lz1), h_m + bh + 1.5, bid, rng)
 					else:
 						# Suburban house + Nagai turquoise swimming pool + garden mounds
 						var hx0 := lu0 + (lu1 - lu0) * 0.12
@@ -885,19 +932,19 @@ static func build(
 						var hz0 := lz0 + (lz1 - lz0) * 0.12
 						var hz1 := lz0 + (lz1 - lz0) * 0.60
 						var bh := float(rng.randi_range(1, 2)) * STOREY_M
-						_add_bldg_box(st_bldg, radius_m, hx0, hx1, hz0, hz1, h_m - 2.0, h_m + bh, 0.0, bid, wall_c, trim_c)
+						_add_bldg_box(st_lot, radius_m, hx0, hx1, hz0, hz1, h_m - 2.0, h_m + bh, 0.0, bid, wall_c, trim_c)
 						# Turquoise pool in yard
 						var px0 := lu0 + (lu1 - lu0) * 0.62
 						var px1 := lu0 + (lu1 - lu0) * 0.92
 						var pz0 := lz0 + (lz1 - lz0) * 0.35
 						var pz1 := lz0 + (lz1 - lz0) * 0.85
-						_add_bldg_box(st_bldg, radius_m, px0, px1, pz0, pz1, h_m + 0.28, h_m + 0.55, 6.0, bid, POOL_COPING, POOL_WATER)
+						_add_bldg_box(st_lot, radius_m, px0, px1, pz0, pz1, h_m + 0.28, h_m + 0.55, 6.0, bid, POOL_COPING, POOL_WATER)
 						# Clipped Nagai garden mound
-						mound_xforms.append(_instance_xform(radius_m, 0.5 * (lu0 + lu1), lz0 + (lz1 - lz0) * 0.82, h_m, rng.randf_range(0.7, 1.15), rng.randf() * TAU))
-						mound_customs.append(Color(float(rng.randi_range(0, 2)), rng.randf(), 0.0, 0.0))
+						lot_mounds.append(_instance_xform(radius_m, 0.5 * (lu0 + lu1), lz0 + (lz1 - lz0) * 0.82, h_m, rng.randf_range(0.7, 1.15), rng.randf() * TAU))
+						lot_mound_cols.append(Color(float(rng.randi_range(0, 2)), rng.randf(), 0.0, 0.0))
 
 	# Circular Starport Ring Road (R=96m) + 4 Cardinal Avenues + Connecting Sprawl
-	_build_starport_ring_road(st_road, st_line, palm_xforms, palm_customs, radius_m, prom_u, prom_z * scale_factor, 160.0, rng)
+	_build_starport_ring_road(st_road, st_line, palm_xforms, palm_customs, radius_m, prom_u, prom_z * scale_factor, 160.0, rng, rail_corridor)
 
 	# Commit Road & Viaduct mesh
 	var road_mat := ShaderMaterial.new()

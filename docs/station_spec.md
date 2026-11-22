@@ -47,7 +47,10 @@ Current code this builds on:
 | `plaza_radius_m` | float | 38.0 | `PLAZA_R`. |
 | `bridge_count` | int | 12 | `BRIDGE_COUNT`. |
 | `deck_y_m` | float | 0.28 | `DECK_Y`. Height of pads above the floor. |
-| `train_loop` | bool | true | A visual ring at constant height. Off the walker's path. |
+| `train_loop` | bool | true | A promenade train platform, with a rail line leaving spinward. Off the walker's path on the ground. See `station_rail_plan.md`. |
+| `rail_end_m` | float | 444.0 | Where the line ends, in metres spinward of the hub. `END_S` in `station_rail.gd`. |
+| `rail_curve_m` | float | 70.0 | Radius of the curve from the platform onto the avenue. `CURVE_R`. |
+| `rail_clear_m` | float | 11.5 | Deck height the line climbs to. `CLEAR_H`. |
 | `elevator_anchor` | bool | false | Domes only. Marks the space elevator base. |
 
 ### 4. Districts
