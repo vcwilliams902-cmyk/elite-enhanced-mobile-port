@@ -338,6 +338,7 @@ static func build_interior(
 		"ship_upgrades": ship_upgrades,
 		"ship_interior_refs": ship_interior_refs,
 		"rail_hook": hub_res.get("rail_hook", {}),
+		"gangway": hub_res.get("gangway", null),
 		"city_boxes": NagaiCity.flight_boxes,
 	}
 

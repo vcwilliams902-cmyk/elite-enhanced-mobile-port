@@ -44,23 +44,31 @@ func _physics_process(_delta: float) -> bool:
 				var floor_gap := _floor_gap()
 				_check("promenade floor holds the player", floor_gap < 3.0, "%.2f m to floor" % floor_gap)
 				_check("player is inside the station drum", pg.station_ext.spinning_drum.is_ancestor_of(pg.habitat))
+				_check("bridge is out to the docked ship", pg.habitat.gangway.is_out() and absf(pg.habitat.gangway.tip_z() - 70.0) < 0.01)
+				_check("walk line onto the bridge is open", not _mouth_blocked())
 				pg.call("_begin_transition", "ship", 5)
 				_next()
 		1:
 			if phase_frame == 90:
 				_check("boards the ship", int(pg.get("_zone_kind")) == 2)
+				_check("bridge windows show the outside", pg._windows.is_drawing() and pg.sector_root.visible and pg.promenade.visible)
+				var eye_off: float = pg._windows.outside_camera().global_position.distance_to(ship.ship_model.global_transform * Vector3(0.0, 15.4, 0.75))
+				_check("outside view stands in the hull's bridge", eye_off < 1.5, "%.2f m" % eye_off)
 				pg._zones[2].emit_signal("transition_requested", "launch", 0)
 				_next()
 		2:
 			if phase_frame == 120:
 				_check("bridge launch puts the pilot on the pad, not in space",
 					ship.docked and ship.pilot_active and ship.region == StationFlightVolume.Region.HABITAT and pg.pad.global_position.length() < 0.05)
-				_check("cockpit camera is live", ship.cockpit_cam.current)
+				_check("pilot is in the captain's chair", pg._bridge.is_seated() and pg.walk_player.cam.current and pg._bridge.power() > 0.99)
+				_check("windows are live from the chair", pg._windows.is_drawing())
 				_key(KEY_W)
 				_next()
 		3:
 			if phase_frame == 2:
 				_check("W releases the clamps", not ship.docked and ship.undock_t >= 0.0)
+			if ship.pad_altitude() > 0.1 and not pg.habitat.gangway.is_clear():
+				return _fail("ship lifted before the bridge was clear")
 			if ship.undock_t < 0.0 and not ship.docked and phase_frame > 5:
 				_check("lift-off hands over control above the pad", ship.autopilot == HeroShip.AutopilotMode.MANUAL and ship.pad_altitude() > 30.0,
 					"%.1f m after %.1f s" % [ship.pad_altitude(), phase_frame / 60.0])
@@ -79,6 +87,7 @@ func _physics_process(_delta: float) -> bool:
 				_check("no hull damage on the way out", _hp() == damage_start)
 				_check("habitat stays still around the ship inside", max_spin_err < 0.0005, "%.5f rad" % max_spin_err)
 				_check("stars hold still outside", float(pg.get("spin_lock")) < 0.001)
+				_check("bridge is stowed", pg.habitat.gangway.is_stowed())
 				regions.clear()
 				max_step = 0.0
 				max_dv = 0.0
@@ -99,6 +108,9 @@ func _physics_process(_delta: float) -> bool:
 			elif phase_frame > TIMEOUT_FRAMES:
 				return _fail("never landed, at %s region %d" % [str(_sp()), ship.region])
 		6:
+			if phase_frame == 60:
+				_check("bridge comes out only after landing", not pg.habitat.gangway.is_out() and pg.habitat.gangway.head_t > 0.0, "head %.2f" % pg.habitat.gangway.head_t)
+				_check("shutter holds the walk line until then", _mouth_blocked())
 			if phase_frame == 180:
 				_check("settled on the marker", pg.pad.global_position.length() < 0.05, "%.3f m" % pg.pad.global_position.length())
 				_check("standing upright", ship.pad_tilt_deg() < 0.5, "%.2f deg" % ship.pad_tilt_deg())
@@ -107,6 +119,10 @@ func _physics_process(_delta: float) -> bool:
 		7:
 			if phase_frame == 120:
 				_check("E steps out onto the promenade", int(pg.get("_zone_kind")) == 1 and pg.walk_player.cam.current)
+				_next()
+		8:
+			if phase_frame == 400:
+				_check("bridge is out again", pg.habitat.gangway.is_out() and not _mouth_blocked())
 				var gap := _floor_gap()
 				_check("floor holds the player after the trip", gap < 3.0, "%.2f m to floor" % gap)
 				_check("still the same scene", is_instance_id_valid(host_id) and instance_from_id(host_id) == pg)
@@ -147,6 +163,12 @@ func _floor_gap() -> float:
 	var q := PhysicsRayQueryParameters3D.create(from, from - up * 60.0, 1)
 	var hit: Dictionary = pg.get_world_3d().direct_space_state.intersect_ray(q)
 	return INF if hit.is_empty() else from.distance_to(hit["position"]) - 1.0
+
+
+func _mouth_blocked() -> bool:
+	var hub: Transform3D = pg.habitat.gangway.global_transform
+	var q := PhysicsRayQueryParameters3D.create(hub * Vector3(0.0, 5.9, 19.5), hub * Vector3(0.0, 5.9, 22.0), 1)
+	return not pg.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _key(code: Key) -> void:

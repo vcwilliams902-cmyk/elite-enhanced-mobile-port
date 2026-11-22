@@ -6,7 +6,8 @@ extends Node3D
 ##   Pad 0 on the promenade, flies to the axis and out through the tunnel and mail slot, and lands the same way.
 ## - The habitat turns with the drum. Near the station the whole sector is turned back by the same amount, so the
 ##   city holds still around the ship and the stars turn instead. In open space the stars hold still.
-## - [U] stands up from the Helm to walk the ship, which is the one part that is still a zone of its own.
+## - The cockpit view is the captain's chair on the ship's own bridge (see bridge_station.gd). [U] stands up from it
+##   to walk the ship, whose rooms are the one part that is still a zone of its own.
 ## - Shibuya Punk x Pseudo-LCARS orbital flight HUD + Ship Log modal.
 
 const DUST_COUNT := 160
@@ -53,7 +54,9 @@ var _habitat_sun_energy: float = 1.9
 var _space_sun_energy: float = 1.9
 var inside_t: float = 0.0   # 0 = lit by open space, 1 = lit by the habitat
 var spin_lock: float = 0.0  # 0 = stars hold still, 1 = the habitat holds still
+var _bridge: BridgeStation   # the captain's chair, holo screen and scanner
 var _landing_hud: LandingHud
+var _windows: ShipWindows   # live view out of the interior's windows
 var _sector_angle: float = 0.0
 var _was_docked: bool = false
 var _last_region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
@@ -115,6 +118,7 @@ func _ready() -> void:
 
 	ship.station = station_ext
 	ship.dock_target = pad
+	ship.view_changed.connect(_refresh_view)
 	station_ext.set_sun_direction(sun.global_transform.basis.z)
 
 	if GameState.spawn_docked_in_hangar:
@@ -153,7 +157,7 @@ func _ready() -> void:
 		_show_toast("ORBITAL FLIGHT READY — [N/T] CYCLE TARGET | [L] AUTO-DOCK", 4.5)
 
 	_update_region(0.0, true)
-	ship.update_cameras()
+	_refresh_view()
 
 
 ## The habitat and promenade, inside the same drum that is seen from space.
@@ -179,6 +183,9 @@ func _build_habitat() -> void:
 	habitat.hide_parked_ship()
 	habitat.open_fore_cap()
 	pad = habitat.pad_marker
+	ship.gangway = habitat.gangway
+	if habitat.gangway != null:
+		habitat.gangway.set_extended(false, true)
 	station_ext.flight_volume.set_city_boxes(habitat.city_boxes)
 
 
@@ -201,14 +208,13 @@ func _begin_docked() -> void:
 	sector_root.position -= pad.global_position
 	logical_ship_pos = -sector_root.position
 	GameState.ship_location_mode = "DOCKED_STATION"
+	if habitat.gangway != null:
+		habitat.gangway.set_extended(true, true)
 	_update_region(0.0, true)
 
 
 ## Helm command: take the pilot's seat on the pad. Nothing moves until the pilot lifts off.
 func _take_helm_on_pad() -> void:
-	_set_walk_mode(false)
-	ship.use_cockpit_cam = true
-	ship.update_cameras()
 	_show_toast("CLEARED FOR DEPARTURE — [W] LIFT OFF | [L] AUTO-LAUNCH | [V] OUTSIDE VIEW", 6.0)
 
 
@@ -226,6 +232,9 @@ func _exit_to_promenade() -> void:
 
 func _begin_transition(target: String, arg: int = 0) -> void:
 	if _zone_busy:
+		return
+	if _zone_kind == Zone.SHIP and target in ["launch", "flight", "hangar"] and _on_bridge():
+		_sit_down()
 		return
 	_zone_busy = true  # held until the fade back in is done, so a second request cannot land mid-fade
 	var started := SceneFade.fade_then(get_tree(),
@@ -248,14 +257,68 @@ func _perform_transition(target: String, arg: int) -> void:
 		"ship":
 			_enter_zone(Zone.SHIP, arg)
 		"hangar", "launch":
-			_activate_zone(Zone.FLIGHT)
+			_take_helm()
 			if ship.docked:
 				_take_helm_on_pad()
-			else:
-				_set_walk_mode(false)
 		"flight":
-			_activate_zone(Zone.FLIGHT)
-			_set_walk_mode(false)
+			_take_helm()
+
+
+## At the helm at once, in the chair. Used behind a fade.
+func _take_helm() -> void:
+	ship.use_cockpit_cam = true
+	_activate_zone(Zone.FLIGHT)
+	_set_walk_mode(false)
+	_bridge.sit(false)
+
+
+func _on_bridge() -> bool:
+	var p := (_zones[Zone.SHIP] as Node3D).to_local(walk_player.global_position)
+	return p.y > 14.6 and walk_player.ladder_count == 0
+
+
+## From walking the bridge into the captain's chair, in one move of the camera.
+func _sit_down() -> void:
+	GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
+	_zone_busy = true
+	_bridge.sit(true)
+	walk_player.visible = false
+	walk_player.set_physics_process(false)
+	walk_collider.disabled = true
+	walk_player.velocity = Vector3.ZERO
+	walk_player.zero_g_active = false
+	walk_player.ladder_count = 0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	ship.use_cockpit_cam = true
+	_activate_zone(Zone.FLIGHT)
+
+
+## Out of the chair to stand beside it. The ship keeps flying if its autopilot is on.
+func _stand_up() -> void:
+	if _zone_busy or _bridge == null or _bridge.is_gliding():
+		return
+	_zone_busy = true
+	GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
+	ship.use_cockpit_cam = true
+	_enter_zone(Zone.SHIP, 5)
+	walk_player.global_position = (_zones[Zone.SHIP] as Node3D).to_global(BridgeStation.STAND_POS)
+	walk_player.yaw = 0.0
+	walk_player.pitch = 0.0
+	walk_player.rotation = Vector3.ZERO
+	walk_player.head.rotation = Vector3.ZERO
+	walk_player.set_physics_process(false)
+	_bridge.rise()
+
+
+func _on_glide_done(seated: bool) -> void:
+	_zone_busy = false
+	if seated:
+		ship.pilot_active = true
+		ship.update_cameras()
+		if ship.docked:
+			_take_helm_on_pad()
+	else:
+		walk_player.set_physics_process(true)
 
 
 ## Put the walk player into a zone: the zone takes over camera, gravity and spawn, the host keeps the walk player.
@@ -263,6 +326,8 @@ func _enter_zone(kind: int, arg: Variant) -> void:
 	var zone := promenade if kind == Zone.PROMENADE else _ensure_ship_zone()
 	walking_interior = false
 	ship.pilot_active = false
+	if _bridge != null:
+		_bridge.release()
 	_activate_zone(kind)
 	walk_player.custom_up_node = null
 	walk_player.zero_g_active = false
@@ -291,25 +356,57 @@ func _ensure_ship_zone() -> Node3D:
 	zone.set("ps2_post", ps2_post)
 	zone.connect("transition_requested", _on_zone_transition)
 	add_child(zone)
+	_windows = ShipWindows.new()
+	_windows.name = "ShipWindows"
+	add_child(_windows)
+	_windows.setup(zone, ship.ship_model, _live_env, ship.cockpit_cam.far)
+	_bridge = BridgeStation.new()
+	zone.add_child(_bridge)
+	_bridge.setup(walk_player.cam, ship, _windows, zone.call("starmap") as Node3D, _live_env)
+	_bridge.glide_done.connect(_on_glide_done)
+	ship.seat_cam = walk_player.cam
+	ShipWindows.keep_out_of_room(sun)
+	ShipWindows.keep_out_of_room(_habitat_sun)
+	for node in walk_player.find_children("*", "VisualInstance3D", true, false):
+		(node as VisualInstance3D).layers |= ShipWindows.ROOM_LAYER
 	zone.call("set_active", false)
 	_zones[Zone.SHIP] = zone
 	return zone
 
 
-## Flying and walking the promenade share the sector. Walking the ship hides it.
+## Flying and walking the promenade share the sector. Walking the ship keeps it running too, because its windows
+## look out on it, but the walk camera only draws the rooms.
 func _activate_zone(kind: int) -> void:
-	for k in _zones:
-		_zones[k].call("set_active", k == kind)
 	promenade.call("set_active", kind == Zone.PROMENADE)
 	_zone_kind = kind
-	var in_sector := kind != Zone.SHIP
-	sector_root.visible = in_sector
-	sector_root.process_mode = Node.PROCESS_MODE_INHERIT if in_sector else Node.PROCESS_MODE_DISABLED
-	ship.visible = in_sector
-	ship.process_mode = Node.PROCESS_MODE_INHERIT if in_sector else Node.PROCESS_MODE_DISABLED
 	hud_layer.visible = kind == Zone.FLIGHT
-	world_env.environment = _live_env if in_sector else _zone_envs[kind] as Environment
+	_refresh_view()
 	_update_region(0.0, true)
+
+
+## In the cockpit view or on foot in the ship, the camera is in the rooms and the outside comes in through the
+## windows and the holo screen. Otherwise it is out in the sector.
+func _refresh_view() -> void:
+	var seated := _zone_kind == Zone.FLIGHT and ship.use_cockpit_cam
+	var in_room := seated or _zone_kind == Zone.SHIP
+	var zone := _ensure_ship_zone() if in_room else _zones.get(Zone.SHIP) as Node3D
+	if zone != null:
+		zone.call("set_active", in_room)
+		zone.call("set_seated", seated)
+		_bridge.set_shown(seated)
+		_windows.set_active(in_room, walk_player.cam)
+	if seated:
+		walk_player.cam.near = 0.14
+		walk_player.cam.far = 4000.0
+		if not _bridge.is_seated() and not _bridge.is_gliding():
+			_bridge.sit(false)
+	ship.chair_frame = seated
+	walk_player.set_process_unhandled_input(not seated)  # mouse look and capture belong to walking
+	world_env.environment = _zone_envs[Zone.SHIP] as Environment if in_room else _live_env
+	# Seen through a window, the outside is tonemapped with the room
+	_live_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if in_room else _space_env.tonemap_mode
+	_radar.visible = not seated
+	ship.update_cameras()
 
 
 ## Station presence -----------------------------------------------------------------------------------
@@ -353,6 +450,8 @@ func _update_region(delta: float, snap: bool = false) -> void:
 	if walkable != _was_docked or snap:
 		_was_docked = walkable
 		habitat.set_walk_collision(walkable)
+		if habitat.gangway != null:
+			habitat.gangway.set_extended(walkable)
 
 	_apply_light()
 
@@ -381,7 +480,7 @@ func _apply_light() -> void:
 	var spin := Basis(Vector3.BACK, _sector_angle)
 	sun.global_transform.basis = spin * _sun_basis
 	sun.light_energy = _space_sun_energy * (1.0 - t)
-	sun.visible = _zone_kind != Zone.SHIP and t < 0.999
+	sun.visible = t < 0.999
 	_habitat_sun.light_energy = _habitat_sun_energy * t
 	_habitat_sun.visible = t > 0.001
 	if t < 0.999:
@@ -401,7 +500,7 @@ func _apply_light() -> void:
 	_live_env.fog_depth_curve = _habitat_env.fog_depth_curve
 	_live_env.fog_sky_affect = _habitat_env.fog_sky_affect * t
 	if _dust_mmi != null:
-		_dust_mmi.visible = _zone_kind == Zone.FLIGHT and t < 0.4
+		_dust_mmi.visible = _zone_kind != Zone.PROMENADE and t < 0.4
 
 
 ## Waypoint in world space. The dock waypoint follows the trip: out to the slot, in to the slot, then the pad.
@@ -991,7 +1090,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				active_wp_idx = (active_wp_idx + 1) % waypoints.size()
 				_show_toast("NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"]), 2.5)
 		KEY_U:
-			_begin_transition("ship", 5)
+			_stand_up()
 		KEY_E:
 			# On the pad, E gets out. In flight E is a roll key.
 			if ship.docked:
@@ -1009,9 +1108,9 @@ func _physics_process(delta: float) -> void:
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)
 
-	if _zone_kind == Zone.SHIP and not ship.docked:
-		_drift_while_in_ship(delta)
-		return
+	if _zone_kind == Zone.SHIP:
+		# The autopilot may have landed or left while the crew is on foot
+		GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
 
 	# 1. Origin-centered universe translation around HeroShip at (0,0,0)
 	if ship.docked:
@@ -1026,7 +1125,7 @@ func _physics_process(delta: float) -> void:
 		# Turn the sector against the drum's spin so the habitat holds still around a ship inside it
 		_sector_angle = wrapf(_sector_angle - station_ext.spin_rate() * spin_lock * delta, -PI, PI)
 		sector_root.rotation = Vector3(0.0, 0.0, _sector_angle)
-		if ship.pilot_active:
+		if _zone_kind != Zone.PROMENADE:
 			sector_root.position -= ship.linear_velocity * delta
 			_resolve_collision()
 		logical_ship_pos = -sector_root.position
@@ -1053,12 +1152,6 @@ func _physics_process(delta: float) -> void:
 			p.z = fposmod(p.z + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF
 			_dust_positions[i] = p
 			mm.set_instance_transform(i, Transform3D(dust_basis, p))
-
-
-## Walking the ship in flight: the sector is hidden, but the ship still has to come to rest safely.
-func _drift_while_in_ship(_delta: float) -> void:
-	ship.linear_velocity = Vector3.ZERO
-	ship.autopilot = HeroShip.AutopilotMode.MANUAL
 
 
 func _resolve_collision() -> void:
@@ -1155,6 +1248,8 @@ func _update_flight_hud() -> void:
 
 	var inv_ship := ship.global_transform.basis.inverse()
 	var local_t := inv_ship * target_world
+	if ship.chair_frame:
+		local_t = BridgeStation.to_chair(local_t)
 	var az_angle := atan2(local_t.x, -local_t.z)
 	_guide_arrow.set_data(az_angle, target_dist, target_short, local_t.z > 0.0)
 
@@ -1183,9 +1278,9 @@ func _update_flight_hud() -> void:
 
 	# Bottom-Left Controls Bar
 	if ship.docked:
-		_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW\nE DISEMBARK · U WALK SHIP · F3 VIDEO"
+		_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE DISEMBARK · U STAND UP · F3 VIDEO"
 	else:
-		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · L AUTO · V VIEW · U WALK SHIP"
+		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · L AUTO · V VIEW · ALT LOOK · U STAND UP"
 
 	# Bottom-Right Speedo
 	_speedo.set_data(
@@ -1197,15 +1292,20 @@ func _update_flight_hud() -> void:
 		ship.supercruise_spool
 	)
 
+	if ship.chair_frame:
+		_update_scanner(inv_ship)
+
 	_landing_hud.update_from(ship)
 
 	# Center Tactical Flight Reticle
 	if walking_interior:
 		_reticle.visible = false
 	else:
-		_reticle.visible = true
-		var active_cam := ship.cockpit_cam if ship.use_cockpit_cam else ship.chase_cam
-		_reticle.set_flight_data(
+		# From the chair the aiming marks are on the holo screen
+		var marks := _bridge.reticle if ship.chair_frame else _reticle
+		var active_cam := _bridge.nose_camera if ship.chair_frame else ship.chase_cam
+		_reticle.visible = not ship.chair_frame
+		marks.set_flight_data(
 			active_cam,
 			ship.linear_velocity,
 			ship.mouse_aim_enabled or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
@@ -1247,6 +1347,29 @@ func _update_flight_hud() -> void:
 		_show_prompt("L", "AUTO-DOCK (PAD 0)")
 	else:
 		_prompt_card.visible = false
+
+
+## Contacts for the bridge's scanner, in the pilot's axes.
+func _update_scanner(inv_ship: Basis) -> void:
+	var list: Array[Dictionary] = []
+	var add := func(world: Vector3, kind: String, col: Color, active: bool = false, label: String = "") -> void:
+		list.append({"rel": BridgeStation.to_chair(inv_ship * world), "kind": kind, "color": col, "active": active, "label": label})
+	for i in waypoints.size():
+		var wp: Dictionary = waypoints[i]
+		var dock := bool(wp.get("is_dock", false))
+		var at := _waypoint_world(i)
+		var active := i == active_wp_idx
+		var d := at.length()
+		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ("%.1f KM" % (d / 1000.0)) if d >= 1000.0 else ("%d M" % roundi(d))]
+		var col := ShibuyaLcarsUI.COL_EMERALD if dock else ShibuyaLcarsUI.COL_CYAN_LIGHT
+		add.call(at, "pad" if dock else "nav", ShibuyaLcarsUI.COL_YELLOW if active else col, active, tag)
+	if ship.region == StationFlightVolume.Region.SPACE:
+		add.call(sector_root.position, "station", ShibuyaLcarsUI.COL_PEACH)
+	for tr in _traffic_ships:
+		var node := tr["node"] as Node3D
+		if node != null and node.global_position.length() < HoloRadar.RANGE_M:
+			add.call(node.global_position, "ship", ShibuyaLcarsUI.COL_WHITE)
+	_bridge.radar.set_contacts(list)
 
 
 func _show_prompt(key: String, text: String) -> void:

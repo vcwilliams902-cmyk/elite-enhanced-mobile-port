@@ -889,6 +889,7 @@ class FlightReticleOverlay extends Control:
 	var _closing_ms: float = 0.0
 	var _spool: float = 0.0
 	var _docked: bool = false
+	var mark_scale: float = 1.0  # set to the Control's own scale, so marks can be drawn larger than their camera's pixels
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -958,7 +959,7 @@ class FlightReticleOverlay extends Control:
 		if _vel.length() > 3.5:
 			var pro_world := _cam.global_position + _vel.normalized() * 1000.0
 			if not _cam.is_position_behind(pro_world):
-				var pp := _cam.unproject_position(pro_world)
+				var pp := _cam.unproject_position(pro_world) / mark_scale
 				if Rect2(Vector2.ZERO, sz).grow(20.0).has_point(pp):
 					draw_arc(pp, 7.0, 0.0, TAU, 16, COL_BLACK, 3.6, true)
 					draw_arc(pp, 7.0, 0.0, TAU, 16, COL_EMERALD, 1.8, true)
@@ -977,7 +978,7 @@ class FlightReticleOverlay extends Control:
 					d2 = Vector2(0.0, 1.0)
 				tp = center + d2.normalized() * maxf(sz.x, sz.y)
 			else:
-				tp = _cam.unproject_position(_target_pos)
+				tp = _cam.unproject_position(_target_pos) / mark_scale
 			var margin := 42.0
 			var clamped := Vector2(
 				clampf(tp.x, margin, sz.x - margin),

@@ -8,6 +8,8 @@ extends Node3D
 enum FlightGear { DOCKING, IMPULSE, SUPERCRUISE }
 enum AutopilotMode { MANUAL, ORBITAL_CRUISE, APPROACH_DOCK, LAUNCH }
 
+signal view_changed  # cockpit or chase view picked with the V key
+
 const BASE_CHASE_POS := Vector3(0.0, 18.0, 56.0)
 const BASE_COCKPIT_POS := Vector3(0.0, 7.25, -28.2)
 const BASE_CHASE_FOV := 68.0
@@ -26,6 +28,10 @@ var docked: bool = false
 var undock_t: float = -1.0  # >= 0 while the ship is lifting off its pad (see _step_undock)
 var use_cockpit_cam: bool = true
 var pilot_active: bool = true
+var seat_cam: Camera3D = null   # the pilot's eyes in the captain's chair, used for the cockpit view when set
+## Flying from the chair: the pilot faces the hull's dorsal side with the nose overhead, so right and up are half a
+## turn round the nose from the hull's own axes. Steering and strafing are given in the pilot's axes.
+var chair_frame: bool = false
 
 var mouse_aim_enabled: bool = false
 var mouse_aim_vec: Vector2 = Vector2.ZERO
@@ -38,6 +44,7 @@ var cruise_target_pos: Vector3 = Vector3.ZERO
 var dock_target: Node3D = null  # pad marker: origin of the docked ship, +Y off the deck, +Z away from the plaza
 var station: OrbitalStationExterior = null
 var region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
+var gangway: BoardingGangway = null  # lift-off waits until it is clear of the ship
 var departing: bool = false     # between lift-off and reaching open space: docking is not offered
 var landing_assist: bool = false
 var landing_view: float = 0.0   # 0 = chase camera behind the ship, 1 = pad camera beside it
@@ -104,6 +111,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.keycode == KEY_V:
 		use_cockpit_cam = not use_cockpit_cam
 		update_cameras()
+		view_changed.emit()
 		return
 	# No mode changes while the ship is lifting off the pad; the departure owns the controls.
 	if undock_t >= 0.0:
@@ -242,9 +250,17 @@ func _update_canopy_clarity(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not pilot_active:
-		# All-stop smoothly while walking inside the ship
-		autopilot = AutopilotMode.MANUAL
+		# Nobody at the helm: the autopilot carries on, anything else brakes to a stop
 		boost_active = false
+		if docked:
+			linear_velocity = Vector3.ZERO
+			angular_vel_local = Vector3.ZERO
+			return
+		if undock_t >= 0.0:
+			_step_undock(delta)
+			return
+		if _step_autopilot(delta):
+			return
 		supercruise_spool = move_toward(supercruise_spool, 0.0, delta * 2.0)
 		angular_vel_local = angular_vel_local.move_toward(Vector3.ZERO, 3.0 * delta)
 		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, 240.0 * delta)
@@ -305,6 +321,19 @@ func _physics_process(delta: float) -> void:
 	if any_manual and autopilot != AutopilotMode.MANUAL:
 		autopilot = AutopilotMode.MANUAL
 
+	if chair_frame:
+		pitch_in = -pitch_in
+		yaw_in = -yaw_in
+		strafe_x = -strafe_x
+		strafe_y = -strafe_y
+
+	if not _step_autopilot(delta):
+		_step_manual_flight(delta, pitch_in, yaw_in, roll_in, fwd_in, strafe_x, strafe_y)
+		_step_landing_assist(delta, absf(pitch_in) + absf(yaw_in) + absf(roll_in) > 0.05)
+
+
+## Returns false when the ship is under manual control.
+func _step_autopilot(delta: float) -> bool:
 	if autopilot == AutopilotMode.ORBITAL_CRUISE:
 		_step_orbital_cruise(delta)
 	elif autopilot == AutopilotMode.APPROACH_DOCK and dock_target != null and station != null:
@@ -312,8 +341,8 @@ func _physics_process(delta: float) -> void:
 	elif autopilot == AutopilotMode.LAUNCH and dock_target != null and station != null:
 		_step_auto_launch(delta)
 	else:
-		_step_manual_flight(delta, pitch_in, yaw_in, roll_in, fwd_in, strafe_x, strafe_y)
-		_step_landing_assist(delta, absf(pitch_in) + absf(yaw_in) + absf(roll_in) > 0.05)
+		return false
+	return true
 
 
 ## Gamepad lift-off: pull the right trigger, but only after it has been let go since docking.
@@ -354,7 +383,7 @@ func _step_manual_flight(
 	var yaw_target := _exp_curve(yaw_in) * 1.05
 	var roll_target := -_exp_curve(roll_in) * 1.65
 	if flight_assist and absf(roll_in) < 0.05:
-		roll_target += yaw_target * 0.36
+		roll_target += yaw_target * (-0.36 if chair_frame else 0.36)
 
 	angular_vel_local.x = move_toward(angular_vel_local.x, pitch_target, 3.6 * delta)
 	angular_vel_local.y = move_toward(angular_vel_local.y, yaw_target, 3.4 * delta)
@@ -510,7 +539,8 @@ func _step_undock(delta: float) -> void:
 	undock_t += delta
 	var up := dock_target.global_transform.basis.y.normalized()
 	global_transform.basis = global_transform.basis.orthonormalized().slerp(pad_basis(), clampf(delta * 4.0, 0.0, 1.0)).orthonormalized()
-	if undock_t < UNDOCK_SPOOL_S:
+	if undock_t < UNDOCK_SPOOL_S or (gangway != null and not gangway.is_clear()):
+		undock_t = minf(undock_t, UNDOCK_SPOOL_S)
 		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, UNDOCK_ACCEL * delta)
 		return
 	linear_velocity = linear_velocity.move_toward(up * UNDOCK_RISE_SPEED, UNDOCK_ACCEL * delta)
@@ -748,11 +778,23 @@ func _update_camera_inertia(delta: float) -> void:
 		chase_cam.transform = chase
 
 
+func camera_lag() -> Vector3:
+	return _cam_lag_offset
+
+
+func camera_lag_roll() -> float:
+	return _cam_lag_roll
+
+
 func update_cameras() -> void:
 	if not pilot_active:
 		return
 	if chase_cam != null and cockpit_cam != null:
-		cockpit_cam.current = use_cockpit_cam
+		var eyes := seat_cam if seat_cam != null else cockpit_cam
+		if use_cockpit_cam:
+			eyes.make_current()
+		else:
+			eyes.current = false
 		chase_cam.current = not use_cockpit_cam
 
 

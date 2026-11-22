@@ -36,6 +36,7 @@ var _stations: Array[Dictionary] = []
 var _nearby_station: Dictionary = {}
 var _active_terminal_id: String = ""
 var _pulse_time: float = 0.0
+var _seated: bool = false
 
 # Shibuya x Pseudo-LCARS HUD Widgets
 var _loc_card: ShibuyaLcarsUI.SkewCard
@@ -67,7 +68,7 @@ func _ready() -> void:
 	_build_cargo_crates()
 	_build_deck_lighting_and_signs()
 	_build_bridge_holo_starmap()
-	_build_exterior_starfield_backdrop()
+	_build_interior_halos()
 	_register_interactive_consoles()
 	_sync_ship_systems()
 	if canvas != null:
@@ -93,6 +94,18 @@ func set_active(active: bool) -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
 	if canvas != null:
 		canvas.visible = active
+
+
+## The pilot is in the captain's chair: the room stays up around them, without its walking HUD and keys.
+func set_seated(seated: bool) -> void:
+	_seated = seated
+	set_process_unhandled_input(not seated)
+	if canvas != null:
+		canvas.visible = visible and not seated
+
+
+func starmap() -> Node3D:
+	return _holo_starmap
 
 
 func set_thrust_gravity(enabled: bool) -> void:
@@ -359,45 +372,26 @@ func _build_bridge_holo_starmap() -> void:
 		_holo_starmap.add_child(pip)
 
 
-func _build_exterior_starfield_backdrop() -> void:
-	# Distant glowing stars & orbital planet visible out the Deck 3/4/5 panoramic windows
-	var st_tint := Color(0.14, 0.20, 0.42)
-	var planet := MeshInstance3D.new()
-	planet.name = "ViewportPlanet"
-	var sph := SphereMesh.new()
-	sph.radius = 180.0
-	sph.height = 360.0
-	sph.radial_segments = 24
-	sph.rings = 12
-	planet.mesh = sph
-	planet.position = Vector3(260.0, 45.0, -420.0)
-	planet.material_override = PS2MaterialLib.make_material(
-		Color(0.16, 0.54, 0.82), null, Vector2.ONE, Color(0.10, 0.36, 0.64), 0.45, st_tint
-	)
-	add_child(planet)
-
+func _build_interior_halos() -> void:
 	var halos: Array[Dictionary] = [
 		{"pos": Vector3(0.0, 1.85, 2.5), "size": 3.4, "color": Color(0.28, 0.90, 1.0, 0.85), "pulse_speed": 2.4, "phase": 0.0},
-		{"pos": Vector3(0.0, 15.2 + 1.32, -1.48), "size": 1.8, "color": Color(0.28, 0.90, 1.0, 0.65), "pulse_speed": 1.5, "phase": 0.8},
 	]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1701
-	for i in range(42):
-		var ang := rng.randf_range(-PI * 0.85, PI * 0.35)
-		var dist := rng.randf_range(120.0, 280.0)
-		var y_star := rng.randf_range(-20.0, 85.0)
-		halos.append({
-			"pos": Vector3(cos(ang) * dist, y_star, -absf(sin(ang)) * dist - 40.0),
-			"size": rng.randf_range(3.5, 8.0),
-			"color": Color(0.88, 0.95, 1.0, 0.85) if i % 3 != 0 else Color(1.0, 0.82, 0.56, 0.85),
-			"pulse_speed": 0.8 if i % 4 == 0 else 0.0,
-			"phase": float(i) * 0.7,
-		})
 	GlowHaloLib.build_halos(self, "ShipInteriorHalos", halos)
+	# The starmap's glow goes with it when the scanner takes its place
+	var map_halo: Array[Dictionary] = [
+		{"pos": Vector3.ZERO, "size": 1.8, "color": Color(0.28, 0.90, 1.0, 0.65), "pulse_speed": 1.5, "phase": 0.8},
+	]
+	GlowHaloLib.build_halos(_holo_starmap, "StarmapHalo", map_halo)
 
 
 func _register_interactive_consoles() -> void:
 	_stations = [
+		{
+			"id": "captain_chair",
+			"label": "CAPTAIN'S CHAIR\n[E] Take the Helm",
+			"pos": Vector3(0.0, 15.5, 0.40),
+			"radius": 1.45,
+		},
 		{
 			"id": "eng_pool",
 			"label": "ENGINEERING SITUATION TABLE\n[E] Warp Core, Repairs & Outfitting",
@@ -700,6 +694,9 @@ func _open_terminal(station_id: String) -> void:
 	if station_id == "airlock_exit":
 		_exit_ship_via_airlock()
 		return
+	if station_id == "captain_chair":
+		_launch_or_pilot_space()
+		return
 	_active_terminal_id = station_id
 	_terminal_backdrop.visible = true
 	player.set_physics_process(false)
@@ -722,7 +719,8 @@ func _exit_ship_via_airlock() -> void:
 
 
 func _launch_or_pilot_space() -> void:
-	_close_terminal()
+	if _active_terminal_id != "":
+		_close_terminal()
 	if GameState.ship_location_mode == "DOCKED_STATION":
 		transition_requested.emit("launch", 0)
 	else:
@@ -994,6 +992,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_E:
 			if not _nearby_station.is_empty():
+				get_viewport().set_input_as_handled()
 				_open_terminal(String(_nearby_station["id"]))
 		KEY_G:
 			player.set_zero_g(not player.zero_g_active)
@@ -1021,7 +1020,7 @@ func _process(delta: float) -> void:
 	if _warp_core_mat != null:
 		var pulse := 1.85 + 0.55 * sin(_pulse_time * 3.4)
 		_warp_core_mat.set_shader_parameter("emission_energy", pulse)
-	if player == null:
+	if player == null or _seated:
 		return
 
 	_nearby_station = {}

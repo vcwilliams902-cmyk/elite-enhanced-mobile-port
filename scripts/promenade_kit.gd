@@ -42,6 +42,13 @@ static func build(
 	var mb := PromenadeHubGen.MeshBuckets.new()
 	PromenadeHubGen._init_materials(mb, station_name, seed_val, PromenadeHubGen._resolve_palette(seed_val, palette))
 
+	# The bridge to the ship moves, so it is built on its own. Its collision in the kit is for when it is out.
+	for node in kit.find_children("Gangway__LOD*", "Node3D", true, false):
+		node.get_parent().remove_child(node)
+		node.free()
+	var gangway := BoardingGangway.create(mb.mats)
+	root.add_child(gangway)
+
 	var near_end := LOD_NEAR_M + HUB_RADIUS_M
 	var far_end := LOD_FAR_M + HUB_RADIUS_M
 	_merge_tier(root, kit, "LOD0", mb.mats, 0.0, near_end)
@@ -67,7 +74,7 @@ static func build(
 	kit.name = "PromenadeCollision"
 	root.add_child(kit)
 
-	_dress(root, seed_val)
+	_dress(root, seed_val, gangway)
 
 	var y := PromenadeHubGen.DECK_Y
 	var stations: Array[Dictionary] = [
@@ -102,6 +109,7 @@ static func build(
 		"root": root,
 		"stations": stations,
 		"rail_hook": rail_hook,
+		"gangway": gangway,
 		"materials": mb.mats,
 	}
 
@@ -159,7 +167,7 @@ static func _xform_to(node: Node3D, top: Node3D) -> Transform3D:
 
 
 ## Everything the GLB does not carry: glows, blob shadows, parked craft, lights, labels and people.
-static func _dress(root: Node3D, seed_val: int) -> void:
+static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway) -> void:
 	var y := PromenadeHubGen.DECK_Y
 	var warm := Color(1.0, 0.90, 0.62, 0.80)
 	var halos: Array[Dictionary] = []
@@ -186,12 +194,14 @@ static func _dress(root: Node3D, seed_val: int) -> void:
 	GlowHaloLib.build_halos(root, "PromenadeHalos", halos)
 	GlowHaloLib.build_blob_shadows(root, "PromenadeBlobShadows", sh_xf, sh_a)
 	PromenadeHubGen._add_storefront_fill_lights(root)
-	_add_label(root, "GangwayMouthSign", "BERTH A-1 // CORVETTE ACCESS", Vector3(0.0, y + 6.75, 20.65), 34, Color(0.42, 0.96, 1.0))
-	_add_label(root, "AirlockVestibuleSign", "BERTH A-1 // PRESS [E] TO BOARD CORVETTE", Vector3(0.0, y + 24.0, 69.75), 32, Color(0.38, 0.98, 0.68))
+	_add_label(root, "GangwayMouthSign", "BERTH A-1 // CORVETTE ACCESS", Vector3(0.0, y + 4.2 + 2.95, 20.6), 34, Color(0.42, 0.96, 1.0))
+	var berth_sign := _add_label(gangway.vestibule(), "AirlockVestibuleSign", "BERTH A-1 // PRESS [E] TO BOARD CORVETTE",
+		Vector3(0.0, 2.42, BoardingGangway.ARM_SECTION + BoardingGangway.VESTIBULE_LEN - 0.28), 32, Color(0.38, 0.98, 0.68))
+	berth_sign.double_sided = false  # it can be seen from behind, through the ship's portholes
 	root.add_child(PromenadeNPCs.create(seed_val))
 
 
-static func _add_label(root: Node3D, label_name: String, text: String, pos: Vector3, font_size: int, col: Color) -> void:
+static func _add_label(root: Node3D, label_name: String, text: String, pos: Vector3, font_size: int, col: Color) -> Label3D:
 	var lbl := Label3D.new()
 	lbl.name = label_name
 	lbl.text = text
@@ -202,3 +212,4 @@ static func _add_label(root: Node3D, label_name: String, text: String, pos: Vect
 	lbl.outline_size = 6
 	lbl.modulate = col
 	root.add_child(lbl)
+	return lbl
