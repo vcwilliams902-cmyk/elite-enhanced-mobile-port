@@ -680,12 +680,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			GameState.saved_space_wp_idx = active_wp_idx
 			GameState.ship_location_mode = "IN_SPACE"
 			GameState.spawn_ship_deck = 5
-			get_tree().change_scene_to_file("res://scenes/TNGShipInterior.tscn")
+			SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
 		KEY_E:
 			if ship.docked:
 				GameState.ship_location_mode = "DOCKED_STATION"
 				GameState.spawn_ship_deck = 5
-				get_tree().change_scene_to_file("res://scenes/TNGShipInterior.tscn")
+				SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
 		KEY_F1:
 			get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 		KEY_F3:
@@ -693,7 +693,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				ps2_post.cycle_preset()
 		KEY_F2, KEY_F4:
 			GameState.spawn_in_ship = false
-			get_tree().change_scene_to_file("res://scenes/ONeillPromenade.tscn")
+			SceneFade.change_scene(get_tree(), "res://scenes/ONeillPromenade.tscn")
 
 
 func _physics_process(delta: float) -> void:

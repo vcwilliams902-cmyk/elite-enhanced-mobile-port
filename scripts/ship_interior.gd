@@ -707,11 +707,11 @@ func _close_terminal() -> void:
 func _exit_ship_via_airlock() -> void:
 	if GameState.ship_location_mode == "IN_SPACE":
 		GameState.resume_space_coords = true
-		get_tree().change_scene_to_file("res://scenes/SpacePlayground.tscn")
+		SceneFade.change_scene(get_tree(),"res://scenes/SpacePlayground.tscn")
 	else:
 		GameState.spawn_in_ship = false
 		GameState.spawn_at_berth = true
-		get_tree().change_scene_to_file("res://scenes/ONeillPromenade.tscn")
+		SceneFade.change_scene(get_tree(),"res://scenes/ONeillPromenade.tscn")
 
 
 func _launch_or_pilot_space() -> void:
@@ -723,7 +723,7 @@ func _launch_or_pilot_space() -> void:
 	else:
 		GameState.launched_from_dock = false
 		GameState.resume_space_coords = true
-	get_tree().change_scene_to_file("res://scenes/SpacePlayground.tscn")
+	SceneFade.change_scene(get_tree(),"res://scenes/SpacePlayground.tscn")
 
 
 func _add_repair_and_outfitting_controls(list: VBoxContainer) -> void:

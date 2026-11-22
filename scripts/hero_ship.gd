@@ -20,6 +20,7 @@ var gear: FlightGear = FlightGear.IMPULSE
 var flight_assist: bool = true
 var autopilot: AutopilotMode = AutopilotMode.MANUAL
 var docked: bool = false
+var undock_t: float = -1.0  # >= 0 while the ship is leaving its berth (see _step_undock)
 var use_cockpit_cam: bool = true
 var pilot_active: bool = true
 
@@ -119,12 +120,10 @@ func undock() -> void:
 	autopilot = AutopilotMode.MANUAL
 	gear = FlightGear.IMPULSE
 	supercruise_spool = 0.0
-	if dock_target != null:
-		var away := dock_target.global_transform.basis.z.normalized()
-		var fwd := -global_transform.basis.z
-		linear_velocity = (away if fwd.dot(away) < 0.0 else fwd) * 75.0
-	else:
-		linear_velocity = -global_transform.basis.z * 75.0
+	# Start from rest: the timed departure in _step_undock takes over from here.
+	undock_t = 0.0
+	linear_velocity = Vector3.ZERO
+	angular_vel_local = Vector3.ZERO
 
 
 func _process(delta: float) -> void:
@@ -145,6 +144,10 @@ func _physics_process(delta: float) -> void:
 		supercruise_spool = move_toward(supercruise_spool, 0.0, delta * 2.0)
 		angular_vel_local = angular_vel_local.move_toward(Vector3.ZERO, 3.0 * delta)
 		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, 240.0 * delta)
+		return
+
+	if undock_t >= 0.0:
+		_step_undock(delta)
 		return
 
 	if docked:
@@ -354,6 +357,18 @@ func _step_orbital_cruise(delta: float) -> void:
 	linear_velocity = linear_velocity.move_toward(desired_vel, 640.0 * delta)
 
 
+## Capture: the ship must be this close to the berth marker, this slow and this square to it before it locks on.
+const DOCK_CAPTURE_DIST_M := 0.35
+const DOCK_CAPTURE_SPEED := 0.8
+const DOCK_ALIGN_DOT := 0.9990  # about 2.6 degrees
+## Departure: turn to face out, then ease away from the berth.
+const UNDOCK_TURN_S := 1.6
+const UNDOCK_SPEED := 38.0
+const UNDOCK_ACCEL := 30.0
+const UNDOCK_CLEAR_M := 200.0
+const UNDOCK_TIMEOUT_S := 14.0
+
+
 func _step_approach_dock(delta: float) -> void:
 	var bay_pos := dock_target.global_position
 	var bay_out := dock_target.global_transform.basis.z.normalized()
@@ -365,16 +380,19 @@ func _step_approach_dock(delta: float) -> void:
 	var lateral_dist := (rel - bay_out * axial).length()
 	var dist := rel.length()
 
-	if dist < 14.0:
+	# Lock on only once the ship has eased to a stop on the marker and faces into the bay.
+	var aligned := global_transform.basis.z.normalized().dot(bay_out) > DOCK_ALIGN_DOT
+	if dist < DOCK_CAPTURE_DIST_M and linear_velocity.length() < DOCK_CAPTURE_SPEED and aligned:
 		docked = true
 		autopilot = AutopilotMode.MANUAL
 		gear = FlightGear.DOCKING
 		linear_velocity = Vector3.ZERO
 		angular_vel_local = Vector3.ZERO
-		global_transform.basis = Basis.looking_at(bay_in, bay_up).orthonormalized()
 		return
 
-	var in_corridor := axial > 40.0 and lateral_dist < 150.0
+	# In the corridor once in front of the bay mouth. Testing at the old 40 m edge made the ship
+	# flip between "go in" and "back out" and hover there, so the edge is now at the mouth itself.
+	var in_corridor := axial > -2.0 and lateral_dist < 150.0
 	var nav_pt := bay_pos if in_corridor else (bay_pos + bay_out * 540.0)
 	var to_nav := nav_pt - global_position
 	var nav_dist := maxf(0.1, to_nav.length())
@@ -384,8 +402,34 @@ func _step_approach_dock(delta: float) -> void:
 	var target_up := bay_up if in_corridor else global_transform.basis.y.normalized()
 	_steer_forward_toward(look_dir, target_up, delta, 2.6)
 
-	var target_spd := clampf(nav_dist * 0.48, 12.0, 180.0 if in_corridor else 950.0)
+	# Speed falls with distance, so the ship settles onto the marker instead of stopping dead.
+	# The floor is low so the final approach does not stall short of the capture distance.
+	var floor_spd := 1.0 if in_corridor else 12.0
+	var target_spd := clampf(nav_dist * 0.48, floor_spd, 180.0 if in_corridor else 950.0)
 	linear_velocity = linear_velocity.move_toward(move_dir * target_spd, 380.0 * delta)
+
+
+## Timed departure. The ship first turns to face out of the bay, then eases away and
+## releases manual control once it is clear of the hub. Uses the same frame as the approach.
+func _step_undock(delta: float) -> void:
+	if dock_target == null:
+		undock_t = -1.0
+		return
+	undock_t += delta
+	var away := dock_target.global_transform.basis.z.normalized()
+	var bay_pos := dock_target.global_position
+	var out_basis := Basis.looking_at(away, dock_target.global_transform.basis.y.normalized()).orthonormalized()
+
+	if undock_t < UNDOCK_TURN_S:
+		global_transform.basis = global_transform.basis.orthonormalized().slerp(out_basis, clampf(delta * 2.2, 0.0, 1.0)).orthonormalized()
+		linear_velocity = Vector3.ZERO
+	else:
+		global_transform.basis = out_basis
+		linear_velocity = linear_velocity.move_toward(away * UNDOCK_SPEED, UNDOCK_ACCEL * delta)
+
+	var clear := (global_position - bay_pos).length() > UNDOCK_CLEAR_M
+	if clear or undock_t > UNDOCK_TIMEOUT_S:
+		undock_t = -1.0
 
 
 func _steer_forward_toward(desired_fwd: Vector3, desired_up: Vector3, delta: float, turn_rate: float) -> void:
@@ -473,6 +517,8 @@ func get_max_gear_speed() -> float:
 func get_gear_label() -> String:
 	if docked:
 		return "DOCKED"
+	if undock_t >= 0.0:
+		return "DEPARTING"
 	match gear:
 		FlightGear.DOCKING:
 			return "DOCKING"

@@ -275,7 +275,7 @@ func _open_terminal(station_id: String) -> void:
 	if station_id == "ship":
 		GameState.ship_location_mode = "DOCKED_STATION"
 		GameState.spawn_ship_deck = 2
-		get_tree().change_scene_to_file("res://scenes/TNGShipInterior.tscn")
+		SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
 		return
 	active_terminal_id = station_id
 	_terminal_backdrop.visible = true
@@ -502,7 +502,7 @@ func _refresh_terminal() -> void:
 			launch_btn.pressed.connect(func() -> void:
 				GameState.launched_from_dock = true
 				_close_terminal()
-				get_tree().change_scene_to_file("res://scenes/SpacePlayground.tscn")
+				SceneFade.change_scene(get_tree(), "res://scenes/SpacePlayground.tscn")
 			)
 			list.add_child(launch_btn)
 
@@ -523,12 +523,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_F2:
 		GameState.ship_location_mode = "DOCKED_STATION"
 		GameState.spawn_ship_deck = 2
-		get_tree().change_scene_to_file("res://scenes/TNGShipInterior.tscn")
+		SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
 	elif event.keycode == KEY_F3 and ps2_post != null:
 		ps2_post.cycle_preset()
 	elif event.keycode == KEY_F4:
 		GameState.launched_from_dock = false
-		get_tree().change_scene_to_file("res://scenes/SpacePlayground.tscn")
+		SceneFade.change_scene(get_tree(), "res://scenes/SpacePlayground.tscn")
 
 
 func _current_location_label() -> String:
