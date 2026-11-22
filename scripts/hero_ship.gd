@@ -6,13 +6,16 @@ extends Node3D
 ## SectorRoot opposite to linear_velocity, preventing precision jitter at any range.
 
 enum FlightGear { DOCKING, IMPULSE, SUPERCRUISE }
-enum AutopilotMode { MANUAL, ORBITAL_CRUISE, APPROACH_DOCK }
+enum AutopilotMode { MANUAL, ORBITAL_CRUISE, APPROACH_DOCK, LAUNCH }
 
 const BASE_CHASE_POS := Vector3(0.0, 18.0, 56.0)
 const BASE_COCKPIT_POS := Vector3(0.0, 7.25, -28.2)
 const BASE_CHASE_FOV := 68.0
 const BASE_COCKPIT_FOV := 74.0
 const SHIP_SCALE := 1.75
+const CHASE_PITCH := -0.1396  # matches ChaseCamera in HeroShip.tscn
+const LANDING_CAM_POS := Vector3(52.0, -86.0, -22.0)  # over the plaza, about 38 m above the deck
+const LANDING_LOOK := Vector3(0.0, 0.0, -14.0)
 
 var linear_velocity: Vector3 = Vector3.ZERO
 var angular_vel_local: Vector3 = Vector3.ZERO
@@ -20,7 +23,7 @@ var gear: FlightGear = FlightGear.IMPULSE
 var flight_assist: bool = true
 var autopilot: AutopilotMode = AutopilotMode.MANUAL
 var docked: bool = false
-var undock_t: float = -1.0  # >= 0 while the ship is leaving its berth (see _step_undock)
+var undock_t: float = -1.0  # >= 0 while the ship is lifting off its pad (see _step_undock)
 var use_cockpit_cam: bool = true
 var pilot_active: bool = true
 
@@ -32,12 +35,30 @@ var supercruise_spool: float = 0.0
 var station_clearance_m: float = 10000.0
 
 var cruise_target_pos: Vector3 = Vector3.ZERO
-var dock_target: Node3D = null
+var dock_target: Node3D = null  # pad marker: origin of the docked ship, +Y off the deck, +Z away from the plaza
+var station: OrbitalStationExterior = null
+var region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
+var departing: bool = false     # between lift-off and reaching open space: docking is not offered
+var landing_assist: bool = false
+var landing_view: float = 0.0   # 0 = chase camera behind the ship, 1 = pad camera beside it
+var _launch_armed: bool = false
+var _auto_launch: bool = false
+var _gear_node: Node3D = null
 var ship_refs: Dictionary = {}
 
 var _cam_lag_offset: Vector3 = Vector3.ZERO
 var _cam_lag_roll: float = 0.0
+var _landing_view_ready: bool = false
 var _prev_local_vel: Vector3 = Vector3.ZERO
+
+## Canopy clarity: 0 = solid tinted glass (chase view), 1 = clear glass (cockpit view).
+const CANOPY_BASE_ALPHA_SOLID := 0.82
+const CANOPY_FRESNEL_ALPHA_SOLID := 0.96
+const CANOPY_BASE_ALPHA_CLEAR := 0.08
+const CANOPY_FRESNEL_ALPHA_CLEAR := 0.28
+
+var _canopy_mat: ShaderMaterial = null
+var _canopy_clarity: float = 0.0
 
 @onready var ship_visual_root: Node3D = $ShipVisualRoot
 @onready var ship_model: Node3D = $ShipVisualRoot/HeroShipModel
@@ -54,7 +75,7 @@ func _ready() -> void:
 		Vector3(0.0, -1.0, 0.0)
 	).scaled(Vector3.ONE * SHIP_SCALE)
 	ship_refs = HeroShipBuilder.setup_ship(ship_model, null, {
-		"add_landing_gear": false,
+		"add_landing_gear": true,
 		"airlock_open": false,
 		"add_pad_shadow": false,
 		"enable_interior_collision": false,
@@ -62,6 +83,8 @@ func _ready() -> void:
 		"closed_exterior_hull": true,
 	})
 	HeroShipBuilder.sync_from_game_state(ship_refs)
+	_canopy_mat = _find_canopy_material(ship_model)
+	_gear_node = ship_model.get_node_or_null("LandingGear") as Node3D
 	update_cameras()
 
 
@@ -78,12 +101,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 
+	if event.keycode == KEY_V:
+		use_cockpit_cam = not use_cockpit_cam
+		update_cameras()
+		return
+	# No mode changes while the ship is lifting off the pad; the departure owns the controls.
+	if undock_t >= 0.0:
+		return
+	if docked:
+		match event.keycode:
+			KEY_W, KEY_SPACE:
+				undock()
+			KEY_L, KEY_O:
+				undock(true)
+		return
+
 	match event.keycode:
 		KEY_F:
 			flight_assist = not flight_assist
-		KEY_V:
-			use_cockpit_cam = not use_cockpit_cam
-			update_cameras()
 		KEY_M:
 			mouse_aim_enabled = not mouse_aim_enabled
 			mouse_aim_vec = Vector2.ZERO
@@ -97,33 +132,78 @@ func _unhandled_input(event: InputEvent) -> void:
 			var gears: Array[FlightGear] = [FlightGear.DOCKING, FlightGear.IMPULSE, FlightGear.SUPERCRUISE]
 			set_gear(gears[(int(gear) + 1) % gears.size()])
 		KEY_O:
-			if docked:
-				undock()
+			if region != StationFlightVolume.Region.SPACE:
+				return
 			autopilot = AutopilotMode.MANUAL if autopilot == AutopilotMode.ORBITAL_CRUISE else AutopilotMode.ORBITAL_CRUISE
 		KEY_L:
-			if docked:
-				undock()
-			else:
-				autopilot = AutopilotMode.MANUAL if autopilot == AutopilotMode.APPROACH_DOCK else AutopilotMode.APPROACH_DOCK
+			toggle_auto_dock()
+
+
+## Departing: L flies the rest of the way out. Otherwise L flies the approach and lands.
+func toggle_auto_dock() -> void:
+	if autopilot == AutopilotMode.LAUNCH or autopilot == AutopilotMode.APPROACH_DOCK:
+		autopilot = AutopilotMode.MANUAL
+	elif departing:
+		autopilot = AutopilotMode.LAUNCH
+	else:
+		autopilot = AutopilotMode.APPROACH_DOCK
+		_set_gear_for_station()
+
+
+func _set_gear_for_station() -> void:
+	if gear == FlightGear.SUPERCRUISE:
+		set_gear(FlightGear.IMPULSE)
 
 
 func set_gear(new_gear: FlightGear) -> void:
+	if new_gear == FlightGear.SUPERCRUISE and region != StationFlightVolume.Region.SPACE:
+		return  # no warp inside the station
 	gear = new_gear
 	if gear != FlightGear.SUPERCRUISE:
 		supercruise_spool = 0.0
 
 
-func undock() -> void:
+## Release the clamps and lift off the pad. With fly_out, the autopilot takes the ship all the way to open space.
+func undock(fly_out: bool = false) -> void:
 	if not docked:
 		return
 	docked = false
+	departing = true
+	_auto_launch = fly_out
 	autopilot = AutopilotMode.MANUAL
-	gear = FlightGear.IMPULSE
+	gear = FlightGear.DOCKING  # hovers hands-off once it is clear of the pad
 	supercruise_spool = 0.0
-	# Start from rest: the timed departure in _step_undock takes over from here.
+	# Start from rest: the timed lift-off in _step_undock takes over from here.
 	undock_t = 0.0
 	linear_velocity = Vector3.ZERO
 	angular_vel_local = Vector3.ZERO
+
+
+## Heading of a docked ship: it stands on its drive, nose at the station axis.
+func pad_basis() -> Basis:
+	var pad := dock_target.global_transform.basis.orthonormalized()
+	return Basis.looking_at(pad.y, pad.z).orthonormalized()
+
+
+func pad_altitude() -> float:
+	return (global_position - dock_target.global_position).dot(dock_target.global_transform.basis.y.normalized())
+
+
+## Offset from the pad centre in pad axes: x spinward, y height, z away from the plaza.
+func pad_offset() -> Vector3:
+	return dock_target.global_transform.basis.orthonormalized().inverse() * (global_position - dock_target.global_position)
+
+
+func near_pad() -> bool:
+	if dock_target == null or region != StationFlightVolume.Region.HABITAT:
+		return false
+	var off := pad_offset()
+	return absf(off.y) < 320.0 and Vector2(off.x, off.z).length() < 220.0
+
+
+func pad_tilt_deg() -> float:
+	var up := dock_target.global_transform.basis.y.normalized()
+	return rad_to_deg(acos(clampf((-global_transform.basis.z.normalized()).dot(up), -1.0, 1.0)))
 
 
 func _process(delta: float) -> void:
@@ -132,8 +212,32 @@ func _process(delta: float) -> void:
 		holo.rotate_y(delta * 0.45)
 
 	_update_drive_visuals(delta)
+	_update_canopy_clarity(delta)
+	if _gear_node != null:
+		_gear_node.visible = docked or undock_t >= 0.0 or (near_pad() and gear == FlightGear.DOCKING) or (near_pad() and autopilot == AutopilotMode.APPROACH_DOCK)
 	if pilot_active:
 		_update_camera_inertia(delta)
+
+
+func _find_canopy_material(node: Node) -> ShaderMaterial:
+	if node is MeshInstance3D and node.name == "HeroShip_Bridge_Canopy":
+		return (node as MeshInstance3D).material_override as ShaderMaterial
+	for child in node.get_children():
+		var found := _find_canopy_material(child)
+		if found != null:
+			return found
+	return null
+
+
+## Ease the canopy between solid tinted glass (chase) and clear glass (cockpit), so the
+## cockpit view is not washed in blue.
+func _update_canopy_clarity(delta: float) -> void:
+	if _canopy_mat == null:
+		return
+	var target := 1.0 if use_cockpit_cam else 0.0
+	_canopy_clarity = move_toward(_canopy_clarity, target, clampf(delta * 4.0, 0.0, 1.0))
+	_canopy_mat.set_shader_parameter("base_alpha", lerpf(CANOPY_BASE_ALPHA_SOLID, CANOPY_BASE_ALPHA_CLEAR, _canopy_clarity))
+	_canopy_mat.set_shader_parameter("fresnel_alpha", lerpf(CANOPY_FRESNEL_ALPHA_SOLID, CANOPY_FRESNEL_ALPHA_CLEAR, _canopy_clarity))
 
 
 func _physics_process(delta: float) -> void:
@@ -156,10 +260,9 @@ func _physics_process(delta: float) -> void:
 		boost_active = false
 		supercruise_spool = 0.0
 		if dock_target != null:
-			global_transform.basis = Basis.looking_at(
-				-dock_target.global_transform.basis.z.normalized(),
-				dock_target.global_transform.basis.y.normalized()
-			).orthonormalized()
+			# Ease the last couple of degrees instead of snapping
+			global_transform.basis = global_transform.basis.orthonormalized().slerp(pad_basis(), clampf(delta * 5.0, 0.0, 1.0)).orthonormalized()
+		_poll_gamepad_launch()
 		return
 
 	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -204,10 +307,25 @@ func _physics_process(delta: float) -> void:
 
 	if autopilot == AutopilotMode.ORBITAL_CRUISE:
 		_step_orbital_cruise(delta)
-	elif autopilot == AutopilotMode.APPROACH_DOCK and dock_target != null:
+	elif autopilot == AutopilotMode.APPROACH_DOCK and dock_target != null and station != null:
 		_step_approach_dock(delta)
+	elif autopilot == AutopilotMode.LAUNCH and dock_target != null and station != null:
+		_step_auto_launch(delta)
 	else:
 		_step_manual_flight(delta, pitch_in, yaw_in, roll_in, fwd_in, strafe_x, strafe_y)
+		_step_landing_assist(delta, absf(pitch_in) + absf(yaw_in) + absf(roll_in) > 0.05)
+
+
+## Gamepad lift-off: pull the right trigger, but only after it has been let go since docking.
+func _poll_gamepad_launch() -> void:
+	if Input.get_connected_joypads().is_empty():
+		return
+	var pull := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)
+	if pull < 0.1:
+		_launch_armed = true
+	elif pull > 0.6 and _launch_armed:
+		_launch_armed = false
+		undock()
 
 
 func _deadzone(val: float, dz: float) -> float:
@@ -357,79 +475,200 @@ func _step_orbital_cruise(delta: float) -> void:
 	linear_velocity = linear_velocity.move_toward(desired_vel, 640.0 * delta)
 
 
-## Capture: the ship must be this close to the berth marker, this slow and this square to it before it locks on.
-const DOCK_CAPTURE_DIST_M := 0.35
-const DOCK_CAPTURE_SPEED := 0.8
-const DOCK_ALIGN_DOT := 0.9990  # about 2.6 degrees
-## Departure: turn to face out, then ease away from the berth.
-const UNDOCK_TURN_S := 1.6
-const UNDOCK_SPEED := 38.0
-const UNDOCK_ACCEL := 30.0
-const UNDOCK_CLEAR_M := 200.0
-const UNDOCK_TIMEOUT_S := 14.0
+## Autopilot capture: this close to the pad marker, this slow and this square to it.
+const DOCK_CAPTURE_DIST_M := 0.6
+const DOCK_CAPTURE_SPEED := 2.0
+const DOCK_CAPTURE_TILT_DEG := 3.0
+## Manual touchdown is more forgiving: the clamps pull the ship the rest of the way.
+const LAND_ALT_M := 2.0
+const LAND_LATERAL_M := 10.0
+const LAND_SPEED := 9.0
+const LAND_TILT_DEG := 14.0
+## Lift-off from the pad
+const UNDOCK_SPOOL_S := 2.5
+const UNDOCK_RISE_M := 34.0
+const UNDOCK_RISE_SPEED := 14.0
+const UNDOCK_ACCEL := 9.0
+const UNDOCK_TIMEOUT_S := 20.0
+## Autopilot route, in station metres along the axis
+const ROUTE_ALT_M := 420.0        # height over the pad where the route turns
+const ROUTE_FUNNEL_Z := 14100.0   # on the axis, in front of the tunnel mouth
+const ROUTE_OUTSIDE_Z := 18300.0  # on the axis, in front of the slot
+const ROUTE_CLEAR_Z := 17650.0    # far enough out to hand back control
+const ROUTE_CLEAR_R := 7200.0     # outside the counterweight ring
+const SPEED_TUNNEL := 170.0
+const SPEED_HABITAT := 420.0
+const SPEED_SPACE := 900.0
 
 
-func _step_approach_dock(delta: float) -> void:
-	var bay_pos := dock_target.global_position
-	var bay_out := dock_target.global_transform.basis.z.normalized()
-	var bay_up := dock_target.global_transform.basis.y.normalized()
-	var bay_in := -bay_out
-
-	var rel := global_position - bay_pos
-	var axial := rel.dot(bay_out)
-	var lateral_dist := (rel - bay_out * axial).length()
-	var dist := rel.length()
-
-	# Lock on only once the ship has eased to a stop on the marker and faces into the bay.
-	var aligned := global_transform.basis.z.normalized().dot(bay_out) > DOCK_ALIGN_DOT
-	if dist < DOCK_CAPTURE_DIST_M and linear_velocity.length() < DOCK_CAPTURE_SPEED and aligned:
-		docked = true
-		autopilot = AutopilotMode.MANUAL
-		gear = FlightGear.DOCKING
-		linear_velocity = Vector3.ZERO
-		angular_vel_local = Vector3.ZERO
-		return
-
-	# In the corridor once in front of the bay mouth. Testing at the old 40 m edge made the ship
-	# flip between "go in" and "back out" and hover there, so the edge is now at the mouth itself.
-	var in_corridor := axial > -2.0 and lateral_dist < 150.0
-	var nav_pt := bay_pos if in_corridor else (bay_pos + bay_out * 540.0)
-	var to_nav := nav_pt - global_position
-	var nav_dist := maxf(0.1, to_nav.length())
-	var move_dir := to_nav / nav_dist
-
-	var look_dir := bay_in if in_corridor and dist < 460.0 else move_dir
-	var target_up := bay_up if in_corridor else global_transform.basis.y.normalized()
-	_steer_forward_toward(look_dir, target_up, delta, 2.6)
-
-	# Speed falls with distance, so the ship settles onto the marker instead of stopping dead.
-	# The floor is low so the final approach does not stall short of the capture distance.
-	var floor_spd := 1.0 if in_corridor else 12.0
-	var target_spd := clampf(nav_dist * 0.48, floor_spd, 180.0 if in_corridor else 950.0)
-	linear_velocity = linear_velocity.move_toward(move_dir * target_spd, 380.0 * delta)
-
-
-## Timed departure. The ship first turns to face out of the bay, then eases away and
-## releases manual control once it is clear of the hub. Uses the same frame as the approach.
+## Timed lift-off: the drives spool while the clamps hold, then the ship climbs straight up off the pad and
+## hands over, hovering. Nothing is loaded or faded: the same ship, in the same station, starts moving.
 func _step_undock(delta: float) -> void:
 	if dock_target == null:
 		undock_t = -1.0
 		return
 	undock_t += delta
-	var away := dock_target.global_transform.basis.z.normalized()
-	var bay_pos := dock_target.global_position
-	var out_basis := Basis.looking_at(away, dock_target.global_transform.basis.y.normalized()).orthonormalized()
-
-	if undock_t < UNDOCK_TURN_S:
-		global_transform.basis = global_transform.basis.orthonormalized().slerp(out_basis, clampf(delta * 2.2, 0.0, 1.0)).orthonormalized()
-		linear_velocity = Vector3.ZERO
-	else:
-		global_transform.basis = out_basis
-		linear_velocity = linear_velocity.move_toward(away * UNDOCK_SPEED, UNDOCK_ACCEL * delta)
-
-	var clear := (global_position - bay_pos).length() > UNDOCK_CLEAR_M
-	if clear or undock_t > UNDOCK_TIMEOUT_S:
+	var up := dock_target.global_transform.basis.y.normalized()
+	global_transform.basis = global_transform.basis.orthonormalized().slerp(pad_basis(), clampf(delta * 4.0, 0.0, 1.0)).orthonormalized()
+	if undock_t < UNDOCK_SPOOL_S:
+		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, UNDOCK_ACCEL * delta)
+		return
+	linear_velocity = linear_velocity.move_toward(up * UNDOCK_RISE_SPEED, UNDOCK_ACCEL * delta)
+	if pad_altitude() >= UNDOCK_RISE_M or undock_t > UNDOCK_TIMEOUT_S:
 		undock_t = -1.0
+		if _auto_launch:
+			_auto_launch = false
+			autopilot = AutopilotMode.LAUNCH
+
+
+func _fly_to(target: Vector3, speed: float, accel: float, delta: float) -> void:
+	var to := target - global_position
+	var dist := maxf(0.01, to.length())
+	linear_velocity = linear_velocity.move_toward(to / dist * minf(speed, dist * 1.2 + 0.4), accel * delta)
+
+
+## Fly along the axis: pull onto the centre line while moving forward at `speed`.
+func _fly_axis(dir_z: float, speed: float, delta: float) -> void:
+	var axis := station.global_transform.basis.z.normalized() * dir_z
+	var sp := station.to_station(global_position)
+	var off := station.global_transform.basis * Vector3(sp.x, sp.y, 0.0)
+	linear_velocity = linear_velocity.move_toward(axis * speed - off.limit_length(60.0) * 0.8, 130.0 * delta)
+	_steer_forward_toward(axis, station.global_transform.basis.y.normalized(), delta, 1.5)
+
+
+func _step_auto_launch(delta: float) -> void:
+	var sp := station.to_station(global_position)
+	var r := Vector2(sp.x, sp.y).length()
+	match region:
+		StationFlightVolume.Region.SPACE:
+			if sp.z > ROUTE_CLEAR_Z or sp.z < StationPort.SLOT_FACE_Z:
+				autopilot = AutopilotMode.MANUAL
+				gear = FlightGear.IMPULSE
+				return
+			_fly_axis(1.0, 220.0, delta)
+		StationFlightVolume.Region.SLOT, StationFlightVolume.Region.TUNNEL:
+			_fly_axis(1.0, SPEED_TUNNEL, delta)
+		_:
+			if sp.z > ROUTE_FUNNEL_Z - 120.0 and r < 110.0:
+				_fly_axis(1.0, SPEED_TUNNEL, delta)
+				return
+			var off := pad_offset()
+			var up := dock_target.global_transform.basis.y.normalized()
+			if off.y < ROUTE_ALT_M and Vector2(off.x, off.z).length() < 400.0:
+				# Climb clear of the city, starting to lean toward the exit near the top
+				var lean := clampf((off.y - 180.0) / (ROUTE_ALT_M - 180.0), 0.0, 1.0)
+				var exit_dir := (station.axis_point(ROUTE_FUNNEL_Z) - global_position).normalized()
+				var dir := up.lerp(exit_dir, lean).normalized()
+				_steer_forward_toward(dir, station.global_transform.basis.z.normalized(), delta, 1.2)
+				linear_velocity = linear_velocity.move_toward(dir * lerpf(40.0, 130.0, clampf(off.y / ROUTE_ALT_M, 0.0, 1.0)), 30.0 * delta)
+				return
+			gear = FlightGear.IMPULSE
+			var target := station.axis_point(ROUTE_FUNNEL_Z)
+			_fly_to(target, clampf((target - global_position).length() * 0.3 + 60.0, 60.0, SPEED_HABITAT), 90.0, delta)
+			_steer_forward_toward(linear_velocity.normalized() if linear_velocity.length() > 5.0 else up, global_transform.basis.y.normalized(), delta, 1.4)
+
+
+func _step_approach_dock(delta: float) -> void:
+	var sp := station.to_station(global_position)
+	var r := Vector2(sp.x, sp.y).length()
+	match region:
+		StationFlightVolume.Region.SPACE:
+			_step_approach_outside(sp, r, delta)
+		StationFlightVolume.Region.SLOT, StationFlightVolume.Region.TUNNEL:
+			_fly_axis(-1.0, SPEED_TUNNEL, delta)
+		StationFlightVolume.Region.FUNNEL:
+			if sp.z > ROUTE_FUNNEL_Z:
+				_fly_axis(-1.0, SPEED_TUNNEL, delta)
+			else:
+				_step_approach_pad(delta)
+		_:
+			_step_approach_pad(delta)
+
+
+func _step_approach_outside(sp: Vector3, r: float, delta: float) -> void:
+	var past_face := sp.z - StationPort.SLOT_FACE_Z
+	# Lined up in front of the slot: go in
+	if past_face > 0.0 and r < 14.0 + past_face * 0.08:
+		_fly_axis(-1.0, clampf(past_face * 0.30 + 60.0, 110.0, 320.0), delta)
+		return
+	var target := station.axis_point(ROUTE_OUTSIDE_Z)
+	if past_face < 400.0:
+		# Beside or behind the station: go round it, well outside the counterweight ring
+		var out := Vector3(sp.x, sp.y, 0.0).normalized() if r > 1.0 else Vector3.UP
+		if r < ROUTE_CLEAR_R - 400.0 and past_face < 0.0:
+			target = station.global_transform * (out * ROUTE_CLEAR_R + Vector3(0.0, 0.0, sp.z))
+		else:
+			target = station.global_transform * (out * maxf(r, 900.0) + Vector3(0.0, 0.0, ROUTE_OUTSIDE_Z))
+	var dist := (target - global_position).length()
+	_fly_to(target, clampf(dist * 0.4 + 10.0, 20.0, SPEED_SPACE), 320.0, delta)
+	var look := linear_velocity.normalized() if linear_velocity.length() > 20.0 and dist > 250.0 else -station.global_transform.basis.z.normalized()
+	_steer_forward_toward(look, station.global_transform.basis.y.normalized(), delta, 1.8)
+
+
+func _step_approach_pad(delta: float) -> void:
+	var pad := dock_target.global_position
+	var pb := dock_target.global_transform.basis.orthonormalized()
+	var off := pad_offset()
+	var lateral := Vector2(off.x, off.z).length()
+	if lateral > 90.0 or off.y > ROUTE_ALT_M + 60.0:
+		var target := pad + pb.y * ROUTE_ALT_M
+		var dist := (target - global_position).length()
+		_fly_to(target, clampf(dist * 0.28 + 12.0, 20.0, SPEED_HABITAT), 80.0, delta)
+		# Nose along the path, then up the pad's axis for the tail-first landing
+		if dist > 900.0 and linear_velocity.length() > 10.0:
+			_steer_forward_toward(linear_velocity.normalized(), global_transform.basis.y.normalized(), delta, 1.0)
+		else:
+			_slerp_to_pad(delta, 0.9)
+		return
+
+	gear = FlightGear.DOCKING
+	_slerp_to_pad(delta, 1.6)
+	var want := -(pb.x * off.x + pb.z * off.z) * 0.6
+	want = want.limit_length(24.0)
+	var settled := lateral < 4.0 + off.y * 0.04 and pad_tilt_deg() < 6.0
+	var sink := clampf(off.y * 0.22, 0.9, 38.0) if settled else (clampf(off.y * 0.22, 0.0, 10.0) if off.y > 120.0 else 0.0)
+	linear_velocity = linear_velocity.move_toward(want - pb.y * sink, 34.0 * delta)
+	if (pad - global_position).length() < DOCK_CAPTURE_DIST_M and linear_velocity.length() < DOCK_CAPTURE_SPEED and pad_tilt_deg() < DOCK_CAPTURE_TILT_DEG:
+		_capture()
+
+
+func _slerp_to_pad(delta: float, rate: float) -> void:
+	global_transform.basis = global_transform.basis.orthonormalized().slerp(pad_basis(), clampf(rate * delta, 0.0, 1.0)).orthonormalized()
+	angular_vel_local = angular_vel_local.move_toward(Vector3.ZERO, 5.0 * delta)
+
+
+## Manual landing help, in DOCKING gear over the pad: with the stick centred the ship swings upright, and a slow
+## touchdown inside the circle is taken by the clamps.
+func _step_landing_assist(delta: float, steering: bool) -> void:
+	landing_assist = false
+	if dock_target == null or not near_pad():
+		return
+	var off := pad_offset()
+	var sink := -linear_velocity.dot(dock_target.global_transform.basis.y.normalized())
+	if departing and gear == FlightGear.DOCKING and off.y > UNDOCK_RISE_M * 0.5 and sink > 2.0:
+		departing = false  # coming back down to the pad
+	if gear == FlightGear.DOCKING and not departing:
+		landing_assist = true
+		if not steering:
+			_slerp_to_pad(delta, 1.1)
+		# Cap the sink rate by height, so holding reverse still ends in a soft touchdown
+		var cap := clampf(off.y * 0.3 + 2.5, 2.5, 60.0)
+		if sink > cap and Vector2(off.x, off.z).length() < 60.0:
+			linear_velocity += dock_target.global_transform.basis.y.normalized() * (sink - cap)
+	if not departing and off.y < LAND_ALT_M and Vector2(off.x, off.z).length() < LAND_LATERAL_M \
+			and linear_velocity.length() < LAND_SPEED and pad_tilt_deg() < LAND_TILT_DEG:
+		_capture()
+
+
+func _capture() -> void:
+	docked = true
+	departing = false
+	landing_assist = false
+	autopilot = AutopilotMode.MANUAL
+	gear = FlightGear.DOCKING
+	linear_velocity = Vector3.ZERO
+	angular_vel_local = Vector3.ZERO
+	_launch_armed = false
 
 
 func _steer_forward_toward(desired_fwd: Vector3, desired_up: Vector3, delta: float, turn_rate: float) -> void:
@@ -457,7 +696,9 @@ func _update_drive_visuals(delta: float) -> void:
 
 	var drv_mat := ship_refs.get("drive_glow_mat", null) as ShaderMaterial
 	if drv_mat != null:
-		var de := 1.6 + clampf(spd / 450.0, 0.0, 1.4) + (1.2 if boost_active else 0.0) + 1.1 * sc_factor
+		# Drives light up over the spool stage of a lift-off.
+		var spool := clampf(undock_t / UNDOCK_SPOOL_S, 0.0, 1.0) if undock_t >= 0.0 else 0.0
+		var de := 1.6 + clampf(spd / 450.0, 0.0, 1.4) + (1.2 if boost_active else 0.0) + 1.1 * sc_factor + 1.8 * spool
 		drv_mat.set_shader_parameter("emission_energy", de)
 
 	var target_fov_cockpit := BASE_COCKPIT_FOV + (5.5 if boost_active else 0.0) + 18.0 * sc_factor
@@ -491,8 +732,20 @@ func _update_camera_inertia(delta: float) -> void:
 		cockpit_cam.position = BASE_COCKPIT_POS + _cam_lag_offset * 0.45
 		cockpit_cam.rotation.z = _cam_lag_roll * 0.7
 	if chase_cam != null:
-		chase_cam.position = BASE_CHASE_POS + Vector3(_cam_lag_offset.x * 3.8, _cam_lag_offset.y * 3.0, _cam_lag_offset.z * 4.8)
-		chase_cam.rotation.z = _cam_lag_roll
+		# Near the ground the chase position is under the deck (the ship stands on its drive), so ease round to
+		# a camera over the plaza that sees the ship and the pad.
+		var want_landing := 0.0
+		if dock_target != null and region == StationFlightVolume.Region.HABITAT and near_pad():
+			want_landing = (1.0 - smoothstep(110.0, 310.0, pad_altitude())) * smoothstep(0.35, 0.8, cos(deg_to_rad(pad_tilt_deg())))
+		landing_view = move_toward(landing_view, want_landing, delta * 0.6) if _landing_view_ready else want_landing
+		_landing_view_ready = true
+		var chase := Transform3D(
+			Basis(Vector3.RIGHT, CHASE_PITCH) * Basis(Vector3.BACK, _cam_lag_roll),
+			BASE_CHASE_POS + Vector3(_cam_lag_offset.x * 3.8, _cam_lag_offset.y * 3.0, _cam_lag_offset.z * 4.8))
+		if landing_view > 0.001:
+			var pad_cam := Transform3D(Basis.looking_at(LANDING_LOOK - LANDING_CAM_POS, Vector3.FORWARD), LANDING_CAM_POS)
+			chase = chase.interpolate_with(pad_cam, smoothstep(0.0, 1.0, landing_view))
+		chase_cam.transform = chase
 
 
 func update_cameras() -> void:
@@ -518,7 +771,7 @@ func get_gear_label() -> String:
 	if docked:
 		return "DOCKED"
 	if undock_t >= 0.0:
-		return "DEPARTING"
+		return "LIFT-OFF"
 	match gear:
 		FlightGear.DOCKING:
 			return "DOCKING"
@@ -550,5 +803,7 @@ func get_autopilot_label() -> String:
 			return "CRUISE"
 		AutopilotMode.APPROACH_DOCK:
 			return "AUTO-DOCK"
+		AutopilotMode.LAUNCH:
+			return "AUTO-LAUNCH"
 		_:
 			return get_gear_label()

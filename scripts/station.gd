@@ -7,6 +7,8 @@ extends Node3D
 @export var palette: PaletteResource = preload("res://resources/palette_station_a.tres")
 @export var rpm: float = 0.5
 @export var spin_enabled: bool = true
+## Inside OrbitalStationExterior the hull already exists, so only the habitat is built.
+@export var embedded: bool = false
 
 const HULL_SCENE := preload("res://assets/models/b5_oneill.glb")
 
@@ -17,9 +19,15 @@ var promenade_stations: Array = []
 var parked_ship: Node3D
 var ship_upgrades: Dictionary = {}
 var ship_interior_refs: Dictionary = {}
+## Where the player's ship stands when docked: origin of the docked ship, +Y off the deck, +Z away from the plaza.
+var pad_marker: Marker3D
+var city_boxes: Array[PackedFloat32Array] = []
+var _walk_bodies: Array[StaticBody3D] = []
 
 
 func _ready() -> void:
+	if not embedded and get_parent() == get_tree().current_scene:
+		return  # ONeillPromenade.tscn opened on its own hands over to SpacePlayground, so do not build it twice
 	hull_pivot = Node3D.new()
 	hull_pivot.name = "HullPivot"
 	add_child(hull_pivot)
@@ -28,27 +36,8 @@ func _ready() -> void:
 	cw_pivot.name = "CounterweightPivot"
 	add_child(cw_pivot)
 
-	var glb := HULL_SCENE.instantiate()
-	for child in glb.get_children():
-		glb.remove_child(child)
-		# b5_oneill.glb is modeled with its cylinder axis along +Y; rotate +90 deg around X to align with InteriorGen's Z axis.
-		child.rotation.x = PI * 0.5
-		if child.name.contains("Counterweight"):
-			child.scale = Vector3.ONE * station_scale
-			cw_pivot.add_child(child)
-		else:
-			# Push outer cylinder shell slightly outside NagaiTerrain and strip B5_InteriorShell so 20-sided chords never poke through.
-			child.scale = Vector3(station_scale * 1.03, station_scale, station_scale * 1.03)
-			hull_pivot.add_child(child)
-		if child is MeshInstance3D:
-			var mi := child as MeshInstance3D
-			_strip_interior_shell_surface(mi)
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.create_trimesh_collision()
-		for sub in child.get_children():
-			if sub is MeshInstance3D:
-				(sub as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glb.queue_free()
+	if not embedded:
+		_build_hull()
 
 	var result := InteriorGen.build_interior(
 		hull_pivot,
@@ -66,9 +55,79 @@ func _ready() -> void:
 	parked_ship = result.get("parked_ship", null)
 	ship_upgrades = result.get("ship_upgrades", {})
 	ship_interior_refs = result.get("ship_interior_refs", {})
+	city_boxes = result.get("city_boxes", city_boxes)
+	if parked_ship != null:
+		_build_pad_marker()
 
 
-func _strip_interior_shell_surface(mi: MeshInstance3D) -> void:
+func _build_hull() -> void:
+	var glb := HULL_SCENE.instantiate()
+	for child in glb.get_children():
+		glb.remove_child(child)
+		# b5_oneill.glb is modeled with its cylinder axis along +Y; rotate +90 deg around X to align with InteriorGen's Z axis.
+		child.rotation.x = PI * 0.5
+		if child.name.contains("Counterweight"):
+			child.scale = Vector3.ONE * station_scale
+			cw_pivot.add_child(child)
+		else:
+			# Push outer cylinder shell slightly outside NagaiTerrain and strip B5_InteriorShell so 20-sided chords never poke through.
+			child.scale = Vector3(station_scale * 1.03, station_scale, station_scale * 1.03)
+			hull_pivot.add_child(child)
+		if child is MeshInstance3D:
+			var mi := child as MeshInstance3D
+			strip_interior_shell(mi)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.create_trimesh_collision()
+		for sub in child.get_children():
+			if sub is MeshInstance3D:
+				(sub as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glb.queue_free()
+
+
+func _build_pad_marker() -> void:
+	pad_marker = Marker3D.new()
+	pad_marker.name = "PadMarker"
+	var up := Vector3(-cos(InteriorGen.PROM_U_CENTER), -sin(InteriorGen.PROM_U_CENTER), 0.0)
+	pad_marker.transform = Transform3D(Basis(up.cross(Vector3.BACK), up, Vector3.BACK), parked_ship.position)
+	hull_pivot.add_child(pad_marker)
+
+
+## The flyable ship stands on the pad when docked, so the model built for the promenade alone is hidden.
+func hide_parked_ship() -> void:
+	if parked_ship != null:
+		parked_ship.visible = false
+		parked_ship.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## Open the fore end cap so ships can see and fly through to the funnel and the mail slot.
+func open_fore_cap() -> void:
+	var haze := hull_pivot.get_node_or_null("ForeEndcapHaze") as MeshInstance3D
+	if haze != null:
+		(haze.material_override as ShaderMaterial).set_shader_parameter("inner_hole_norm", 0.78)
+
+
+## Walking collision is only in the physics world while someone can walk here. In flight the whole station
+## moves past the ship every tick, and moving hundreds of static bodies would be wasted work.
+func set_walk_collision(enabled: bool) -> void:
+	if _walk_bodies.is_empty():
+		_collect_bodies(hull_pivot)
+	for b in _walk_bodies:
+		b.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
+
+
+func _collect_bodies(node: Node) -> void:
+	if node == parked_ship:
+		return
+	if node is StaticBody3D:
+		_walk_bodies.append(node as StaticBody3D)
+	for child in node.get_children():
+		_collect_bodies(child)
+
+
+static func strip_interior_shell(node: Node) -> void:
+	var mi := node as MeshInstance3D
+	if mi == null:
+		return
 	var src_mesh := mi.mesh as ArrayMesh
 	if src_mesh == null:
 		return

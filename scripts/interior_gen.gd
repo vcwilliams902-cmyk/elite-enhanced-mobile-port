@@ -135,6 +135,7 @@ static func build_interior(
 		)
 
 	# 3. Hiroshi Nagai City, Roads, Viaducts, Pools & Palms (cylinder-mapped)
+	NagaiCity.flight_boxes = []
 	NagaiCity.build(
 		parent,
 		radius,
@@ -337,6 +338,7 @@ static func build_interior(
 		"ship_upgrades": ship_upgrades,
 		"ship_interior_refs": ship_interior_refs,
 		"rail_hook": hub_res.get("rail_hook", {}),
+		"city_boxes": NagaiCity.flight_boxes,
 	}
 
 

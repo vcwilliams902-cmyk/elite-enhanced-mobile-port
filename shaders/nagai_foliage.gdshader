@@ -33,6 +33,7 @@ varying float v_ao;
 varying flat vec3 v_tint;
 varying vec3 v_world_normal;
 varying vec3 v_local_pos;
+varying flat vec3 v_up;   // instance up: points at the cylinder axis wherever the station is in the world
 
 float foliage_hash(ivec2 c) {
 	uvec2 u = uvec2(c + ivec2(1 << 20));
@@ -48,6 +49,7 @@ void vertex() {
 	v_tint = TINTS[clamp(int(INSTANCE_CUSTOM.x + 0.5), 0, 7)];
 	v_world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	v_local_pos = VERTEX;
+	v_up = normalize(MODEL_MATRIX[1].xyz);
 	vec4 clip_pos = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	if (snap_strength > 0.001 && abs(clip_pos.w) > 0.0001) {
 		vec2 grid = snap_resolution * 0.5;
@@ -83,9 +85,7 @@ void fragment() {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float dir_band = smoothstep(-0.10, 0.32, nl);
-	vec3 world_pos_approx = (MODEL_MATRIX * vec4(v_local_pos, 1.0)).xyz;
-	vec3 radial_axis = normalize(-vec3(world_pos_approx.x, world_pos_approx.y, 0.0));
-	float radial_band = smoothstep(-0.20, 0.35, dot(normalize(v_world_normal), radial_axis)) * 0.35;
+	float radial_band = smoothstep(-0.20, 0.35, dot(normalize(v_world_normal), normalize(v_up))) * 0.35;
 	float direct = dir_band * ATTENUATION;
 	float lit_factor = clamp(direct + radial_band * cylinder_radial_light * (1.0 - direct) * (1.0 - night), 0.0, 1.0);
 	vec3 shaded = mix(shadow_tint * 0.48, vec3(1.0), lit_factor);

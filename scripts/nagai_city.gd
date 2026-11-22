@@ -39,6 +39,16 @@ const RAIL_LOT_CLEAR_M := 4.4   # half the 6.8 m rail deck plus a metre
 const RAIL_PALM_CLEAR_M := 8.9  # half deck plus a large palm's fronds
 
 
+## Building boxes (u0, u1, z0, z1, top height) recorded during build, for ships flying over the city.
+static var flight_boxes: Array[PackedFloat32Array] = []
+const FLIGHT_BOX_MIN_M := 6.0
+
+
+static func _record_flight_box(u0: float, u1: float, z0_m: float, z1_m: float, h0_m: float, h1_m: float) -> void:
+	if h1_m - h0_m >= FLIGHT_BOX_MIN_M:
+		flight_boxes.append(PackedFloat32Array([u0, u1, minf(z0_m, z1_m), maxf(z0_m, z1_m), h1_m]))
+
+
 static func _map_cyl_m(radius_m: float, u: float, z_m: float, h_m: float) -> Vector3:
 	var r := radius_m - h_m
 	return Vector3(r * cos(u), r * sin(u), z_m)
@@ -107,6 +117,7 @@ static func _add_bldg_box(
 	wall_col_srgb: Color,
 	roof_col_srgb: Color
 ) -> void:
+	_record_flight_box(u0, u1, z0_m, z1_m, h0_m, h1_m)
 	var b0 := _map_cyl_m(radius_m, u0, z0_m, h0_m)
 	var b1 := _map_cyl_m(radius_m, u1, z0_m, h0_m)
 	var b2 := _map_cyl_m(radius_m, u1, z1_m, h0_m)
@@ -147,6 +158,7 @@ static func _add_chamfered_bldg(
 	wall_col_srgb: Color,
 	roof_col_srgb: Color
 ) -> void:
+	_record_flight_box(u0, u1, z0_m, z1_m, h0_m, h1_m)
 	var du := (u1 - u0) * chamfer_frac
 	var dz := (z1_m - z0_m) * chamfer_frac
 	var pts := [

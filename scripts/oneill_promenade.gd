@@ -1,12 +1,19 @@
 extends Node3D
 
+## Island 3 promenade and habitat, inside the drum of SpacePlayground's station. The host injects the shared walk
+## player and post layer before this node enters the tree, and calls enter_zone / set_active. Boarding the ship is
+## a transition_requested signal, which the host turns into a short fade. No scene is changed.
+
+signal transition_requested(target: String, arg: int)
+
 const DEFAULT_INTERACT_RADIUS := 6.8
 
 @onready var station: ONeillStation = $ONeillStation
-@onready var player: PlayerController = $Player
 @onready var hud_label: Label = $CanvasLayer/HudLabel
 @onready var canvas: CanvasLayer = $CanvasLayer
-@onready var ps2_post: PS2PostLayer = $PS2PostLayer
+
+var player: PlayerController
+var ps2_post: PS2PostLayer
 
 var nearby_station: Dictionary = {}
 var active_terminal_id: String = ""
@@ -31,26 +38,39 @@ var _terminal_shell: ShibuyaLcarsUI.LcarsTerminalShell
 
 
 func _ready() -> void:
+	if get_tree().current_scene == self:
+		# Opened on its own: the promenade is a zone now, so enter through SpacePlayground.
+		GameState.spawn_in_promenade = true
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/SpacePlayground.tscn")
+		return
+	if hud_label != null:
+		hud_label.visible = false
+	_build_hud_ui()
+	_build_terminal_ui()
+
+
+## Called by the host when the walk player enters the promenade (after the fade has covered the swap).
+func enter_zone(spawn_at_berth: bool) -> void:
 	player.cylinder_gravity_enabled = true
 	player.cylinder_axis_origin = station.global_position
 	player.cam.near = 0.18
 	player.cam.far = 21500.0
 	player.cam.make_current()
-	if hud_label != null:
-		hud_label.visible = false
-	_build_hud_ui()
-	_build_terminal_ui()
+	player.set_physics_process(true)
 	_sync_ship_systems()
-	if GameState.spawn_in_ship:
-		GameState.spawn_in_ship = false
-		GameState.ship_location_mode = "DOCKED_STATION"
-		get_tree().change_scene_to_file("res://scenes/TNGShipInterior.tscn")
-		return
-	if GameState.spawn_at_berth:
-		GameState.spawn_at_berth = false
+	if spawn_at_berth:
 		_spawn_player_at_berth()
 	else:
 		_spawn_player_on_promenade()
+
+
+## Whether the player is on foot here. The habitat itself stays up either way, because ships fly through it.
+func set_active(active: bool) -> void:
+	if not active and active_terminal_id != "":
+		_close_terminal()
+	set_process(active)
+	set_process_unhandled_input(active)
+	canvas.visible = active
 
 
 func _spawn_player_on_promenade() -> void:
@@ -244,7 +264,7 @@ func _build_hud_ui() -> void:
 	bl_card.offset_left = 18
 	bl_card.offset_bottom = -14
 	var lbl_ctrl := ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_WHITE, true)
-	lbl_ctrl.text = "WASD MOVE · SHIFT SPRINT · SPACE/C LIFT · E INTERACT / BOARD SHIP · R PLAZA · F2 SHIP INTERIOR · F3 VIDEO · F4 ORBIT"
+	lbl_ctrl.text = "WASD MOVE · SHIFT SPRINT · SPACE/C LIFT · E INTERACT / BOARD SHIP · R PLAZA · F2 SHIP INTERIOR · F3 VIDEO · F4 HELM"
 	bl_card.add_content(lbl_ctrl)
 	canvas.add_child(bl_card)
 
@@ -273,9 +293,7 @@ func _build_terminal_ui() -> void:
 
 func _open_terminal(station_id: String) -> void:
 	if station_id == "ship":
-		GameState.ship_location_mode = "DOCKED_STATION"
-		GameState.spawn_ship_deck = 2
-		SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
+		transition_requested.emit("ship", 2)
 		return
 	active_terminal_id = station_id
 	_terminal_backdrop.visible = true
@@ -500,9 +518,8 @@ func _refresh_terminal() -> void:
 			launch_btn.text = "ENGAGE DRIVE — UNDOCK FROM BERTH A-1"
 			ShibuyaLcarsUI.style_lcars_button(launch_btn, ShibuyaLcarsUI.COL_EMERALD, true)
 			launch_btn.pressed.connect(func() -> void:
-				GameState.launched_from_dock = true
 				_close_terminal()
-				SceneFade.change_scene(get_tree(), "res://scenes/SpacePlayground.tscn")
+				transition_requested.emit("launch", 0)
 			)
 			list.add_child(launch_btn)
 
@@ -521,14 +538,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_F1:
 		get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 	elif event.keycode == KEY_F2:
-		GameState.ship_location_mode = "DOCKED_STATION"
-		GameState.spawn_ship_deck = 2
-		SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
+		transition_requested.emit("ship", 2)
 	elif event.keycode == KEY_F3 and ps2_post != null:
 		ps2_post.cycle_preset()
 	elif event.keycode == KEY_F4:
-		GameState.launched_from_dock = false
-		SceneFade.change_scene(get_tree(), "res://scenes/SpacePlayground.tscn")
+		transition_requested.emit("hangar", 0)
 
 
 func _current_location_label() -> String:
@@ -548,6 +562,8 @@ func _current_location_label() -> String:
 
 
 func _process(_delta: float) -> void:
+	if player == null:
+		return
 	nearby_station = {}
 	var best_dist := INF
 	var xf := station.hull_pivot.global_transform

@@ -709,9 +709,8 @@ func _exit_ship_via_airlock() -> void:
 		GameState.resume_space_coords = true
 		SceneFade.change_scene(get_tree(),"res://scenes/SpacePlayground.tscn")
 	else:
-		GameState.spawn_in_ship = false
-		GameState.spawn_at_berth = true
-		SceneFade.change_scene(get_tree(),"res://scenes/ONeillPromenade.tscn")
+		GameState.spawn_in_promenade = true  # the promenade is a zone of SpacePlayground now
+		SceneFade.change_scene(get_tree(),"res://scenes/SpacePlayground.tscn")
 
 
 func _launch_or_pilot_space() -> void:

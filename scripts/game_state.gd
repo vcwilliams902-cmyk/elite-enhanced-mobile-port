@@ -51,10 +51,12 @@ var star_routes: Array[String] = [
 ]
 
 var video_preset: int = 0
-var spawn_in_ship: bool = false
+var spawn_in_ship: bool = false  # entry flags for SpacePlayground: start on foot with the ship docked on its pad
+var spawn_in_promenade: bool = false
 var spawn_at_berth: bool = false
 var spawn_ship_deck: int = 2
 var launched_from_dock: bool = false
+var spawn_docked_in_hangar: bool = false  # space scene starts in the cockpit with the ship docked on Pad 0
 var ship_location_mode: String = "DOCKED_STATION"  # "DOCKED_STATION" or "IN_SPACE"
 var saved_space_pos: Vector3 = Vector3(4800.0, 1900.0, 20800.0)
 var saved_space_basis: Basis = Basis.IDENTITY

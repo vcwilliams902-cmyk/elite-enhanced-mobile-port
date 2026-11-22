@@ -581,8 +581,12 @@ class GuideArrowWidget extends Control:
 			var rp := Vector2(p.x * cs - p.y * sn, p.x * sn + p.y * cs) + Vector2(cx, cy)
 			pts.append(rp)
 			sh_pts.append(rp + Vector2(4, 4))
-		draw_colored_polygon(sh_pts, COL_BLACK)
-		draw_colored_polygon(pts, COL_PINK if _is_behind else COL_YELLOW)
+		# Head and shaft drawn apart: as one shape it fails to triangulate at some angles
+		var col := COL_PINK if _is_behind else COL_YELLOW
+		for part: Array in [[sh_pts, COL_BLACK], [pts, col]]:
+			var q: PackedVector2Array = part[0]
+			draw_colored_polygon(PackedVector2Array([q[0], q[1], q[6]]), part[1])
+			draw_colored_polygon(PackedVector2Array([q[2], q[3], q[4], q[5]]), part[1])
 		for i in pts.size():
 			draw_line(pts[i], pts[(i + 1) % pts.size()], COL_BLACK, 2.8, true)
 

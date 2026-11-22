@@ -3,7 +3,9 @@ extends Node3D
 
 ## Full-scale (32.8 km x 8.4 km) rotating Island 3 O'Neill station exterior built from b5_oneill.glb,
 ## wrapped with illuminated O'Neill Solarium Skylight strips, Observation Deck windows,
-## a counter-rotating counterweight ring, and a non-rotating (0.0 roll) Berth A-1 axial docking hub.
+## a counter-rotating counterweight ring, and a non-rotating (0.0 roll) axial docking hub with the mail slot.
+## The habitat interior is added inside spinning_drum by SpacePlayground, so this is the one station in the scene:
+## ships fly in through the slot (StationPort) and land on the pad inside.
 
 const HULL_SCENE := preload("res://assets/models/b5_oneill.glb")
 const WINDOW_SHADER := preload("res://shaders/station_exterior_windows.gdshader")
@@ -16,8 +18,9 @@ const PLATING_SHADER := preload("res://shaders/station_hull_plating.gdshader")
 var spinning_drum: Node3D
 var counterweight_ring: Node3D
 var docking_hub: Node3D
-var dock_target: Marker3D
-var undock_spawn: Marker3D
+var drum_exterior: Node3D   # outside surfaces of the drum, hidden while the ship is deep inside
+var flight_volume: StationFlightVolume
+var drum_angle: float = 0.0
 
 var _sun_dir := Vector3(0.42, 0.64, -0.58).normalized()
 var _window_mats: Array[ShaderMaterial] = []
@@ -47,6 +50,9 @@ func _build_station() -> void:
 	spinning_drum = Node3D.new()
 	spinning_drum.name = "SpinningDrum"
 	add_child(spinning_drum)
+	drum_exterior = Node3D.new()
+	drum_exterior.name = "DrumExterior"
+	spinning_drum.add_child(drum_exterior)
 
 	counterweight_ring = Node3D.new()
 	counterweight_ring.name = "CounterweightRing"
@@ -66,7 +72,8 @@ func _build_station() -> void:
 			counterweight_ring.add_child(child)
 			_apply_hull_materials(child, hull_mats)
 		else:
-			spinning_drum.add_child(child)
+			drum_exterior.add_child(child)
+			ONeillStation.strip_interior_shell(child)
 			_apply_hull_materials(child, drum_mats)
 	glb.queue_free()
 
@@ -74,6 +81,8 @@ func _build_station() -> void:
 	_build_drum_collars(st_tint, hull_mats["B5_AccentOrange"])
 	_build_window_banks()
 	_build_stationary_docking_hub(st_tint)
+	StationPort.build_drum_part(spinning_drum)
+	flight_volume = StationFlightVolume.new(42)
 
 
 func _apply_hull_materials(node: Node, mat_map: Dictionary) -> void:
@@ -125,7 +134,7 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	sol_mi.mesh = st_sol.commit()
 	sol_mi.material_override = mat_solarium
 	sol_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spinning_drum.add_child(sol_mi)
+	drum_exterior.add_child(sol_mi)
 
 	# 2. Three Midship Rib Observation Deck Galleries (between the giant skylights)
 	var st_rib := SurfaceTool.new()
@@ -141,7 +150,7 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	rib_mi.mesh = st_rib.commit()
 	rib_mi.material_override = mat_obs_rib
 	rib_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spinning_drum.add_child(rib_mi)
+	drum_exterior.add_child(rib_mi)
 
 	# 3. Fore Shoulder Concourse Observation Decks (Z = +114..+135 * scale, matching hull taper 42->36)
 	var st_sh := SurfaceTool.new()
@@ -154,7 +163,7 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	sh_mi.mesh = st_sh.commit()
 	sh_mi.material_override = mat_obs_shoulder
 	sh_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spinning_drum.add_child(sh_mi)
+	drum_exterior.add_child(sh_mi)
 
 	# Cobalt collar frame ring accentuating the Fore Shoulder Decks
 	var st_fr := SurfaceTool.new()
@@ -166,7 +175,7 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	fr_mi.mesh = st_fr.commit()
 	fr_mi.material_override = mat_frame
 	fr_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spinning_drum.add_child(fr_mi)
+	drum_exterior.add_child(fr_mi)
 
 	# 4. Aft Habitat Observation Ring (Z = -123..-115 * scale)
 	var st_aft := SurfaceTool.new()
@@ -177,7 +186,7 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	aft_mi.mesh = st_aft.commit()
 	aft_mi.material_override = mat_obs_ring
 	aft_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spinning_drum.add_child(aft_mi)
+	drum_exterior.add_child(aft_mi)
 
 	# 5. Counterweight Outer Rim Observation Gallery (R = 56.25 * scale, Z = -5.8..+5.8 * scale)
 	var st_cw := SurfaceTool.new()
@@ -201,7 +210,7 @@ func _build_exterior_windows(st_tint: Color) -> void:
 			"pulse_speed": 1.8,
 			"phase": float(i) * 0.7,
 		})
-	GlowHaloLib.build_halos(spinning_drum, "DrumBeaconHalos", drum_halos)
+	GlowHaloLib.build_halos(drum_exterior, "DrumBeaconHalos", drum_halos)
 
 	var cw_halos: Array[Dictionary] = []
 	for i in range(4):
@@ -240,7 +249,7 @@ func _build_drum_collars(st_tint: Color, mat_orange: Material) -> void:
 		band_mi.mesh = st_band.commit()
 		band_mi.material_override = mat_collar
 		band_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spinning_drum.add_child(band_mi)
+		drum_exterior.add_child(band_mi)
 
 		var st_acc := SurfaceTool.new()
 		st_acc.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -250,7 +259,7 @@ func _build_drum_collars(st_tint: Color, mat_orange: Material) -> void:
 		acc_mi.mesh = st_acc.commit()
 		acc_mi.material_override = mat_orange
 		acc_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spinning_drum.add_child(acc_mi)
+		drum_exterior.add_child(acc_mi)
 
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -265,7 +274,7 @@ func _build_drum_collars(st_tint: Color, mat_orange: Material) -> void:
 		ribs.multimesh = mm
 		ribs.material_override = mat_collar
 		ribs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		spinning_drum.add_child(ribs)
+		drum_exterior.add_child(ribs)
 
 
 # Rectangular window banks set into the plating between the skylights and observation ribs (reference: window blocks).
@@ -285,7 +294,7 @@ func _build_window_banks() -> void:
 	mi.mesh = st.commit()
 	mi.material_override = mat_bank
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spinning_drum.add_child(mi)
+	drum_exterior.add_child(mi)
 
 
 func _build_stationary_docking_hub(st_tint: Color) -> void:
@@ -301,38 +310,8 @@ func _build_stationary_docking_hub(st_tint: Color) -> void:
 	var mat_amber := PS2MaterialLib.make_material(Color(1.0, 0.64, 0.20), null, Vector2.ONE, Color(1.0, 0.64, 0.20), 1.65, st_tint)
 	var mat_atc_win := _make_window_mat(1, Vector2(18.0, 3.0), Color(0.45, 0.94, 1.0), 1.75)
 
-	# 1. Stationary Cylindrical Docking Drum (outer_r = 120m, inner_r = 48m, Z = -90..+90m)
-	var st_drum := SurfaceTool.new()
-	st_drum.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_cyl_arc_patch(st_drum, 120.0, 120.0, 0.0, TAU, -90.0, 90.0, 16, 1)
-	var drum_mi := MeshInstance3D.new()
-	drum_mi.name = "DockingDrumOuter"
-	drum_mi.mesh = st_drum.commit()
-	drum_mi.material_override = mat_hull
-	docking_hub.add_child(drum_mi)
-
-	# Illuminated Berth A-1 Mail-Slot Docking Ring & Throat Collar (Sized for 1.75x 5-Deck Corvette)
-	var collar := MeshInstance3D.new()
-	collar.name = "BerthA1_DockingCollar"
-	var torus := TorusMesh.new()
-	torus.inner_radius = 64.0
-	torus.outer_radius = 104.0
-	torus.rings = 24
-	torus.ring_segments = 10
-	collar.mesh = torus
-	collar.rotation.x = PI * 0.5
-	collar.position = Vector3(0.0, 0.0, 92.0)
-	collar.material_override = mat_cobalt
-	docking_hub.add_child(collar)
-
-	# Rectangular Glowing Berth A-1 Entry Frame
-	for sx: float in [-1.0, 1.0]:
-		_add_box_mesh(docking_hub, "BayPost_%d" % int(sx), Vector3(sx * 62.0, 0.0, 96.0), Vector3(10.0, 74.0, 14.0), mat_amber)
-	for sy: float in [-1.0, 1.0]:
-		_add_box_mesh(docking_hub, "BayLint_%d" % int(sy), Vector3(0.0, sy * 38.0, 96.0), Vector3(134.0, 10.0, 14.0), mat_cyan)
-
-	# Deep dark interior bay backplate behind the dock frame
-	_add_box_mesh(docking_hub, "BayInteriorBackplate", Vector3(0.0, 0.0, 10.0), Vector3(118.0, 72.0, 16.0), mat_dark)
+	# 1. Mail slot and the outer half of the tunnel
+	StationPort.build_hub_part(docking_hub, mat_hull, mat_dark)
 
 	# 2. Four Stationary Radial Anchor Trusses extending inside the 1,200m rotating collar (with bearing gap)
 	for i in range(4):
@@ -340,30 +319,30 @@ func _build_stationary_docking_hub(st_tint: Color) -> void:
 		var arm := MeshInstance3D.new()
 		arm.name = "StationaryAnchorArm_%d" % i
 		var abox := BoxMesh.new()
-		abox.size = Vector3(1080.0, 26.0, 38.0)
+		abox.size = Vector3(960.0, 26.0, 38.0)
 		arm.mesh = abox
 		arm.material_override = mat_cobalt if (i & 1) == 0 else mat_hull
-		arm.position = Vector3(cos(a) * 640.0, sin(a) * 640.0, -20.0)
+		arm.position = Vector3(cos(a) * 710.0, sin(a) * 710.0, -20.0)
 		arm.rotation.z = a
 		docking_hub.add_child(arm)
 
 	# 3. Stationary ATC Observation Tower perched upright (0.0 roll) above the docking drum
-	_add_box_mesh(docking_hub, "ATC_TowerCore", Vector3(0.0, 134.0, 20.0), Vector3(44.0, 44.0, 52.0), mat_hull)
-	_add_box_mesh(docking_hub, "ATC_TowerGlass", Vector3(0.0, 142.0, 20.0), Vector3(46.5, 16.0, 54.5), mat_atc_win)
-	_add_box_mesh(docking_hub, "ATC_TowerRoof", Vector3(0.0, 159.0, 20.0), Vector3(52.0, 8.0, 58.0), mat_cobalt)
+	_add_box_mesh(docking_hub, "ATC_TowerCore", Vector3(0.0, 248.0, 20.0), Vector3(44.0, 44.0, 52.0), mat_hull)
+	_add_box_mesh(docking_hub, "ATC_TowerGlass", Vector3(0.0, 256.0, 20.0), Vector3(46.5, 16.0, 54.5), mat_atc_win)
+	_add_box_mesh(docking_hub, "ATC_TowerRoof", Vector3(0.0, 273.0, 20.0), Vector3(52.0, 8.0, 58.0), mat_cobalt)
 
-	# 4. Five Illuminated Approach Corridor Guide Rings (leading straight into Berth A-1)
+	# 4. Five Illuminated Approach Corridor Guide Rings (leading straight into the mail slot)
 	var guide_halos: Array[Dictionary] = [
-		{"pos": Vector3(0.0, 168.0, 20.0), "size": 52.0, "color": Color(1.0, 0.24, 0.16, 0.92), "pulse_speed": 2.2, "phase": 0.0},
+		{"pos": Vector3(0.0, 282.0, 20.0), "size": 52.0, "color": Color(1.0, 0.24, 0.16, 0.92), "pulse_speed": 2.2, "phase": 0.0},
 	]
 	for ri in range(5):
-		var gz := 260.0 + float(ri) * 260.0
+		var gz := 520.0 + float(ri) * 260.0
 		var ring_mi := MeshInstance3D.new()
 		ring_mi.name = "ApproachRing_%d" % ri
 		var rt := TorusMesh.new()
-		rt.inner_radius = 68.0
-		rt.outer_radius = 75.0
-		rt.rings = 16
+		rt.inner_radius = 150.0
+		rt.outer_radius = 157.0
+		rt.rings = 32
 		rt.ring_segments = 6
 		ring_mi.mesh = rt
 		ring_mi.rotation.x = PI * 0.5
@@ -373,24 +352,13 @@ func _build_stationary_docking_hub(st_tint: Color) -> void:
 		for bi in range(4):
 			var ba := float(bi) * TAU / 4.0 + PI * 0.25
 			guide_halos.append({
-				"pos": Vector3(cos(ba) * 75.0, sin(ba) * 75.0, gz),
+				"pos": Vector3(cos(ba) * 154.0, sin(ba) * 154.0, gz),
 				"size": 32.0,
 				"color": Color(0.28, 0.92, 1.0, 0.85) if (ri & 1) == 0 else Color(1.0, 0.68, 0.22, 0.85),
 				"pulse_speed": 2.8,
 				"phase": float(ri) * 0.65,
 			})
 	GlowHaloLib.build_halos(docking_hub, "DockHubHalos", guide_halos)
-
-	# 5. DockTarget (-Z points INTO Berth A-1 bay, +Y is upright 0.0 roll) & UndockSpawn (clear of collar)
-	dock_target = Marker3D.new()
-	dock_target.name = "DockTarget"
-	dock_target.position = Vector3(0.0, 0.0, 140.0)
-	docking_hub.add_child(dock_target)
-
-	undock_spawn = Marker3D.new()
-	undock_spawn.name = "UndockSpawn"
-	undock_spawn.position = Vector3(0.0, 0.0, 420.0)
-	docking_hub.add_child(undock_spawn)
 
 
 func _add_box_mesh(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
@@ -473,9 +441,9 @@ func get_station_waypoints() -> Array[Dictionary]:
 	var s := station_scale
 	return [
 		{
-			"name": "BERTH A-1 DOCKING",
-			"short": "BERTH",
-			"pos": Vector3(0.0, 0.0, 168.0 * s + 140.0),
+			"name": "LAVE ORBITAL MAIL SLOT",
+			"short": "SLOT",
+			"pos": Vector3(0.0, 0.0, StationPort.SLOT_FACE_Z),
 			"is_dock": true,
 		},
 		{
@@ -505,36 +473,26 @@ func get_station_waypoints() -> Array[Dictionary]:
 	]
 
 
-func resolve_ship_collision(ship_rel_pos: Vector3, ship_vel: Vector3) -> Dictionary:
-	# Analytical shell collision around the 32.8km O'Neill drum while keeping the fore docking mouth open.
-	var s := station_scale
-	var z_min := -158.0 * s
-	var z_max := 166.5 * s
-	if ship_rel_pos.z >= z_min and ship_rel_pos.z <= z_max:
-		var shell_r := 42.6 * s
-		if absf(ship_rel_pos.z) <= 10.5 * s:
-			shell_r = 65.5 * s
-		elif ship_rel_pos.z > 138.0 * s:
-			shell_r = lerpf(36.5 * s, 17.0 * s, clampf((ship_rel_pos.z - 138.0 * s) / (28.5 * s), 0.0, 1.0))
-		var r_xy := Vector2(ship_rel_pos.x, ship_rel_pos.y)
-		var dist := r_xy.length()
-		if dist < shell_r:
-			var n2 := r_xy.normalized() if dist > 1.0 else Vector2.UP
-			var normal := Vector3(n2.x, n2.y, 0.0)
-			var push := normal * (shell_r - dist + 8.0)
-			var vn := ship_vel.dot(normal)
-			var new_vel := ship_vel
-			if vn < 0.0:
-				new_vel -= normal * (vn * 1.35)
-			return {"hit": true, "push": push, "vel": new_vel, "impact": absf(vn)}
-	return {"hit": false, "push": Vector3.ZERO, "vel": ship_vel, "impact": 0.0}
+## Point on the station axis, in world space.
+func axis_point(z: float) -> Vector3:
+	return global_transform * Vector3(0.0, 0.0, z)
+
+
+## Ship position in station coordinates (the axis is +Z, the drum's spin is not included).
+func to_station(world_pos: Vector3) -> Vector3:
+	return global_transform.affine_inverse() * world_pos
+
+
+func spin_rate() -> float:
+	return (rpm * TAU) / 60.0
 
 
 func _physics_process(delta: float) -> void:
 	if not spin_enabled:
 		return
-	var omega := (rpm * TAU) / 60.0
+	# The angle is kept as a number and set outright: adding small rotations to a transform drifts by metres
+	drum_angle = wrapf(drum_angle + spin_rate() * delta, -PI, PI)
 	if spinning_drum != null:
-		spinning_drum.rotate_z(omega * delta)
+		spinning_drum.rotation = Vector3(0.0, 0.0, drum_angle)
 	if counterweight_ring != null:
-		counterweight_ring.rotate_z(-omega * delta)
+		counterweight_ring.rotation = Vector3(0.0, 0.0, -drum_angle)

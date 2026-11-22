@@ -1,14 +1,25 @@
 extends Node3D
 
-## Orbital "Space Apartment" Playground:
-## - HeroShip anchored at (0,0,0) while SectorRoot translates around it.
-## - Full-scale rotating Island 3 O'Neill station with exterior windows & stationary Berth A-1 hub.
-## - [U] stands up from the Helm to walk all 5 ship decks in space (1G mag-boots or [G] Zero-G).
+## The one scene: space, the station, and everything inside the station.
+## - HeroShip anchored at (0,0,0) while SectorRoot moves around it.
+## - Full-scale Island 3 O'Neill station with the habitat and promenade built inside its drum. The ship lifts off
+##   Pad 0 on the promenade, flies to the axis and out through the tunnel and mail slot, and lands the same way.
+## - The habitat turns with the drum. Near the station the whole sector is turned back by the same amount, so the
+##   city holds still around the ship and the stars turn instead. In open space the stars hold still.
+## - [U] stands up from the Helm to walk the ship, which is the one part that is still a zone of its own.
 ## - Shibuya Punk x Pseudo-LCARS orbital flight HUD + Ship Log modal.
 
 const DUST_COUNT := 160
 const DUST_HALF := 80.0
 const COLLISION_COOLDOWN_S := 0.75
+
+const PROMENADE_SCENE := preload("res://scenes/ONeillPromenade.tscn")
+const SHIP_SCENE := preload("res://scenes/TNGShipInterior.tscn")
+## The ship's rooms are bigger than the hull they are in, so they sit far below the flight sector.
+const SHIP_ZONE_OFFSET := Vector3(0.0, -40000.0, 60000.0)
+
+## Who the player is right now: flying the ship, walking the promenade (same sector), or walking the ship.
+enum Zone { FLIGHT, PROMENADE, SHIP }
 
 @onready var ship: HeroShip = $HeroShip
 @onready var sector_root: Node3D = $SectorRoot
@@ -18,11 +29,34 @@ const COLLISION_COOLDOWN_S := 0.75
 @onready var ps2_post: PS2PostLayer = $PS2PostLayer
 @onready var hud_layer: CanvasLayer = $HudLayer
 @onready var sun: DirectionalLight3D = $Sun
+@onready var world_env: WorldEnvironment = $WorldEnvironment
 
 var logical_ship_pos: Vector3 = Vector3.ZERO
 var waypoints: Array[Dictionary] = []
 var active_wp_idx: int = 0
 var walking_interior: bool = false
+var _zone_kind: int = Zone.FLIGHT
+var _zones: Dictionary = {}       # Zone -> zone root (Node3D), built on first visit
+var _zone_envs: Dictionary = {}   # Zone -> the Environment that zone was authored with
+var _space_env: Environment
+var _zone_busy: bool = false
+
+## The promenade script and the habitat it owns, living inside station_ext.spinning_drum.
+var promenade: Node3D
+var habitat: ONeillStation
+var pad: Marker3D
+var _live_env: Environment
+var _habitat_env: Environment
+var _habitat_sun: DirectionalLight3D
+var _sun_basis: Basis
+var _habitat_sun_energy: float = 1.9
+var _space_sun_energy: float = 1.9
+var inside_t: float = 0.0   # 0 = lit by open space, 1 = lit by the habitat
+var spin_lock: float = 0.0  # 0 = stars hold still, 1 = the habitat holds still
+var _landing_hud: LandingHud
+var _sector_angle: float = 0.0
+var _was_docked: bool = false
+var _last_region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
 
 var _dust_mmi: MultiMeshInstance3D
 var _dust_positions: PackedVector3Array = PackedVector3Array()
@@ -64,6 +98,13 @@ var _log_shell: ShibuyaLcarsUI.LcarsTerminalShell
 
 
 func _ready() -> void:
+	_space_env = world_env.environment
+	_live_env = _space_env.duplicate() as Environment
+	world_env.environment = _live_env
+	_sun_basis = sun.global_transform.basis
+	_space_sun_energy = sun.light_energy
+	(_live_env.sky.sky_material as ShaderMaterial).set_shader_parameter("sun_dir", _sun_basis.z.normalized())
+	_build_habitat()
 	_set_walk_mode(false)
 	_build_distant_celestials()
 	_build_waypoint_buoys()
@@ -72,14 +113,23 @@ func _ready() -> void:
 	_build_flight_hud()
 	_build_ship_log_modal()
 
-	ship.dock_target = station_ext.dock_target
-	if sun != null:
-		station_ext.set_sun_direction(sun.global_transform.basis.z)
+	ship.station = station_ext
+	ship.dock_target = pad
+	station_ext.set_sun_direction(sun.global_transform.basis.z)
 
-	if GameState.resume_space_coords:
+	if GameState.spawn_docked_in_hangar:
+		GameState.spawn_docked_in_hangar = false
+		_begin_docked()
+	elif GameState.spawn_in_ship or GameState.spawn_in_promenade:
+		# Entry from another scene: the ship is on its pad, and the player is already on foot.
+		var to_ship := GameState.spawn_in_ship
+		GameState.spawn_in_ship = false
+		GameState.spawn_in_promenade = false
+		_begin_docked()
+		_perform_transition("ship" if to_ship else "promenade", 2)
+	elif GameState.resume_space_coords:
 		GameState.resume_space_coords = false
-		logical_ship_pos = GameState.saved_space_pos
-		sector_root.position = -logical_ship_pos
+		_set_ship_logical_pos(GameState.saved_space_pos)
 		if GameState.saved_space_basis.determinant() > 0.1:
 			ship.global_transform.basis = GameState.saved_space_basis
 		active_wp_idx = clampi(GameState.saved_space_wp_idx, 0, maxi(0, waypoints.size() - 1))
@@ -87,29 +137,300 @@ func _ready() -> void:
 		ship.linear_velocity = Vector3.ZERO
 		ship.use_cockpit_cam = true
 		_show_toast("RETURNED TO HELM FROM SHIP INTERIOR — ALL SYSTEMS NOMINAL", 3.5)
-	elif GameState.launched_from_dock and station_ext.undock_spawn != null:
-		var spawn_local := station_ext.docking_hub.position + station_ext.undock_spawn.position
-		sector_root.position = -spawn_local
-		logical_ship_pos = spawn_local
-		ship.global_transform.basis = Basis.looking_at(Vector3.BACK, Vector3.UP)
-		ship.gear = HeroShip.FlightGear.DOCKING
-		ship.linear_velocity = Vector3.BACK * 52.0
-		ship.use_cockpit_cam = true
+	elif GameState.launched_from_dock:
 		GameState.launched_from_dock = false
-		_show_toast("UNDOCKED FROM BERTH A-1 — CLEARING APPROACH CORRIDOR", 4.5)
+		_begin_docked()
+		ship.undock()
 	else:
-		# Scenic orbital vantage overlooking the Fore Solarium Windows, Shoulder Decks & Berth A-1
+		# Scenic orbital vantage overlooking the Fore Solarium Windows, Shoulder Decks & the mail slot
 		var vantage := Vector3(4800.0, 1900.0, 20800.0)
-		sector_root.position = -vantage
-		logical_ship_pos = vantage
+		_set_ship_logical_pos(vantage)
 		var look_dir := (Vector3(0.0, 400.0, 11800.0) - vantage).normalized()
 		ship.global_transform.basis = Basis.looking_at(look_dir, Vector3.UP)
 		ship.gear = HeroShip.FlightGear.IMPULSE
 		ship.linear_velocity = look_dir * 45.0
 		ship.use_cockpit_cam = false
-		_show_toast("ORBITAL FLIGHT READY — [N/T] CYCLE TARGET | [L] AUTO-DOCK | [F2] PROMENADE", 4.5)
+		_show_toast("ORBITAL FLIGHT READY — [N/T] CYCLE TARGET | [L] AUTO-DOCK", 4.5)
 
+	_update_region(0.0, true)
 	ship.update_cameras()
+
+
+## The habitat and promenade, inside the same drum that is seen from space.
+func _build_habitat() -> void:
+	promenade = PROMENADE_SCENE.instantiate() as Node3D
+	habitat = promenade.get_node("ONeillStation") as ONeillStation
+	habitat.embedded = true
+	habitat.spin_enabled = false  # it turns with the drum it sits in
+	_habitat_env = (promenade.get_node("WorldEnvironment") as WorldEnvironment).environment
+	_habitat_sun = promenade.get_node("Sun") as DirectionalLight3D
+	_habitat_sun_energy = _habitat_sun.light_energy
+	for node_name in ["WorldEnvironment", "Player", "PS2PostLayer"]:
+		var old := promenade.get_node_or_null(node_name)
+		if old != null:
+			promenade.remove_child(old)
+			old.free()
+	promenade.set("player", walk_player)
+	promenade.set("ps2_post", ps2_post)
+	promenade.connect("transition_requested", _on_zone_transition)
+	station_ext.spinning_drum.add_child(promenade)
+	promenade.call("set_active", false)
+
+	habitat.hide_parked_ship()
+	habitat.open_fore_cap()
+	pad = habitat.pad_marker
+	station_ext.flight_volume.set_city_boxes(habitat.city_boxes)
+
+
+func _set_ship_logical_pos(pos: Vector3) -> void:
+	logical_ship_pos = pos
+	sector_root.position = -pos
+
+
+## Docked on Pad 0, in the cockpit. The ship stands on the pad until the pilot lifts off.
+func _begin_docked() -> void:
+	ship.docked = true
+	ship.undock_t = -1.0
+	ship.departing = false
+	ship.gear = HeroShip.FlightGear.DOCKING
+	ship.linear_velocity = Vector3.ZERO
+	ship.angular_vel_local = Vector3.ZERO
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	ship.use_cockpit_cam = true
+	ship.global_transform.basis = ship.pad_basis()
+	sector_root.position -= pad.global_position
+	logical_ship_pos = -sector_root.position
+	GameState.ship_location_mode = "DOCKED_STATION"
+	_update_region(0.0, true)
+
+
+## Helm command: take the pilot's seat on the pad. Nothing moves until the pilot lifts off.
+func _take_helm_on_pad() -> void:
+	_set_walk_mode(false)
+	ship.use_cockpit_cam = true
+	ship.update_cameras()
+	_show_toast("CLEARED FOR DEPARTURE — [W] LIFT OFF | [L] AUTO-LAUNCH | [V] OUTSIDE VIEW", 6.0)
+
+
+## Walk out of the ship to the promenade. Only possible on the pad.
+func _exit_to_promenade() -> void:
+	if not ship.docked:
+		_show_toast("NOT DOCKED — LAND ON PAD 0 TO DISEMBARK ([L] AUTO-DOCK)", 3.5)
+		return
+	_begin_transition("promenade", 0)
+
+
+## Zone switching -----------------------------------------------------------------------------------
+## Boarding and leaving the ship is a short fade. The promenade is in the flight sector, beside the ship.
+## Only the ship's five decks are kept elsewhere.
+
+func _begin_transition(target: String, arg: int = 0) -> void:
+	if _zone_busy:
+		return
+	_zone_busy = true  # held until the fade back in is done, so a second request cannot land mid-fade
+	var started := SceneFade.fade_then(get_tree(),
+		func() -> void: _perform_transition(target, arg),
+		func() -> void: _zone_busy = false)
+	if not started:
+		_zone_busy = false
+
+
+func _on_zone_transition(target: String, arg: int) -> void:
+	_begin_transition(target, arg)
+
+
+func _perform_transition(target: String, arg: int) -> void:
+	GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
+	match target:
+		"promenade":
+			if ship.docked:
+				_enter_zone(Zone.PROMENADE, true)
+		"ship":
+			_enter_zone(Zone.SHIP, arg)
+		"hangar", "launch":
+			_activate_zone(Zone.FLIGHT)
+			if ship.docked:
+				_take_helm_on_pad()
+			else:
+				_set_walk_mode(false)
+		"flight":
+			_activate_zone(Zone.FLIGHT)
+			_set_walk_mode(false)
+
+
+## Put the walk player into a zone: the zone takes over camera, gravity and spawn, the host keeps the walk player.
+func _enter_zone(kind: int, arg: Variant) -> void:
+	var zone := promenade if kind == Zone.PROMENADE else _ensure_ship_zone()
+	walking_interior = false
+	ship.pilot_active = false
+	_activate_zone(kind)
+	walk_player.custom_up_node = null
+	walk_player.zero_g_active = false
+	walk_player.ladder_count = 0
+	walk_player.velocity = Vector3.ZERO
+	walk_player.visible = true
+	walk_collider.disabled = false
+	walk_player.set_physics_process(true)
+	zone.call("enter_zone", arg)
+
+
+## Build the ship's rooms on first use. Their own environment, player and post layer are replaced by this scene's.
+func _ensure_ship_zone() -> Node3D:
+	if _zones.has(Zone.SHIP):
+		return _zones[Zone.SHIP] as Node3D
+	var zone := SHIP_SCENE.instantiate() as Node3D
+	zone.position = SHIP_ZONE_OFFSET
+	var zone_env := zone.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	_zone_envs[Zone.SHIP] = zone_env.environment if zone_env != null else _space_env
+	for node_name in ["WorldEnvironment", "Player", "PS2PostLayer"]:
+		var old := zone.get_node_or_null(node_name)
+		if old != null:
+			zone.remove_child(old)
+			old.free()
+	zone.set("player", walk_player)
+	zone.set("ps2_post", ps2_post)
+	zone.connect("transition_requested", _on_zone_transition)
+	add_child(zone)
+	zone.call("set_active", false)
+	_zones[Zone.SHIP] = zone
+	return zone
+
+
+## Flying and walking the promenade share the sector. Walking the ship hides it.
+func _activate_zone(kind: int) -> void:
+	for k in _zones:
+		_zones[k].call("set_active", k == kind)
+	promenade.call("set_active", kind == Zone.PROMENADE)
+	_zone_kind = kind
+	var in_sector := kind != Zone.SHIP
+	sector_root.visible = in_sector
+	sector_root.process_mode = Node.PROCESS_MODE_INHERIT if in_sector else Node.PROCESS_MODE_DISABLED
+	ship.visible = in_sector
+	ship.process_mode = Node.PROCESS_MODE_INHERIT if in_sector else Node.PROCESS_MODE_DISABLED
+	hud_layer.visible = kind == Zone.FLIGHT
+	world_env.environment = _live_env if in_sector else _zone_envs[kind] as Environment
+	_update_region(0.0, true)
+
+
+## Station presence -----------------------------------------------------------------------------------
+
+## Work out where the ship is, then blend everything that depends on it: which frame holds still, the light, the
+## fog, what is shown, and whether the walking collision is in the world.
+func _update_region(delta: float, snap: bool = false) -> void:
+	var sp := station_ext.to_station(ship.global_position)
+	var vol := station_ext.flight_volume
+	var region := vol.region_at(sp)
+	ship.region = region
+	var habitat_region := region == StationFlightVolume.Region.HABITAT or region == StationFlightVolume.Region.FUNNEL
+
+	var want_lock := 1.0 if habitat_region else 0.0
+	var want_light := 1.0 if habitat_region else 0.0
+	if region == StationFlightVolume.Region.TUNNEL:
+		want_lock = 1.0 - smoothstep(StationPort.BULKHEAD_Z, StationPort.SEAM_Z, sp.z)
+		want_light = 1.0 - smoothstep(StationPort.BULKHEAD_Z + 300.0, StationPort.SLOT_BACK_Z - 400.0, sp.z)
+	if snap:
+		spin_lock = want_lock
+		inside_t = want_light
+	else:
+		spin_lock = move_toward(spin_lock, want_lock, delta * 0.8)
+		inside_t = move_toward(inside_t, want_light, delta * 0.8)
+
+	if region != _last_region:
+		_on_region_changed(_last_region, region)
+		_last_region = region
+
+	# Seen from outside, the habitat only shows through the tunnel
+	var r := Vector2(sp.x, sp.y).length()
+	var near_slot := sp.z > StationPort.SEAM_Z and sp.z < 24000.0 and r < 250.0 + maxf(0.0, sp.z - StationPort.SLOT_FACE_Z) * 0.12
+	var show_habitat := region != StationFlightVolume.Region.SPACE or near_slot
+	promenade.visible = show_habitat
+	promenade.process_mode = Node.PROCESS_MODE_INHERIT if show_habitat else Node.PROCESS_MODE_DISABLED
+	station_ext.drum_exterior.visible = not habitat_region
+	station_ext.counterweight_ring.visible = not habitat_region
+
+	# Nobody can walk here unless the ship is on its pad, and the ship's own hull matters only then too
+	var walkable := ship.docked and not _pad_settling()
+	if walkable != _was_docked or snap:
+		_was_docked = walkable
+		habitat.set_walk_collision(walkable)
+
+	_apply_light()
+
+
+func _pad_settling() -> bool:
+	return pad.global_position.length() > 0.02
+
+
+func _on_region_changed(from: StationFlightVolume.Region, to: StationFlightVolume.Region) -> void:
+	if to == StationFlightVolume.Region.SPACE:
+		if from != StationFlightVolume.Region.SPACE:
+			ship.departing = false
+			GameState.ship_location_mode = "IN_SPACE"
+			if ship.autopilot != HeroShip.AutopilotMode.APPROACH_DOCK and ship.gear == HeroShip.FlightGear.DOCKING:
+				ship.set_gear(HeroShip.FlightGear.IMPULSE)
+			_show_toast("CLEAR OF THE SLOT — WELCOME TO OPEN SPACE", 4.0)
+	else:
+		if ship.gear == HeroShip.FlightGear.SUPERCRUISE:
+			ship.set_gear(HeroShip.FlightGear.IMPULSE)
+		if from == StationFlightVolume.Region.SPACE and to == StationFlightVolume.Region.SLOT:
+			_show_toast("ENTERING %s — PAD 0 IS YOURS, GEAR [1] FOR LANDING ASSIST" % GameState.station_name.to_upper(), 5.0)
+
+
+func _apply_light() -> void:
+	var t := inside_t
+	var spin := Basis(Vector3.BACK, _sector_angle)
+	sun.global_transform.basis = spin * _sun_basis
+	sun.light_energy = _space_sun_energy * (1.0 - t)
+	sun.visible = _zone_kind != Zone.SHIP and t < 0.999
+	_habitat_sun.light_energy = _habitat_sun_energy * t
+	_habitat_sun.visible = t > 0.001
+	if t < 0.999:
+		station_ext.set_sun_direction(sun.global_transform.basis.z)
+
+	_live_env.sky_rotation = Vector3(0.0, 0.0, _sector_angle)
+	_live_env.ambient_light_color = _space_env.ambient_light_color.lerp(_habitat_env.ambient_light_color, t)
+	_live_env.ambient_light_energy = lerpf(_space_env.ambient_light_energy, _habitat_env.ambient_light_energy, t)
+	_live_env.fog_enabled = t > 0.01
+	_live_env.fog_mode = _habitat_env.fog_mode
+	_live_env.fog_light_color = _habitat_env.fog_light_color
+	_live_env.fog_light_energy = _habitat_env.fog_light_energy
+	_live_env.fog_sun_scatter = _habitat_env.fog_sun_scatter
+	_live_env.fog_density = _habitat_env.fog_density * t
+	_live_env.fog_depth_begin = _habitat_env.fog_depth_begin
+	_live_env.fog_depth_end = _habitat_env.fog_depth_end
+	_live_env.fog_depth_curve = _habitat_env.fog_depth_curve
+	_live_env.fog_sky_affect = _habitat_env.fog_sky_affect * t
+	if _dust_mmi != null:
+		_dust_mmi.visible = _zone_kind == Zone.FLIGHT and t < 0.4
+
+
+## Waypoint in world space. The dock waypoint follows the trip: out to the slot, in to the slot, then the pad.
+func _waypoint_world(idx: int) -> Vector3:
+	var wp: Dictionary = waypoints[idx]
+	if bool(wp.get("is_dock", false)):
+		return _dock_nav_point()
+	return sector_root.global_transform * (wp["pos"] as Vector3)
+
+
+func _dock_nav_point() -> Vector3:
+	if ship.docked:
+		return pad.global_position
+	var sp := station_ext.to_station(ship.global_position)
+	if ship.region == StationFlightVolume.Region.SPACE:
+		return station_ext.axis_point(StationPort.SLOT_FACE_Z)
+	if ship.departing:
+		return station_ext.axis_point(StationPort.BULKHEAD_Z if sp.z < StationPort.BULKHEAD_Z else StationPort.SLOT_FACE_Z + 60.0)
+	return pad.global_position if sp.z < StationPort.BULKHEAD_Z else station_ext.axis_point(StationPort.BULKHEAD_Z - 60.0)
+
+
+func _dock_nav_name() -> Array[String]:
+	if ship.docked:
+		return ["PAD 0 // BERTH A-1", "PAD 0"]
+	if ship.region == StationFlightVolume.Region.SPACE:
+		return ["%s MAIL SLOT" % GameState.station_name.to_upper(), "SLOT"]
+	if ship.departing:
+		return ["DEPARTURES // MAIL SLOT", "EXIT"]
+	return ["PAD 0 // BERTH A-1", "PAD 0"]
 
 
 func _build_distant_celestials() -> void:
@@ -455,6 +776,7 @@ func _build_flight_hud() -> void:
 	hud_layer.add_child(bl_box)
 
 	_radar = ShibuyaLcarsUI.OrbitalRadarWidget.new()
+	_radar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	bl_box.add_child(_radar)
 
 	var ctl_card := ShibuyaLcarsUI.SkewCard.new(
@@ -512,6 +834,15 @@ func _build_flight_hud() -> void:
 	_speedo.offset_right = -18
 	_speedo.offset_bottom = -16
 	hud_layer.add_child(_speedo)
+
+	# --- RIGHT, above the speedo: landing pad display, only near the pad ---
+	_landing_hud = LandingHud.new()
+	_landing_hud.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_landing_hud.offset_left = -240
+	_landing_hud.offset_right = -20
+	_landing_hud.offset_top = -318
+	_landing_hud.offset_bottom = -128
+	hud_layer.add_child(_landing_hud)
 
 
 func _build_ship_log_modal() -> void:
@@ -646,27 +977,12 @@ func _interior_deck_label() -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if _zone_kind != Zone.FLIGHT:
+		return  # on foot: the promenade and the ship handle their own keys
 
 	if _ship_log_open:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_E:
 			_close_ship_log()
-		return
-
-	if walking_interior:
-		match event.keycode:
-			KEY_U:
-				_set_walk_mode(false)
-			KEY_G:
-				walk_player.set_zero_g(not walk_player.zero_g_active)
-			KEY_E:
-				var near := _nearest_interior_station()
-				if near == "ship_helm":
-					_set_walk_mode(false)
-				elif near == "ship_log":
-					_open_ship_log()
-			KEY_F3:
-				if ps2_post != null:
-					ps2_post.cycle_preset()
 		return
 
 	match event.keycode:
@@ -675,59 +991,52 @@ func _unhandled_input(event: InputEvent) -> void:
 				active_wp_idx = (active_wp_idx + 1) % waypoints.size()
 				_show_toast("NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"]), 2.5)
 		KEY_U:
-			GameState.saved_space_pos = logical_ship_pos
-			GameState.saved_space_basis = ship.global_transform.basis
-			GameState.saved_space_wp_idx = active_wp_idx
-			GameState.ship_location_mode = "IN_SPACE"
-			GameState.spawn_ship_deck = 5
-			SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
+			_begin_transition("ship", 5)
 		KEY_E:
+			# On the pad, E gets out. In flight E is a roll key.
 			if ship.docked:
-				GameState.ship_location_mode = "DOCKED_STATION"
-				GameState.spawn_ship_deck = 5
-				SceneFade.change_scene(get_tree(), "res://scenes/TNGShipInterior.tscn")
+				_exit_to_promenade()
 		KEY_F1:
 			get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 		KEY_F3:
 			if ps2_post != null:
 				ps2_post.cycle_preset()
 		KEY_F2, KEY_F4:
-			GameState.spawn_in_ship = false
-			SceneFade.change_scene(get_tree(), "res://scenes/ONeillPromenade.tscn")
+			_exit_to_promenade()
 
 
 func _physics_process(delta: float) -> void:
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)
 
+	if _zone_kind == Zone.SHIP and not ship.docked:
+		_drift_while_in_ship(delta)
+		return
+
 	# 1. Origin-centered universe translation around HeroShip at (0,0,0)
-	if ship.docked and station_ext.dock_target != null:
-		var dock_err := station_ext.dock_target.global_position
-		sector_root.position -= dock_err
+	if ship.docked:
+		# The clamps draw the ship onto its marker, then everything holds still
+		var err := pad.global_position
+		if err.length() > 0.004:
+			sector_root.position -= err * (clampf(delta * 5.0, 0.0, 1.0) if err.length() > 0.02 else 1.0)
 		logical_ship_pos = -sector_root.position
-	elif ship.pilot_active:
-		sector_root.position -= ship.linear_velocity * delta
+		station_ext.spin_enabled = false
+	else:
+		station_ext.spin_enabled = true
+		# Turn the sector against the drum's spin so the habitat holds still around a ship inside it
+		_sector_angle = wrapf(_sector_angle - station_ext.spin_rate() * spin_lock * delta, -PI, PI)
+		sector_root.rotation = Vector3(0.0, 0.0, _sector_angle)
+		if ship.pilot_active:
+			sector_root.position -= ship.linear_velocity * delta
+			_resolve_collision()
 		logical_ship_pos = -sector_root.position
 
-		var hit := station_ext.resolve_ship_collision(logical_ship_pos, ship.linear_velocity)
-		if bool(hit["hit"]):
-			var push: Vector3 = hit["push"]
-			sector_root.position -= push
-			logical_ship_pos = -sector_root.position
-			ship.linear_velocity = hit["vel"]
-			var impact := float(hit["impact"])
-			if impact > 25.0 and _collision_timer <= 0.0:
-				_collision_timer = COLLISION_COOLDOWN_S
-				var dmg := clampi(roundi(impact * 0.05), 2, 16)
-				GameState.apply_hull_damage(dmg)
-				HeroShipBuilder.sync_from_game_state(ship.ship_refs)
-				_show_toast("HULL GRAZED STATION SUPERSTRUCTURE (-%d)" % dmg, 2.5)
+	_update_region(delta)
 
 	# 2. Update station clearance & autopilot target in current render coords
-	ship.station_clearance_m = _compute_station_clearance(logical_ship_pos)
+	ship.station_clearance_m = _compute_station_clearance(station_ext.to_station(ship.global_position))
 	if waypoints.size() > 0:
-		var wp_local: Vector3 = waypoints[active_wp_idx]["pos"]
-		ship.cruise_target_pos = sector_root.position + wp_local
+		ship.cruise_target_pos = _waypoint_world(active_wp_idx)
 
 	# 3. Wrap space dust relative to ship velocity
 	if _dust_mmi != null and _dust_mmi.multimesh != null:
@@ -744,6 +1053,34 @@ func _physics_process(delta: float) -> void:
 			p.z = fposmod(p.z + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF
 			_dust_positions[i] = p
 			mm.set_instance_transform(i, Transform3D(dust_basis, p))
+
+
+## Walking the ship in flight: the sector is hidden, but the ship still has to come to rest safely.
+func _drift_while_in_ship(_delta: float) -> void:
+	ship.linear_velocity = Vector3.ZERO
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+
+
+func _resolve_collision() -> void:
+	var to_sta := station_ext.global_transform.basis.orthonormalized().inverse()
+	var hit := station_ext.flight_volume.resolve(
+		station_ext.to_station(ship.global_position),
+		to_sta * ship.global_transform.basis,
+		to_sta * ship.linear_velocity,
+		station_ext.drum_angle)
+	if not bool(hit["hit"]):
+		return
+	sector_root.position -= to_sta.inverse() * (hit["push"] as Vector3)
+	ship.linear_velocity = to_sta.inverse() * (hit["vel"] as Vector3)
+	var impact := float(hit["impact"])
+	if impact > 25.0:
+		ship.autopilot = HeroShip.AutopilotMode.MANUAL
+		if _collision_timer <= 0.0:
+			_collision_timer = COLLISION_COOLDOWN_S
+			var dmg := clampi(roundi(impact * 0.05), 2, 16)
+			GameState.apply_hull_damage(dmg)
+			HeroShipBuilder.sync_from_game_state(ship.ship_refs)
+			_show_toast("HULL COLLISION (-%d)" % dmg, 2.5)
 
 
 func _compute_station_clearance(rel_pos: Vector3) -> float:
@@ -786,16 +1123,20 @@ func _update_flight_hud() -> void:
 		return
 
 	var wp: Dictionary = waypoints[active_wp_idx]
-	var target_world := sector_root.position + (wp["pos"] as Vector3)
+	var target_world := _waypoint_world(active_wp_idx)
 	var target_name := String(wp["name"])
 	var target_short := String(wp["short"])
+	if bool(wp.get("is_dock", false)):
+		var nav := _dock_nav_name()
+		target_name = nav[0]
+		target_short = nav[1]
 	var target_dist := target_world.length()
 	var st_dist := sector_root.position.length()
-	var dock_world := station_ext.dock_target.global_position if station_ext.dock_target != null else target_world
+	var dock_world := _dock_nav_point()
 	var dock_dist := dock_world.length()
 
 	# Top-Left
-	_lbl_sector.text = _interior_deck_label() if walking_interior else "SOL // %s" % GameState.station_name.to_upper()
+	_lbl_sector.text = _sector_label()
 	_lbl_dist_pill.text = "%.1f KM" % (st_dist / 1000.0)
 	_lbl_creds.text = "%s CR" % ShibuyaLcarsUI.format_int(GameState.credits)
 	_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
@@ -833,7 +1174,7 @@ func _update_flight_hud() -> void:
 	for w in waypoints:
 		radar_wps.append({
 			"short": w["short"],
-			"rel_pos": inv_ship * (sector_root.position + (w["pos"] as Vector3)),
+			"rel_pos": inv_ship * (_dock_nav_point() if bool(w.get("is_dock", false)) else sector_root.global_transform * (w["pos"] as Vector3)),
 		})
 	var station_rel := inv_ship * sector_root.position
 	var station_axis_rel := inv_ship * Vector3.BACK
@@ -841,10 +1182,10 @@ func _update_flight_hud() -> void:
 	_radar.set_data(station_rel, station_axis_rel, 32800.0, 4200.0, dock_rel, radar_wps, active_wp_idx, 28000.0)
 
 	# Bottom-Left Controls Bar
-	if walking_interior:
-		_lbl_controls.text = "WASD WALK · SPACE/C LIFT · G ZERO-G · E TERMINAL · U HELM · F3 VIDEO"
+	if ship.docked:
+		_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW\nE DISEMBARK · U WALK SHIP · F3 VIDEO"
 	else:
-		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS/RMB STEER · Q/E ROLL · 1/2/3 GEAR · N/T TARGET · L DOCK · U WALK · F2 PROMENADE"
+		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · L AUTO · V VIEW · U WALK SHIP"
 
 	# Bottom-Right Speedo
 	_speedo.set_data(
@@ -855,6 +1196,8 @@ func _update_flight_hud() -> void:
 		ship.boost_active,
 		ship.supercruise_spool
 	)
+
+	_landing_hud.update_from(ship)
 
 	# Center Tactical Flight Reticle
 	if walking_interior:
@@ -889,12 +1232,34 @@ func _update_flight_hud() -> void:
 		else:
 			_prompt_card.visible = false
 	elif ship.docked:
-		_prompt_card.visible = true
-		_lbl_prompt_key.text = "E"
-		_lbl_prompt_text.text = "DISEMBARK TO PROMENADE BAY"
-	elif dock_dist <= 2600.0 and ship.autopilot != HeroShip.AutopilotMode.APPROACH_DOCK:
-		_prompt_card.visible = true
-		_lbl_prompt_key.text = "L"
-		_lbl_prompt_text.text = "ENGAGE AUTO-DOCK (BERTH A-1)"
+		_show_prompt("W", "LIFT OFF FROM PAD 0")
+	elif ship.autopilot == HeroShip.AutopilotMode.APPROACH_DOCK or ship.autopilot == HeroShip.AutopilotMode.LAUNCH:
+		_show_prompt("L", "TAKE MANUAL CONTROL")
+	elif ship.undock_t >= 0.0:
+		_prompt_card.visible = false
+	elif ship.departing:
+		_show_prompt("L", "AUTO-LAUNCH TO OPEN SPACE")
+	elif ship.near_pad() and ship.gear != HeroShip.FlightGear.DOCKING:
+		_show_prompt("1", "DOCKING GEAR FOR LANDING ASSIST")
+	elif ship.near_pad():
+		_show_prompt("S", "EASE DOWN ONTO THE PAD")
+	elif ship.region != StationFlightVolume.Region.SPACE or dock_dist <= 6000.0:
+		_show_prompt("L", "AUTO-DOCK (PAD 0)")
 	else:
 		_prompt_card.visible = false
+
+
+func _show_prompt(key: String, text: String) -> void:
+	_prompt_card.visible = true
+	_lbl_prompt_key.text = key
+	_lbl_prompt_text.text = text
+
+
+func _sector_label() -> String:
+	var station_name := GameState.station_name.to_upper()
+	match ship.region:
+		StationFlightVolume.Region.HABITAT, StationFlightVolume.Region.FUNNEL:
+			return "INSIDE // %s" % station_name
+		StationFlightVolume.Region.TUNNEL, StationFlightVolume.Region.SLOT:
+			return "MAIL SLOT // %s" % station_name
+	return "SOL // %s" % station_name

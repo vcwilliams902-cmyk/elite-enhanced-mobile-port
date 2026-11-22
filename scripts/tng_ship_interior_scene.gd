@@ -15,11 +15,17 @@ const DECK_HEIGHT := 3.8
 const SPINE_X := -5.55
 const INTERACT_RADIUS := 3.2
 
+## Five-deck ship interior as a zone of SpacePlayground. The host injects the shared walk player and post
+## layer before this node enters the tree, and calls enter_zone / set_active. Moving between zones is a
+## transition_requested signal, which the host turns into a fade and a teleport. No scene is changed.
+signal transition_requested(target: String, arg: int)
+
 @export var thrust_gravity_enabled: bool = true
 
-@onready var player: PlayerController = get_node_or_null("Player") as PlayerController
 @onready var canvas: CanvasLayer = get_node_or_null("CanvasLayer") as CanvasLayer
-@onready var ps2_post: PS2PostLayer = get_node_or_null("PS2PostLayer") as PS2PostLayer
+
+var player: PlayerController
+var ps2_post: PS2PostLayer
 
 var _glb_root: Node3D
 var _warp_core_mat: ShaderMaterial
@@ -51,6 +57,11 @@ var _terminal_shell: ShibuyaLcarsUI.LcarsTerminalShell
 
 
 func _ready() -> void:
+	if get_tree().current_scene == self:
+		# Opened on its own: the ship interior is a zone now, so enter through SpacePlayground.
+		GameState.spawn_in_ship = true
+		get_tree().call_deferred("change_scene_to_file", "res://scenes/SpacePlayground.tscn")
+		return
 	_instantiate_tng_glb()
 	_build_side_lift_spine_area()
 	_build_cargo_crates()
@@ -59,16 +70,29 @@ func _ready() -> void:
 	_build_exterior_starfield_backdrop()
 	_register_interactive_consoles()
 	_sync_ship_systems()
-
-	if player != null and canvas != null:
-		player.cylinder_gravity_enabled = false
-		player.custom_up_node = null
-		player.cam.near = 0.14
-		player.cam.far = 4000.0
-		player.cam.make_current()
+	if canvas != null:
 		_build_hud_ui()
 		_build_terminal_ui()
-		_spawn_player_at_deck(GameState.spawn_ship_deck if GameState.spawn_ship_deck in [1, 2, 3, 4, 5] else 2)
+
+
+## Called by the host when the walk player enters the ship (after the fade has covered the swap).
+func enter_zone(deck_num: int) -> void:
+	player.cylinder_gravity_enabled = false
+	player.custom_up_node = null
+	player.cam.near = 0.14
+	player.cam.far = 4000.0
+	player.cam.make_current()
+	player.set_physics_process(true)
+	_sync_ship_systems()
+	_spawn_player_at_deck(deck_num if deck_num in [1, 2, 3, 4, 5] else 2)
+
+
+## The host shows one zone at a time. An inactive zone is hidden and stops processing (no input, no HUD).
+func set_active(active: bool) -> void:
+	visible = active
+	process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+	if canvas != null:
+		canvas.visible = active
 
 
 func set_thrust_gravity(enabled: bool) -> void:
@@ -80,24 +104,27 @@ func set_thrust_gravity(enabled: bool) -> void:
 func _spawn_player_at_deck(deck_num: int) -> void:
 	player.velocity = Vector3.ZERO
 	player.zero_g_active = false
+	# Deck poses are authored in zone space; the zone itself sits at a fixed offset in the scene.
+	var local_p := Vector3(-1.8, 0.15, -1.2)
 	match deck_num:
 		1:
-			player.global_position = Vector3(-1.8, 0.15, -1.2)
+			local_p = Vector3(-1.8, 0.15, -1.2)
 			player.yaw = 0.0
 		2:
 			# Just inside Starboard Boarding Airlock facing across Cargo Deck toward the Trade Console & Port Lift
-			player.global_position = Vector3(2.8, 3.95, 0.0)
+			local_p = Vector3(2.8, 3.95, 0.0)
 			player.yaw = PI * 0.5
 		3:
-			player.global_position = Vector3(-1.2, 7.75, 0.2)
+			local_p = Vector3(-1.2, 7.75, 0.2)
 			player.yaw = -PI * 0.5
 		4:
-			player.global_position = Vector3(-1.4, 11.55, 0.4)
+			local_p = Vector3(-1.4, 11.55, 0.4)
 			player.yaw = 0.0
 		5:
 			# Behind Captain's Chair on Deck 5 TNG Command Bridge facing forward Helm & Viewscreen (-Z)
-			player.global_position = Vector3(0.0, 15.35, 1.35)
+			local_p = Vector3(0.0, 15.35, 1.35)
 			player.yaw = 0.0
+	player.global_position = to_global(local_p)
 	player.pitch = 0.0
 
 
@@ -474,7 +501,7 @@ func _sync_ship_systems() -> void:
 
 
 func _current_deck_number() -> int:
-	var y := player.global_position.y
+	var y := to_local(player.global_position).y
 	if y < 3.2:
 		return 1
 	if y < 7.0:
@@ -706,24 +733,17 @@ func _close_terminal() -> void:
 
 func _exit_ship_via_airlock() -> void:
 	if GameState.ship_location_mode == "IN_SPACE":
-		GameState.resume_space_coords = true
-		SceneFade.change_scene(get_tree(),"res://scenes/SpacePlayground.tscn")
+		transition_requested.emit("flight", 0)
 	else:
-		GameState.spawn_in_ship = false
-		GameState.spawn_at_berth = true
-		SceneFade.change_scene(get_tree(),"res://scenes/ONeillPromenade.tscn")
+		transition_requested.emit("promenade", 0)
 
 
 func _launch_or_pilot_space() -> void:
 	_close_terminal()
 	if GameState.ship_location_mode == "DOCKED_STATION":
-		GameState.ship_location_mode = "IN_SPACE"
-		GameState.launched_from_dock = true
-		GameState.resume_space_coords = false
+		transition_requested.emit("launch", 0)
 	else:
-		GameState.launched_from_dock = false
-		GameState.resume_space_coords = true
-	SceneFade.change_scene(get_tree(),"res://scenes/SpacePlayground.tscn")
+		transition_requested.emit("flight", 0)
 
 
 func _add_repair_and_outfitting_controls(list: VBoxContainer) -> void:
@@ -1026,7 +1046,7 @@ func _process(delta: float) -> void:
 	for s in _stations:
 		var pos: Vector3 = s["pos"]
 		var max_r: float = float(s.get("radius", INTERACT_RADIUS))
-		var d := player.global_position.distance_to(pos)
+		var d := to_local(player.global_position).distance_to(pos)
 		if d <= max_r and d < best_dist:
 			best_dist = d
 			_nearby_station = s

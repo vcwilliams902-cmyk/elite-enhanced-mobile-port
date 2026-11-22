@@ -38,7 +38,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_F2:
 		get_tree().change_scene_to_file("res://scenes/SpacePlayground.tscn")
 	elif event.keycode == KEY_F3:
-		get_tree().change_scene_to_file("res://scenes/ONeillPromenade.tscn")
+		GameState.spawn_in_promenade = true  # the promenade is a zone of SpacePlayground now
+		get_tree().change_scene_to_file("res://scenes/SpacePlayground.tscn")
 
 
 func _move_player_to_ship() -> void:
