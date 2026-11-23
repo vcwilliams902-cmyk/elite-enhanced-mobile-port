@@ -33,7 +33,7 @@ const LIFT := 0.012
 @export var viewer_meld_x := 0.31
 @export var interactive := true
 ## Tiles are drawn this much bigger than the model's real-size tile (the layout spacing follows).
-@export var tile_scale := 1.25
+@export var tile_scale := 1.4
 @export var cam_pitch_deg := 60.0      ## degrees down from horizontal; 90 would be straight down
 @export var cam_distance := 0.82
 @export var cam_target_z := 0.14
@@ -208,14 +208,14 @@ func _build_tiles() -> void:
 ## Each seat's score faces that seat.
 func _build_screen() -> void:
 	var y: float = float(layout.get("console_top", 0.786)) + 0.0015
-	_screen_center = _screen_label(46, ShibuyaLcarsUI.COL_CYAN_LIGHT)
+	_screen_center = _screen_label(36, ShibuyaLcarsUI.COL_CYAN_LIGHT)
 	_screen_center.position = Vector3(0.0, y, 0.0)
 	_root.add_child(_screen_center)
 	for m in 4:
 		var lbl := _screen_label(34, ShibuyaLcarsUI.COL_WHITE)
 		var a := m * PI / 2.0  # seat m sits at angle m * 90 deg from +Z towards +X
 		lbl.basis = Basis(Vector3.UP, a) * lbl.basis
-		lbl.position = Vector3(sin(a) * 0.05, y, cos(a) * 0.05)
+		lbl.position = Vector3(sin(a) * 0.058, y, cos(a) * 0.058)
 		_root.add_child(lbl)
 		_screen_seats.append(lbl)
 
@@ -223,7 +223,7 @@ func _build_screen() -> void:
 func _screen_label(size: int, col: Color) -> Label3D:
 	var l := Label3D.new()
 	l.font_size = size
-	l.pixel_size = 0.0004
+	l.pixel_size = 0.00062
 	l.outline_size = 0
 	l.modulate = col
 	l.shaded = false
