@@ -418,8 +418,8 @@ func _step_manual_flight(
 	var right_dir := basis.x.normalized()
 	var up_dir := basis.y.normalized()
 
-	var max_fwd := 550.0
-	var fwd_accel := 210.0
+	var max_fwd := 1200.0
+	var fwd_accel := 420.0
 	var strafe_accel := 95.0
 	var max_strafe := 240.0
 
@@ -430,8 +430,8 @@ func _step_manual_flight(
 			strafe_accel = 80.0
 			max_strafe = 95.0
 		FlightGear.IMPULSE:
-			max_fwd = 1050.0 if boost_active else 550.0
-			fwd_accel = 390.0 if boost_active else 210.0
+			max_fwd = 2400.0 if boost_active else 1200.0
+			fwd_accel = 780.0 if boost_active else 420.0
 			strafe_accel = 95.0
 			max_strafe = 240.0
 		FlightGear.SUPERCRUISE:
@@ -803,10 +803,10 @@ func get_max_gear_speed() -> float:
 		FlightGear.DOCKING:
 			return 140.0
 		FlightGear.IMPULSE:
-			return 1050.0 if boost_active else 550.0
+			return 2400.0 if boost_active else 1200.0
 		FlightGear.SUPERCRUISE:
 			return 8000.0
-	return 550.0
+	return 1200.0
 
 
 func get_gear_label() -> String:

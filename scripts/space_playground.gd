@@ -18,6 +18,12 @@ const PROMENADE_SCENE := preload("res://scenes/ONeillPromenade.tscn")
 const SHIP_SCENE := preload("res://scenes/TNGShipInterior.tscn")
 ## The ship's rooms are bigger than the hull they are in, so they sit far below the flight sector.
 const SHIP_ZONE_OFFSET := Vector3(0.0, -40000.0, 60000.0)
+## Where the Sun sits in sector space, about 36 km from the station. Compressed scale, see SolarBodies.
+const SOL_SECTOR_POS := Vector3(30000.0, 0.0, -20000.0)
+const SOL_DAYS_PER_S := 2.0
+## Station orbit around Earth (see OrbitFrame). Off by default until it has been checked in the game.
+const ORBIT_ENABLED := true
+const SOL_HULL_BURN_TOAST_S := 4.0
 
 ## Who the player is right now: flying the ship, walking the promenade (same sector), or walking the ship.
 enum Zone { FLIGHT, PROMENADE, SHIP }
@@ -67,6 +73,11 @@ var _buoy_nodes: Array[Node3D] = []
 var _traffic_ships: Array[Dictionary] = []
 var _collision_timer: float = 0.0
 var _toast_text: String = ""
+var _solar: SolarSystem
+var _sol_days: float = 0.0
+var _orbit_t: float = 0.0
+var _sun_state: int = SunRules.Heat.SAFE
+var _sun_burn_acc: float = 0.0
 var _toast_timer: float = 0.0
 var _ship_log_open: bool = false
 
@@ -110,6 +121,7 @@ func _ready() -> void:
 	_build_habitat()
 	_set_walk_mode(false)
 	_build_distant_celestials()
+	_build_solar_system()
 	_build_waypoint_buoys()
 	_build_orbital_traffic()
 	_build_space_dust()
@@ -567,6 +579,67 @@ func _build_distant_celestials() -> void:
 	)
 	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sector_root.add_child(moon)
+
+
+## The base Sol system. It is a child of this scene, not of SectorRoot, so it moves by translation only:
+## the sector turns around the station, and the Sun should not swing with it.
+func _build_solar_system() -> void:
+	_solar = SolarSystem.new()
+	_solar.name = "SolarSystem"
+	add_child(_solar)
+	_solar.build()
+
+
+## Keep the Sun at its sector position, with the planets on their orbits.
+func _update_solar(delta: float) -> void:
+	if _solar == null:
+		return
+	if ORBIT_ENABLED:
+		# Earth is held fixed in the sector, so the planets stay at their frozen day.
+		_orbit_t += delta
+		_solar.set_time_days(OrbitFrame.FROZEN_DAY)
+	else:
+		_sol_days += SOL_DAYS_PER_S * delta
+		_solar.set_time_days(_sol_days)
+	_solar.spin(delta)
+	var sun_t := _sun_sector_transform()
+	_solar.global_transform = Transform3D(sun_t.basis, sector_root.position + sun_t.origin)
+
+	# Heat applies only to a ship out in space. Docked, it is in the station, far from the Sun.
+	var in_space := _zone_kind == Zone.FLIGHT and not ship.docked
+	var dist := (_solar.global_position - ship.global_position).length()
+	var state := SunRules.heat_state(dist, _solar.sun_radius) if in_space else SunRules.Heat.SAFE
+	if state != _sun_state:
+		_sun_state = state
+		if state == SunRules.Heat.WARNING:
+			_show_toast("SUN HEAT: hull temperature rising. Turn away.", SOL_HULL_BURN_TOAST_S)
+		elif state == SunRules.Heat.BURNING:
+			_show_toast("SUN BURN: hull is taking damage. Get out!", SOL_HULL_BURN_TOAST_S)
+	var burn := SunRules.burn_dps(dist, _solar.sun_radius) if in_space else 0.0
+	if burn > 0.0:
+		_sun_burn_acc += burn * delta
+		var whole := int(_sun_burn_acc)
+		if whole > 0:
+			GameState.hull_hp = maxi(0, GameState.hull_hp - whole)
+			_sun_burn_acc -= float(whole)
+
+
+## Sun position and turn in sector space, for the current orbit setting.
+func _sun_sector_transform() -> Transform3D:
+	return OrbitFrame.sun_sector_transform(ORBIT_ENABLED, _orbit_t, SOL_SECTOR_POS)
+
+
+## Drop out of a jump outside the Sun. Only from space: docked, the ship has to leave the pad first.
+func _jump_into_system() -> void:
+	if _zone_kind != Zone.FLIGHT:
+		return
+	if ship.docked:
+		_show_toast("Undock before jumping.", 2.5)
+		return
+	var arrive := _sun_sector_transform() * SunRules.jump_in_position(_solar.sun_radius)
+	sector_root.position = -arrive
+	ship.linear_velocity = Vector3.ZERO
+	_show_toast("JUMP: arrived outside the Sun.", 3.0)
 
 
 func _build_waypoint_buoys() -> void:
@@ -1103,6 +1176,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				ps2_post.cycle_preset()
 		KEY_F2, KEY_F4:
 			_exit_to_promenade()
+		KEY_J:
+			_jump_into_system()
 
 
 func _physics_process(delta: float) -> void:
@@ -1201,6 +1276,8 @@ func _process(delta: float) -> void:
 		if n_node != null:
 			n_node.position = pos
 			n_node.basis = Basis.looking_at(tangent, radial_up).orthonormalized()
+
+	_update_solar(delta)
 
 	if _toast_timer > 0.0:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
