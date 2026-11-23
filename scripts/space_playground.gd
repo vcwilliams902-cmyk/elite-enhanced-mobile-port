@@ -75,6 +75,7 @@ var _traffic_ships: Array[Dictionary] = []
 var _collision_timer: float = 0.0
 var _toast_text: String = ""
 var _solar: SolarSystem
+var _gates: JumpGates
 var _ship_sol := Vec3D.new()         # the ship's place in the Sol frame
 var _sol_to_world := Basis.IDENTITY
 var _far: bool = false               # _ship_sol leads and the sector follows it, instead of the other way round
@@ -548,6 +549,8 @@ func _waypoint_world(idx: int) -> Vector3:
 	var wp: Dictionary = waypoints[idx]
 	if wp.has("body"):
 		return _solar.body(wp["body"])["rel"]
+	if wp.has("gate"):
+		return _gates.gates[int(wp["gate"])]["rel"]
 	if bool(wp.get("is_dock", false)):
 		return _dock_nav_point()
 	return sector_root.global_transform * (wp["pos"] as Vector3) / _sector_s
@@ -586,6 +589,15 @@ func _build_solar_system() -> void:
 	add_child(_solar)
 	_solar.build()
 	_solar.set_time_days(OrbitFrame.FROZEN_DAY)
+	_gates = JumpGates.new()
+	_gates.name = "JumpGates"
+	add_child(_gates)
+	_gates.build()
+
+
+## Far targets (planets, the Sun, gates) are cycled with B and only shown on the radar while picked.
+static func _is_far_wp(wp: Dictionary) -> bool:
+	return wp.has("body") or wp.has("gate")
 
 
 ## How far the world has turned against the stars.
@@ -620,7 +632,8 @@ func _locate_ship() -> void:
 		_ship_sol = OrbitFrame.earth_sol_pos().plus(_sol_to_world.transposed() * -earth)
 	_solar.locate(_ship_sol, _sol_to_world)
 	_sun_dir = (_solar.bodies[0]["rel"] as Vector3).normalized()
-	ship.body_gap_m = INF
+	_gates.locate(_ship_sol, _sol_to_world)
+	ship.body_gap_m = _gates.nearest_gap()
 	for e: Dictionary in _solar.bodies:
 		ship.body_gap_m = minf(ship.body_gap_m, float(e["dist"]) - float(e["r"]))
 	if not _far:
@@ -675,6 +688,28 @@ func _hold_off_planets() -> void:
 		return
 
 
+## Gate frames are solid: a ship that runs into one is pushed back out the way it came, and stopped.
+func _hold_off_gates() -> void:
+	for i in _gates.gates.size():
+		if float(_gates.gates[i]["dist"]) > JumpGates.GATE_R_M + 50.0:
+			continue
+		var push := JumpGates.frame_push(_gates.to_gate_local(i, _sol_to_world))
+		if push == Vector3.ZERO:
+			continue
+		var gate_to_world := _sol_to_world * (_gates.gates[i]["basis"] as Basis)
+		var out := gate_to_world * push
+		_move_ship(out)
+		var n := out.normalized()
+		var into := ship.linear_velocity.dot(n)
+		if into < 0.0:
+			ship.linear_velocity -= n * into
+			if into < -25.0:
+				Sfx.play("impact", -2.0, randf_range(0.9, 1.05))
+				_show_toast("%s GATE: FRAME CONTACT" % String(_gates.gates[i]["label"]), 2.5, "warn")
+		_locate_ship()
+		return
+
+
 ## What the cruise autopilot flies round.
 func _cruise_obstacles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -696,6 +731,9 @@ func _update_cruise_target() -> void:
 	if wp.has("body"):
 		ship.cruise_stop_m = SolarNav.stop_distance(_solar.body(wp["body"])["r"], wp["body"] == "Sun")
 		return
+	if wp.has("gate"):
+		ship.cruise_stop_m = JumpGates.STOP_M
+		return
 	# Coming back from far off, stop short of the station and let the pilot or the auto-dock take over
 	if _station_rel().length() > HeroShip.AUTO_DOCK_RANGE_M:
 		_dock_stop = true
@@ -710,6 +748,8 @@ func _update_solar(delta: float) -> void:
 	if _solar == null:
 		return
 	_solar.spin(delta)
+	_gates.spin(delta)
+	_gates.draw_view(_sol_to_world)
 	_solar.draw_view(_sol_to_world, _station_rel().length() + STATION_REACH_M if _far and sector_root.visible else 0.0)
 
 	# Heat applies only to a ship out in space. Docked, it is in the station, far from the Sun.
@@ -758,13 +798,18 @@ func _add_body_waypoints() -> void:
 		var n := String(e["name"]).to_upper()
 		waypoints.append({"name": n, "short": n, "body": e["name"], "is_dock": false})
 		_buoy_nodes.append(null)
+	for i in _gates.gates.size():
+		var g: Dictionary = _gates.gates[i]
+		var label := String(g["label"])
+		waypoints.append({"name": "JUMP GATE // %s" % label, "short": "GATE %s" % label, "gate": i, "is_dock": false})
+		_buoy_nodes.append(null)
 
 
 ## Step to the next target of one kind: station points, or bodies.
 func _cycle_target(bodies: bool) -> void:
 	for i in range(1, waypoints.size() + 1):
 		var idx := (active_wp_idx + i) % waypoints.size()
-		if waypoints[idx].has("body") == bodies:
+		if _is_far_wp(waypoints[idx]) == bodies:
 			active_wp_idx = idx
 			break
 	var text := "NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"])
@@ -1348,6 +1393,7 @@ func _physics_process(delta: float) -> void:
 	_locate_ship()
 	if not ship.docked:
 		_hold_off_planets()
+		_hold_off_gates()
 		_update_far()
 	logical_ship_pos = -_station_rel()
 
@@ -1496,7 +1542,7 @@ func _update_flight_hud() -> void:
 	var radar_idx := -1
 	for wi in waypoints.size():
 		var w: Dictionary = waypoints[wi]
-		if w.has("body") and wi != active_wp_idx:
+		if _is_far_wp(w) and wi != active_wp_idx:
 			continue  # only the planet being flown to
 		if wi == active_wp_idx:
 			radar_idx = radar_wps.size()
@@ -1513,7 +1559,7 @@ func _update_flight_hud() -> void:
 	if ship.docked:
 		_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE DISEMBARK · U STAND UP · F3 VIDEO"
 	else:
-		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · B PLANETS · O CRUISE · L DOCK\nV VIEW · ALT LOOK · U STAND UP"
+		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · B PLANETS/GATES · O CRUISE · L DOCK\nV VIEW · ALT LOOK · U STAND UP"
 
 	# Bottom-Right Speedo
 	_speedo.set_data(
@@ -1591,7 +1637,7 @@ func _update_scanner(inv_ship: Basis) -> void:
 		var wp: Dictionary = waypoints[i]
 		var dock := bool(wp.get("is_dock", false))
 		var active := i == active_wp_idx
-		if wp.has("body") and not active:
+		if _is_far_wp(wp) and not active:
 			continue
 		var at := _waypoint_world(i)
 		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ShibuyaLcarsUI.format_dist(at.length())]
@@ -1626,6 +1672,9 @@ func _sector_label() -> String:
 		if radii < near_r:
 			near_r = radii
 			near_name = String(e["name"]).to_upper()
+	for g: Dictionary in _gates.gates:
+		if float(g["dist"]) < 50000.0:
+			return "SOL // %s GATE" % String(g["label"])
 	if _far:
 		return "SOL // %s" % (near_name if near_r < 40.0 else "DEEP SPACE")
 	return "SOL // %s" % station_name
