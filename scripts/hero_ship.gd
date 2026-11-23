@@ -9,6 +9,7 @@ enum FlightGear { DOCKING, IMPULSE, SUPERCRUISE }
 enum AutopilotMode { MANUAL, ORBITAL_CRUISE, APPROACH_DOCK, LAUNCH }
 
 signal view_changed  # cockpit or chase view picked with the V key
+signal notice(text: String)  # something the pilot should be told
 
 const BASE_CHASE_POS := Vector3(0.0, 18.0, 56.0)
 const BASE_COCKPIT_POS := Vector3(0.0, 7.25, -28.2)
@@ -41,6 +42,10 @@ var supercruise_spool: float = 0.0
 var station_clearance_m: float = 10000.0
 
 var cruise_target_pos: Vector3 = Vector3.ZERO
+var cruise_stop_m: float = 0.0  # the cruise autopilot stops this far short of the target
+var cruise_obstacles: Array[Dictionary] = []  # what it flies round, see SolarNav.steer
+var body_gap_m: float = INF     # distance to the nearest planet's surface
+var sc_throttle: float = 0.35   # share of the allowed supercruise speed
 var dock_target: Node3D = null  # pad marker: origin of the docked ship, +Y off the deck, +Z away from the plaza
 var station: OrbitalStationExterior = null
 var region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
@@ -153,6 +158,8 @@ func toggle_auto_dock() -> void:
 		autopilot = AutopilotMode.MANUAL
 	elif departing:
 		autopilot = AutopilotMode.LAUNCH
+	elif station != null and station.to_station(global_position).length() > AUTO_DOCK_RANGE_M:
+		notice.emit("TOO FAR TO AUTO-DOCK. TARGET THE SLOT [N] AND CRUISE [O]")
 	else:
 		autopilot = AutopilotMode.APPROACH_DOCK
 		_set_gear_for_station()
@@ -166,6 +173,8 @@ func _set_gear_for_station() -> void:
 func set_gear(new_gear: FlightGear) -> void:
 	if new_gear == FlightGear.SUPERCRUISE and region != StationFlightVolume.Region.SPACE:
 		return  # no warp inside the station
+	if new_gear == FlightGear.SUPERCRUISE and gear != FlightGear.SUPERCRUISE:
+		sc_throttle = 0.35
 	gear = new_gear
 	if gear != FlightGear.SUPERCRUISE:
 		supercruise_spool = 0.0
@@ -263,7 +272,7 @@ func _physics_process(delta: float) -> void:
 			return
 		supercruise_spool = move_toward(supercruise_spool, 0.0, delta * 2.0)
 		angular_vel_local = angular_vel_local.move_toward(Vector3.ZERO, 3.0 * delta)
-		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, 240.0 * delta)
+		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, maxf(240.0, linear_velocity.length() * 1.5) * delta)
 		return
 
 	if undock_t >= 0.0:
@@ -320,6 +329,7 @@ func _physics_process(delta: float) -> void:
 	)
 	if any_manual and autopilot != AutopilotMode.MANUAL:
 		autopilot = AutopilotMode.MANUAL
+		sc_throttle = clampf(linear_velocity.length() / supercruise_cap(), 0.0, 1.0)
 
 	if chair_frame:
 		pitch_in = -pitch_in
@@ -405,7 +415,9 @@ func _step_manual_flight(
 		boost_capacitor = minf(1.0, boost_capacitor + delta * 0.14)
 
 	if gear == FlightGear.SUPERCRUISE:
-		if fwd_in < -0.5 and linear_velocity.length() < 120.0:
+		# The throttle stays where it is put: W raises it, S lowers it, and holding S at the bottom drops out
+		sc_throttle = clampf(sc_throttle + fwd_in * 0.6 * delta, 0.0, 1.0)
+		if fwd_in < -0.5 and sc_throttle <= 0.0 and linear_velocity.length() < 500.0:
 			set_gear(FlightGear.IMPULSE)
 		else:
 			supercruise_spool = move_toward(supercruise_spool, 1.0, delta * 0.5)
@@ -435,15 +447,12 @@ func _step_manual_flight(
 			strafe_accel = 95.0
 			max_strafe = 240.0
 		FlightGear.SUPERCRUISE:
-			# Proximity damping prevents 8 km/s collisions near the station
-			var prox_t := clampf((station_clearance_m - 600.0) / 3600.0, 0.0, 1.0)
-			var prox_cap := lerpf(420.0, 8000.0, prox_t)
+			# Speed goes by how close things are: slow near the station and planets, very fast in between
+			var cap := supercruise_cap()
 			if supercruise_spool >= 0.99:
-				max_fwd = prox_cap
-				fwd_accel = 2800.0
-				var target_sc := clampf(2600.0 + maxf(0.0, fwd_in) * 5400.0, 420.0, prox_cap)
-				if fwd_in < -0.05:
-					target_sc = 320.0
+				max_fwd = cap
+				var target_sc := maxf(320.0, cap * sc_throttle)
+				fwd_accel = 2800.0 + 1.5 * maxf(linear_velocity.length(), target_sc * 0.25)
 				var cur_fwd := linear_velocity.dot(fwd_dir)
 				var new_fwd := move_toward(cur_fwd, target_sc, fwd_accel * delta)
 				var lat := linear_velocity - fwd_dir * cur_fwd
@@ -451,7 +460,7 @@ func _step_manual_flight(
 				linear_velocity = fwd_dir * new_fwd + lat
 				return
 			else:
-				max_fwd = minf(650.0, prox_cap)
+				max_fwd = minf(650.0, cap)
 				fwd_accel = 260.0
 
 	# Standard Docking / Impulse / Pre-Spool Thrust
@@ -485,24 +494,48 @@ func _step_manual_flight(
 			linear_velocity = linear_velocity.normalized() * max_fwd
 
 
+## Supercruise speed allowed here, from how near the station and the nearest planet are.
+func supercruise_cap() -> float:
+	return minf(SolarNav.station_cap(station_clearance_m), SolarNav.body_cap(body_gap_m))
+
+
+## Fly to the target and stop cruise_stop_m short of it. Short hops are flown on impulse. Long ones spool up to
+## supercruise, and the speed falls off again on the way in.
 func _step_orbital_cruise(delta: float) -> void:
 	var to_target := cruise_target_pos - global_position
-	var dist := to_target.length()
-	if dist < 420.0:
-		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, 240.0 * delta)
+	var remaining := to_target.length() - cruise_stop_m
+	var speed := linear_velocity.length()
+	if remaining < (SolarNav.ARRIVE_M if cruise_stop_m > 0.0 else 420.0):
+		if gear == FlightGear.SUPERCRUISE:
+			set_gear(FlightGear.IMPULSE)
+		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, maxf(240.0, speed * 1.5) * delta)
 		if linear_velocity.length() < 12.0:
 			autopilot = AutopilotMode.MANUAL
+			if cruise_stop_m > 0.0:
+				notice.emit("ARRIVED")
 		return
 
-	var desired_dir := to_target / dist
+	var desired_dir := SolarNav.steer(to_target, cruise_obstacles)
 	_steer_forward_toward(desired_dir, global_transform.basis.y.normalized(), delta, 2.0)
 
-	var desired_spd := clampf(dist * 0.45, 80.0, 2800.0)
+	if remaining > CRUISE_LONG_M and gear != FlightGear.SUPERCRUISE:
+		set_gear(FlightGear.SUPERCRUISE)
+	elif remaining < CRUISE_SHORT_M and gear == FlightGear.SUPERCRUISE:
+		set_gear(FlightGear.IMPULSE)
+	supercruise_spool = move_toward(supercruise_spool, 1.0, delta * 0.5) if gear == FlightGear.SUPERCRUISE else 0.0
+
+	var desired_spd := clampf(remaining * 0.45, 80.0, 2800.0)
+	var aligned := (-global_transform.basis.z.normalized()).dot(desired_dir) > 0.94
+	if supercruise_spool >= 0.99 and aligned:
+		desired_spd = maxf(320.0, minf(remaining * SolarNav.CRUISE_RATE, supercruise_cap()))
 	if station_clearance_m < 1400.0:
 		desired_spd = minf(desired_spd, 420.0)
-	var desired_vel := desired_dir * desired_spd
-	linear_velocity = linear_velocity.move_toward(desired_vel, 640.0 * delta)
+	desired_spd = minf(desired_spd, supercruise_cap())
+	linear_velocity = linear_velocity.move_toward(desired_dir * desired_spd, (640.0 + 1.5 * maxf(speed, desired_spd * 0.25)) * delta)
 
+
+const CRUISE_LONG_M := 60000.0   # further than this is flown in supercruise
+const CRUISE_SHORT_M := 20000.0  # and it drops out this close to its stopping place
 
 ## Autopilot capture: this close to the pad marker, this slow and this square to it.
 const DOCK_CAPTURE_DIST_M := 0.6
@@ -525,6 +558,7 @@ const ROUTE_FUNNEL_Z := 14100.0   # on the axis, in front of the tunnel mouth
 const ROUTE_OUTSIDE_Z := 18300.0  # on the axis, in front of the slot
 const ROUTE_CLEAR_Z := 17650.0    # far enough out to hand back control
 const ROUTE_CLEAR_R := 7200.0     # outside the counterweight ring
+const AUTO_DOCK_RANGE_M := 60000.0
 const SPEED_TUNNEL := 170.0
 const SPEED_HABITAT := 420.0
 const SPEED_SPACE := 900.0
@@ -805,7 +839,7 @@ func get_max_gear_speed() -> float:
 		FlightGear.IMPULSE:
 			return 2400.0 if boost_active else 1200.0
 		FlightGear.SUPERCRUISE:
-			return 8000.0
+			return supercruise_cap()
 	return 1200.0
 
 

@@ -3,6 +3,8 @@ shader_type sky;
 // Toward the sun, in sky space. Set by SpacePlayground: the sky turns as a whole when the station holds still,
 // so the light direction cannot be read from the light itself.
 uniform vec3 sun_dir = vec3(-0.40558, 0.642788, 0.649642);
+// 0 where the Sun is drawn as a body in the scene. The glow round it stays.
+uniform float sun_disc_on = 1.0;
 
 // Dreamcast / Nagai orbital sky: deep cobalt-to-midnight space, crisp multi-layer starfield,
 // subtle cerulean galactic ribbon, and radiant warm Sol disc along sun_dir.
@@ -46,7 +48,7 @@ void sky() {
 	float sun_dot = max(0.0, dot(dir, sun_d));
 	float sun_disc = smoothstep(0.9986, 0.9994, sun_dot);
 	float sun_halo = pow(sun_dot, 24.0) * 0.45 + pow(sun_dot, 180.0) * 0.95;
-	col += vec3(1.0, 0.92, 0.72) * sun_halo + vec3(1.0, 0.98, 0.90) * sun_disc * 2.2;
+	col += vec3(1.0, 0.92, 0.72) * sun_halo + vec3(1.0, 0.98, 0.90) * sun_disc * 2.2 * sun_disc_on;
 
 	COLOR = col;
 }

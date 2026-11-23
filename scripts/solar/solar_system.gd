@@ -1,13 +1,25 @@
 class_name SolarSystem
 extends Node3D
 
-## The base Sol system as a component: the Sun, eight planets, Saturn's rings and orbit lines.
-## Built once under whatever node adds it. The Sun sits at this node's origin. Callers position the node;
-## it does not follow any sector or camera. See SolarBodies for scale and SunRules for heat and arrival.
+## Draws the Sol system around a ship that stays at this node's origin. Bodies keep their true size and place
+## (SolarBodies). The camera only draws so far, so a body further off is drawn as a copy that is nearer and smaller
+## by the same amount, which looks exactly the same. Close up the copy and the real body are one and the same.
+
+## Anything nearer than this is drawn where it is. Everything else ends up between here and SHELL_M.
+const REAL_M := 170000.0  # all of Earth and the station, while the ship is near the station
+const SHELL_M := 235000.0       # inside the cameras' far plane (250 km)
+const GLINT_ANGLE := 0.017      # rad, how wide a glint looks
+const GLINT_FULL_DEG := 0.12    # a disc smaller than this shows a full glint
+const GLINT_NONE_DEG := 0.60    # a disc larger than this shows none
+
+const PLANET_SHADER := preload("res://shaders/planet.gdshader")
+const RING_SHADER := preload("res://shaders/planet_rings.gdshader")
+const GLINT_SHADER := preload("res://shaders/planet_glint.gdshader")
 
 var sun_radius: float = SolarBodies.SUN_R_M
-var _pivots: Dictionary = {}  # name -> orbit pivot Node3D
-var _spins: Array[Node3D] = []
+## The Sun first, then SolarBodies.BODIES in order. Each: name, r, pos (Vec3D, Sol frame), rel (Vector3 from the
+## ship, world axes, true distance), dist, and the nodes.
+var bodies: Array[Dictionary] = []
 var _built := false
 
 
@@ -20,99 +32,141 @@ func build() -> void:
 	if _built:
 		return
 	_built = true
-	_build_sun()
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 96
+	sphere.rings = 48
+	var sun_mat := StandardMaterial3D.new()
+	sun_mat.albedo_texture = load(SolarBodies.TEX_DIR + "2k_sun.jpg")
+	sun_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sun_mat.albedo_color = Color(2.2, 2.0, 1.7)
+	_add_body({"name": "Sun", "tilt_deg": 7.25, "glint": Color(1.0, 0.95, 0.8)}, sun_radius, sphere, sun_mat)
 	for b: Dictionary in SolarBodies.BODIES:
-		_build_body(b)
+		var mat := ShaderMaterial.new()
+		mat.shader = PLANET_SHADER
+		mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + str(b["tex"])))
+		_add_body(b, SolarBodies.radius_m(b), sphere, mat)
+	set_time_days(0.0)
 
 
-## Move the planets along their orbits. `days` is the elapsed time in days, the same for everyone.
+## Move the planets along their orbits. `days` after J2000, the same for everyone.
 func set_time_days(days: float) -> void:
-	for b: Dictionary in SolarBodies.BODIES:
-		var pivot: Node3D = _pivots.get(b["name"])
-		if pivot != null:
-			pivot.rotation.y = TAU * days / float(b["period_d"])
+	for e: Dictionary in bodies:
+		e["pos"] = Vec3D.new() if e["name"] == "Sun" else SolarBodies.position(SolarBodies.find(e["name"]), days)
 
 
 ## Spin the bodies on their axes. Call every frame with the frame time.
 func spin(delta: float) -> void:
-	for s: Node3D in _spins:
-		s.rotate_y(0.2 * delta)
+	for e: Dictionary in bodies:
+		(e["spin"] as Node3D).rotate_object_local(Vector3.UP, 0.01 * delta)
 
 
-func _build_sun() -> void:
-	var sun := MeshInstance3D.new()
-	sun.name = "Sun"
-	var mesh := SphereMesh.new()
-	mesh.radius = sun_radius
-	mesh.height = sun_radius * 2.0
-	mesh.radial_segments = 48
-	mesh.rings = 24
-	sun.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load(SolarBodies.TEX_DIR + "2k_sun.jpg")
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.emission_enabled = true
-	mat.emission_texture = mat.albedo_texture
-	mat.emission_energy_multiplier = 1.4
-	sun.material_override = mat
-	add_child(sun)
-
-	var light := OmniLight3D.new()
-	light.name = "SunLight"
-	light.omni_range = 4000000.0
-	light.light_energy = 2.0
-	light.omni_attenuation = 0.0
-	light.shadow_enabled = false
-	sun.add_child(light)
+## Work out where everything is from the ship. `to_world`: Sol axes to world axes.
+func locate(ship_pos: Vec3D, to_world: Basis) -> void:
+	for e: Dictionary in bodies:
+		var rel := (e["pos"] as Vec3D).minus(ship_pos)
+		e["rel"] = to_world * rel
+		e["dist"] = rel.length()
 
 
-func _build_body(b: Dictionary) -> void:
-	var pivot := Node3D.new()
-	pivot.name = "%sOrbit" % b["name"]
-	add_child(pivot)
-	_pivots[b["name"]] = pivot
+## Draw everything as seen from the ship (call locate first). `earth_extent`: the furthest point of anything that
+## shares Earth's drawing scale (the station). Returns that scale.
+func draw_view(to_world: Basis, earth_extent: float = 0.0) -> float:
+	var earth_scale := 1.0
+	for e: Dictionary in bodies:
+		var dist: float = e["dist"]
+		var r: float = e["r"]
+		var extent := visible_extent(dist, r, bool(e["rings"]))
+		if e["name"] == "Earth":
+			extent = maxf(extent, earth_extent)
+		var s := render_scale(extent)
+		if e["name"] == "Earth":
+			earth_scale = s
+		var at: Vector3 = e["rel"] * s
+		(e["root"] as Node3D).transform = Transform3D(to_world.scaled(Vector3.ONE * (r * s)), at)
+		if e["name"] != "Sun":
+			var p := e["pos"] as Vec3D
+			var sun_dir := (to_world * Vector3(-p.x, -p.y, -p.z)).normalized()
+			(e["mat"] as ShaderMaterial).set_shader_parameter("sun_dir", sun_dir)
+			if e["ring_mat"] != null:
+				(e["ring_mat"] as ShaderMaterial).set_shader_parameter("sun_dir", sun_dir)
+		var glint := e["glint"] as MeshInstance3D
+		var strength := glint_strength(rad_to_deg(2.0 * r / maxf(dist, r)))
+		glint.visible = strength > 0.01
+		if glint.visible:
+			glint.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (at.length() * GLINT_ANGLE)), at)
+			(glint.material_override as ShaderMaterial).set_shader_parameter("strength", strength)
+	return earth_scale
 
-	var orbit_r := SolarBodies.orbit_m(b)
-	_draw_orbit(orbit_r)
 
-	var body := Node3D.new()
-	body.name = str(b["name"])
-	var r := SolarBodies.radius_m(b)
-	var sphere := SphereMesh.new()
-	sphere.radius = r
-	sphere.height = r * 2.0
-	sphere.radial_segments = 32
-	sphere.rings = 16
-	body.position = Vector3(orbit_r, 0.0, 0.0)
+func body(body_name: String) -> Dictionary:
+	for e: Dictionary in bodies:
+		if e["name"] == body_name:
+			return e
+	return {}
 
+
+## The furthest part of a body that can be seen: its horizon, or the far side of its rings.
+static func visible_extent(dist: float, r: float, rings: bool) -> float:
+	if rings:
+		return dist + r * SolarBodies.RING_OUTER_R
+	return sqrt(maxf(0.0, dist * dist - r * r))
+
+
+## How much nearer and smaller to draw something that reaches this far. Nearer things always end up nearer.
+static func render_scale(extent: float) -> float:
+	if extent <= REAL_M:
+		return 1.0
+	return (REAL_M + (SHELL_M - REAL_M) * (1.0 - REAL_M / extent)) / extent
+
+
+static func glint_strength(disc_deg: float) -> float:
+	return 1.0 - smoothstep(GLINT_FULL_DEG, GLINT_NONE_DEG, disc_deg)
+
+
+func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material) -> void:
+	var root := Node3D.new()
+	root.name = str(b["name"])
+	add_child(root)
 	# Spin is on a child so the axial tilt holds while the body turns.
 	var spin_node := Node3D.new()
 	spin_node.name = "Spin"
 	spin_node.rotation.z = deg_to_rad(float(b["tilt_deg"]))
-	body.add_child(spin_node)
-	var mesh_holder := MeshInstance3D.new()
-	mesh_holder.mesh = sphere
-	mesh_holder.material_override = _body_material(b)
-	spin_node.add_child(mesh_holder)
-	_spins.append(spin_node)
-
-	pivot.add_child(body)
-
+	root.add_child(spin_node)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = sphere
+	mesh.material_override = mat
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spin_node.add_child(mesh)
+	var ring_mat: ShaderMaterial = null
 	if b.get("rings", false):
-		spin_node.add_child(_build_rings(r))
+		ring_mat = ShaderMaterial.new()
+		ring_mat.shader = RING_SHADER
+		ring_mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + "2k_saturn_ring_alpha.png"))
+		var rings := _build_rings()
+		rings.material_override = ring_mat
+		spin_node.add_child(rings)
+
+	var glint := MeshInstance3D.new()
+	glint.name = "%sGlint" % b["name"]
+	glint.mesh = GlowHaloLib.make_xy_quad_mesh()
+	var gm := ShaderMaterial.new()
+	gm.shader = GLINT_SHADER
+	gm.set_shader_parameter("tint", b["glint"])
+	glint.material_override = gm
+	glint.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glint)
+
+	bodies.append({"name": str(b["name"]), "r": r, "rings": bool(b.get("rings", false)), "pos": Vec3D.new(),
+		"rel": Vector3.ZERO, "dist": 0.0, "root": root, "spin": spin_node, "mat": mat, "ring_mat": ring_mat, "glint": glint})
 
 
-func _body_material(b: Dictionary) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load(SolarBodies.TEX_DIR + str(b["tex"]))
-	mat.roughness = 0.9 if b["kind"] == "rock" else 0.6
-	mat.metallic = 0.0
-	return mat
-
-
-func _build_rings(body_r: float) -> MeshInstance3D:
-	var inner := body_r * SolarBodies.RING_INNER_R
-	var outer := body_r * SolarBodies.RING_OUTER_R
+## In units of the planet's radius.
+func _build_rings() -> MeshInstance3D:
+	var inner := SolarBodies.RING_INNER_R
+	var outer := SolarBodies.RING_OUTER_R
 	var segs := 128
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -130,27 +184,5 @@ func _build_rings(body_r: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "SaturnRings"
 	mi.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load(SolarBodies.TEX_DIR + "2k_saturn_ring_alpha.png")
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
-
-
-func _draw_orbit(radius: float) -> void:
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	for i in 129:
-		var a := TAU * float(i) / 128.0
-		im.surface_add_vertex(Vector3(cos(a) * radius, 0.0, sin(a) * radius))
-	im.surface_end()
-	var mi := MeshInstance3D.new()
-	mi.mesh = im
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.4, 0.55, 0.8, 0.35)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mi.material_override = mat
-	add_child(mi)

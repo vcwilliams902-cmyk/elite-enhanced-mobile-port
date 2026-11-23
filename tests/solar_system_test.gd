@@ -25,17 +25,74 @@ func _initialize() -> void:
 	_check("jump arrival is outside the warn band", SunRules.heat_state(arrive.length(), sun_r) == SunRules.Heat.SAFE)
 	_check("jump arrival is not at the centre", arrive.length() > sun_r)
 
-	# Bodies
-	var names: Array[String] = []
+	# One scale for everything
+	var planets := 0
 	var last_orbit := 0.0
 	for b: Dictionary in SolarBodies.BODIES:
-		names.append(str(b["name"]))
+		_check("%s has a texture file" % b["name"], ResourceLoader.exists(SolarBodies.TEX_DIR + str(b["tex"])))
+		if b.has("parent"):
+			continue
+		planets += 1
 		var orbit := SolarBodies.orbit_m(b)
 		_check("%s orbits further out than the last body" % b["name"], orbit > last_orbit)
 		last_orbit = orbit
-		_check("%s has a texture file" % b["name"], FileAccess.file_exists(SolarBodies.TEX_DIR + str(b["tex"])) or ResourceLoader.exists(SolarBodies.TEX_DIR + str(b["tex"])))
-	_check("eight planets", names.size() == 8, str(names))
+	_check("eight planets", planets == 8, str(planets))
+	var au_km := SolarBodies.AU_M / 1000.0
+	_check("1 AU is about 704,400 km", absf(au_km - 704432.0) < 100.0, "%.0f km" % au_km)
+	_check("Sun and orbits share Earth's scale", absf(sun_r / SolarBodies.EARTH_R_M - 695700.0 / 6371.0) < 0.01)
+	var sun_deg := rad_to_deg(2.0 * asin(sun_r / SolarBodies.AU_M))
+	_check("Sun looks its real size from Earth", absf(sun_deg - 0.533) < 0.005, "%.3f deg" % sun_deg)
+	var earth := SolarBodies.position(SolarBodies.find("Earth"), 0.0)
+	var moon := SolarBodies.position(SolarBodies.find("Moon"), 0.0)
+	_check("Moon is 1,810 km from Earth", absf(moon.minus(earth).length() / 1000.0 - 1810.0) < 2.0, "%.1f km" % (moon.minus(earth).length() / 1000.0))
+	var neptune := SolarBodies.position(SolarBodies.find("Neptune"), 0.0)
+	var near_neptune := neptune.plus(Vector3(1.0, 0.0, 0.0))
+	_check("a metre is still a metre at Neptune", absf(near_neptune.minus(neptune).x - 1.0) < 0.01, "%.4f" % near_neptune.minus(neptune).x)
+	for b: Dictionary in SolarBodies.BODIES:
+		if b["name"] in ["Earth", "Moon"]:
+			continue
+		var d := SolarBodies.position(b, 0.0).minus(earth).length()
+		_check("%s is a point in Earth's sky" % b["name"], rad_to_deg(2.0 * asin(SolarBodies.radius_m(b) / d)) < 0.02)
 
+	# Drawing far things nearer and smaller
+	var last := 0.0
+	for km: float in [10.0, 169.0, 170.0, 171.0, 500.0, 5000.0, 2.0e5, 3.0e6, 2.1e7]:
+		var ext := km * 1000.0
+		var drawn := ext * SolarSystem.render_scale(ext)
+		_check("%.0f km draws inside the far plane, in order" % km, drawn <= SolarSystem.SHELL_M and drawn >= last, "%.3f km" % (drawn / 1000.0))
+		last = drawn
+	_check("no pop where the copy takes over", absf(SolarSystem.render_scale(SolarSystem.REAL_M) - SolarSystem.render_scale(SolarSystem.REAL_M + 1.0)) < 1e-4)
+	_check("far planets show a glint, near ones do not", SolarSystem.glint_strength(0.017) == 1.0 and SolarSystem.glint_strength(2.0) == 0.0)
+
+	# Drawn size and direction match the true ones, for every body, from near Earth
+	var sys := SolarSystem.new()
+	root.add_child(sys)
+	sys.build()
+	var here := earth.plus(Vector3(0.0, -OrbitFrame.earth_sector_pos().y, 0.0))
+	sys.locate(here, Basis.IDENTITY)
+	sys.draw_view(Basis.IDENTITY)
+	for e: Dictionary in sys.bodies:
+		var node := e["root"] as Node3D
+		var ratio := (node.transform.basis.x.length() / node.position.length()) / (float(e["r"]) / float(e["dist"]))
+		_check("%s is drawn at its true apparent size and place" % e["name"],
+			absf(ratio - 1.0) < 1e-3 and node.position.normalized().dot((e["rel"] as Vector3).normalized()) > 0.99999, "%.6f" % ratio)
+
+	# Supercruise trips, flown with the autopilot's own law
+	for trip: Array in [["Moon", 60.0], ["Mars", 120.0], ["Neptune", 150.0]]:
+		var r := _fly(here, trip[0])
+		_check("%s trip arrives in time without touching anything" % trip[0], r["arrived"] and r["t"] < float(trip[1]) and r["min_gap"] > 0.0,
+			"%.0f s, closest surface %.0f m, estimate %.0f s" % [r["t"], r["min_gap"], r["eta"]])
+	# The long way round: Earth between the ship and the target
+	var mars := SolarBodies.position(SolarBodies.find("Mars"), 0.0)
+	var behind := earth.plus(-mars.minus(earth).normalized() * 40000.0)
+	var round_trip := _fly(behind, "Mars")
+	_check("flies round Earth when it is in the way", round_trip["arrived"] and round_trip["min_gap"] > 1000.0,
+		"%.0f s, closest surface %.0f m" % [round_trip["t"], round_trip["min_gap"]])
+
+	_check("Sun hidden behind a planet", SolarNav.eclipse(Vector3.DOWN, Vector3(0, -40000, 0), 30000.0) > 0.99)
+	_check("Sun in the clear", SolarNav.eclipse(Vector3.UP, Vector3(0, -40000, 0), 30000.0) < 0.01)
+
+	# Rings and kinds
 	var saturn := SolarBodies.find("Saturn")
 	_check("Saturn has rings", saturn.get("rings", false))
 	_check("Saturn is a gas giant", saturn["kind"] == "gas")
@@ -49,6 +106,37 @@ func _initialize() -> void:
 	else:
 		print("solar_system tests: %d failed" % failures)
 	quit(failures)
+
+
+## Fly from `from` to a body: the cruise autopilot's steering and speed, 60 steps a second.
+func _fly(from: Vec3D, target: String) -> Dictionary:
+	var bodies: Array[Dictionary] = [{"pos": Vec3D.new(), "r": SolarBodies.SUN_R_M, "name": "Sun"}]
+	for b: Dictionary in SolarBodies.BODIES:
+		bodies.append({"pos": SolarBodies.position(b, 0.0), "r": SolarBodies.radius_m(b), "name": b["name"]})
+	var goal := SolarBodies.position(SolarBodies.find(target), 0.0)
+	var stop := SolarNav.stop_distance(SolarBodies.radius_m(SolarBodies.find(target)), false)
+	var ship := from.plus(Vector3.ZERO)
+	var vel := Vector3.ZERO
+	var min_gap := INF
+	var eta := -1.0
+	for i in 60 * 400:
+		var gap := INF
+		var obstacles: Array[Dictionary] = []
+		for b: Dictionary in bodies:
+			var rel := (b["pos"] as Vec3D).minus(ship)
+			gap = minf(gap, rel.length() - float(b["r"]))
+			obstacles.append({"pos": rel, "r": float(b["r"]) * (SolarBodies.WARN_R if b["name"] == "Sun" else 1.15)})
+		min_gap = minf(min_gap, gap)
+		var to := goal.minus(ship)
+		var remaining := to.length() - stop
+		if eta < 0.0:
+			eta = SolarNav.eta_s(remaining, gap)
+		if remaining < SolarNav.ARRIVE_M:
+			return {"arrived": true, "t": i / 60.0, "min_gap": min_gap, "eta": eta}
+		var spd := minf(maxf(320.0, remaining * SolarNav.CRUISE_RATE), SolarNav.body_cap(gap))
+		vel = vel.move_toward(SolarNav.steer(to, obstacles) * spd, (640.0 + 1.5 * maxf(vel.length(), spd * 0.25)) / 60.0)
+		ship.add(vel / 60.0)
+	return {"arrived": false, "t": 400.0, "min_gap": min_gap, "eta": eta}
 
 
 func _check(label: String, ok: bool, detail: String = "") -> void:

@@ -134,6 +134,27 @@ static func style_lcars_button(btn: Button, accent: Color = COL_CYAN, is_primary
 	btn.add_theme_color_override("font_disabled_color", COL_ZINC_400)
 
 
+static func format_dist(m: float) -> String:
+	if m < 1000.0:
+		return "%d M" % roundi(m)
+	var km := m / 1000.0
+	if km < 10000.0:
+		return "%.1f KM" % km
+	if km < 1.0e6:
+		return "%s KM" % format_int(roundi(km))
+	return "%.2f M KM" % (km / 1.0e6)
+
+
+## Metres a second, in whatever unit keeps it short.
+static func format_speed(ms: float, signed: bool = false) -> String:
+	var sgn := "+" if signed and ms >= 0.0 else ""
+	if absf(ms) < 10000.0:
+		return "%s%d M/S" % [sgn, roundi(ms)]
+	if absf(ms) < 1.0e6:
+		return "%s%.1f KM/S" % [sgn, ms / 1000.0]
+	return "%s%s KM/S" % [sgn, format_int(roundi(ms / 1000.0))]
+
+
 static func format_int(n: int) -> String:
 	var s := str(absi(n))
 	var out := ""
@@ -590,7 +611,7 @@ class GuideArrowWidget extends Control:
 		for i in pts.size():
 			draw_line(pts[i], pts[(i + 1) % pts.size()], COL_BLACK, 2.8, true)
 
-		var dist_str := "%.1f KM" % (_dist_m / 1000.0) if _dist_m >= 1000.0 else "%d M" % roundi(_dist_m)
+		var dist_str := ShibuyaLcarsUI.format_dist(_dist_m)
 		var badge_str := "%s · %s" % [_target_name, dist_str]
 		var font := ThemeDB.fallback_font
 		var tw := font.get_string_size(badge_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
@@ -644,6 +665,10 @@ class SpeedoWidget extends Control:
 			spd_str = "%.1fK" % (_speed_ms / 1000.0)
 		var spd_sz := 40
 		var unit_str := "BOOST!" if _boosting else "M/S"
+		if _speed_ms >= 10000.0 and not _boosting:
+			unit_str = "KM/S"
+			var kms := _speed_ms / 1000.0
+			spd_str = "%.1f" % kms if kms < 1000.0 else ("%.1fK" % (kms / 1000.0) if kms < 1.0e6 else "%.2fM" % (kms / 1.0e6))
 		var unit_col := COL_PINK if _boosting else COL_YELLOW
 		var spd_w := font.get_string_size(spd_str, HORIZONTAL_ALIGNMENT_LEFT, -1, spd_sz).x
 		var unit_w := font.get_string_size(unit_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
@@ -865,9 +890,9 @@ class OrbitalRadarWidget extends Control:
 		# White bottom telemetry bar
 		draw_rect(Rect2(0.0, map_h, w, footer_h), COL_WHITE)
 		draw_line(Vector2(0.0, map_h), Vector2(w, map_h), COL_BLACK, 2.0)
-		var dist_str := ("%.1f KM" % (active_dist / 1000.0)) if active_dist >= 1000.0 else ("%d M" % roundi(active_dist))
+		var dist_str := ShibuyaLcarsUI.format_dist(active_dist)
 		draw_string(font, Vector2(6.0, h - 5.5), dist_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COL_BLACK)
-		var clr_str := "STN %.1fK" % (_station_rel.length() / 1000.0)
+		var clr_str := "STN %s" % ShibuyaLcarsUI.format_dist(_station_rel.length())
 		var clr_w := font.get_string_size(clr_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		draw_string(font, Vector2(w - clr_w - 6.0, h - 5.5), clr_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_PINK_DARK)
 
@@ -997,10 +1022,10 @@ class FlightReticleOverlay extends Control:
 				draw_line(d_pts[i], d_pts[(i + 1) % 4], COL_BLACK, 3.8, true)
 				draw_line(d_pts[i], d_pts[(i + 1) % 4], col, 2.0, true)
 
-			var d_str := ("%.1f KM" % (_target_dist / 1000.0)) if _target_dist >= 1000.0 else ("%d M" % roundi(_target_dist))
+			var d_str := ShibuyaLcarsUI.format_dist(_target_dist)
 			var tag := "%s [%s]" % [_target_name, d_str]
 			if absf(_closing_ms) > 1.0 and not offscreen:
-				tag += " %+d" % roundi(_closing_ms)
+				tag += " " + ShibuyaLcarsUI.format_speed(_closing_ms, true)
 			var lbl_pos := clamped + Vector2(r + 6.0, 4.0)
 			if lbl_pos.x > sz.x - 150.0:
 				var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x

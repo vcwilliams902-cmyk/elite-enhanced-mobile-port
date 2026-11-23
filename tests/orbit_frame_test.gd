@@ -8,34 +8,30 @@ var failures := 0
 
 func _initialize() -> void:
 	var earth := OrbitFrame.earth_sector_pos()
-	var off := Vector3(1.0, 2.0, 3.0)
-	var earth_local := Vector3(SolarBodies.AU_M, 0.0, 0.0)  # Earth's place in the solar frame at the frozen day
+	var earth_sol := OrbitFrame.earth_sol_pos()
+	var to_sun := Vector3(-earth_sol.x, -earth_sol.y, -earth_sol.z).normalized()
 
-	# Orbit off: the Sun sits at the given offset, no rotation.
-	var t_off := OrbitFrame.sun_sector_transform(false, 123.0, off)
-	_check("orbit off keeps the Sun where it was", t_off.origin.is_equal_approx(off))
-	_check("orbit off has no rotation", t_off.basis.is_equal_approx(Basis.IDENTITY))
+	var k := OrbitFrame.sol_to_inertial()
+	_check("Sol to sector is a plain rotation", k.is_conformal() and absf(k.determinant() - 1.0) < 1e-4)
+	_check("the Sun starts where the light always came from", (OrbitFrame.sol_to_sector(0.0) * to_sun).angle_to(OrbitFrame.SUN_DIR_0) < 0.001)
+	var quarter := OrbitFrame.sol_to_sector(OrbitFrame.ORBIT_PERIOD_S * 0.25) * to_sun
+	_check("the Sun goes round during the orbit", quarter.angle_to(OrbitFrame.SUN_DIR_0) > 0.5)
+	_check("and is back after one lap", (OrbitFrame.sol_to_sector(OrbitFrame.ORBIT_PERIOD_S) * to_sun).angle_to(OrbitFrame.SUN_DIR_0) < 0.001)
+	var dark := 0
+	for i in int(OrbitFrame.ORBIT_PERIOD_S):
+		if SolarNav.eclipse(OrbitFrame.sol_to_sector(float(i)) * to_sun, earth, SolarBodies.EARTH_R_M) > 0.5:
+			dark += 1
+	_check("the station is in sunlight all the way round", dark == 0, "%d s dark" % dark)
+	var earth_deg := rad_to_deg(2.0 * asin(SolarBodies.EARTH_R_M / earth.length()))
+	_check("Earth fits in view from the station", earth_deg > 35.0 and earth_deg < 50.0, "%.1f deg" % earth_deg)
+	var kepler := TAU * sqrt(pow(earth.length(), 3.0) / (9.81 * SolarBodies.EARTH_R_M * SolarBodies.EARTH_R_M))
+	_check("the lap time suits the height", absf(kepler - OrbitFrame.ORBIT_PERIOD_S) < 2.0, "%.0f s" % kepler)
 
-	# Orbit on: Earth stays on the same point in the sector for any time.
-	var max_err := 0.0
-	var max_sun_dist_err := 0.0
-	for i in 24:
-		var t := 15.0 * float(i)
-		var tr := OrbitFrame.sun_sector_transform(true, t, Vector3.ZERO)
-		var earth_now := tr * earth_local
-		max_err = maxf(max_err, earth_now.distance_to(earth))
-		var sun_to_earth := earth.distance_to(tr.origin)
-		max_sun_dist_err = maxf(max_sun_dist_err, absf(sun_to_earth - SolarBodies.AU_M))
-	# Vector3 is 32-bit: at ~600 km from the origin one step is a few cm, so allow half a metre of rounding.
-	_check("Earth stays fixed while the orbit runs", max_err < 0.5, "%.4f m off" % max_err)
-	_check("Sun stays one AU from Earth", max_sun_dist_err < 0.5, "%.4f m off" % max_sun_dist_err)
-
-	# Orbit on: the Sun really moves (swings around Earth), and comes back after one period.
-	var a := OrbitFrame.sun_sector_transform(true, 0.0, Vector3.ZERO).origin
-	var b := OrbitFrame.sun_sector_transform(true, OrbitFrame.ORBIT_PERIOD_S * 0.25, Vector3.ZERO).origin
-	var c := OrbitFrame.sun_sector_transform(true, OrbitFrame.ORBIT_PERIOD_S, Vector3.ZERO).origin
-	_check("Sun moves during the orbit", a.distance_to(b) > 1000.0, "%.0f m" % a.distance_to(b))
-	_check("Sun is back after one period", a.distance_to(c) < 1.0, "%.3f m" % a.distance_to(c))
+	_check("the ship rides with the station near it", is_equal_approx(OrbitFrame.frame_lock(0.0), 1.0))
+	_check("and not at all before the Sol frame takes over", is_equal_approx(OrbitFrame.frame_lock(OrbitFrame.NEAR_M), 0.0))
+	# Where the station is drawn at its true place: everything in the sector frame's range
+	var ext := maxf(SolarSystem.visible_extent(OrbitFrame.FAR_M + earth.length(), SolarBodies.EARTH_R_M, false), OrbitFrame.FAR_M + 20000.0)
+	_check("nothing is drawn shrunk while the sector leads", SolarSystem.render_scale(ext) == 1.0)
 
 	# Earth lies below the station, on the surface plus the altitude.
 	_check("Earth centre is below the station", earth.y < 0.0)

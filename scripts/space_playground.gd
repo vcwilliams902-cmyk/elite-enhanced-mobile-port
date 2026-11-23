@@ -18,12 +18,14 @@ const PROMENADE_SCENE := preload("res://scenes/ONeillPromenade.tscn")
 const SHIP_SCENE := preload("res://scenes/TNGShipInterior.tscn")
 ## The ship's rooms are bigger than the hull they are in, so they sit far below the flight sector.
 const SHIP_ZONE_OFFSET := Vector3(0.0, -40000.0, 60000.0)
-## Where the Sun sits in sector space, about 36 km from the station. Compressed scale, see SolarBodies.
-const SOL_SECTOR_POS := Vector3(30000.0, 0.0, -20000.0)
-const SOL_DAYS_PER_S := 2.0
-## Station orbit around Earth (see OrbitFrame). Off by default until it has been checked in the game.
+## Station orbit around Earth (see OrbitFrame). Off holds it at its place at orbit time 0.
 const ORBIT_ENABLED := true
 const SOL_HULL_BURN_TOAST_S := 4.0
+const STATION_DRAW_M := 20000000.0   # past this the station is far too small to see
+const STATION_REACH_M := 20000.0     # its furthest part from its centre
+const STATION_AVOID_R_M := 8000.0     # kept clear all along its axis
+const DOCK_STOP_M := 24000.0         # cruising back to the station from far off ends this far from the slot
+const DUST_MAX_SPEED := 8000.0
 
 ## Who the player is right now: flying the ship, walking the promenade (same sector), or walking the ship.
 enum Zone { FLIGHT, PROMENADE, SHIP }
@@ -55,7 +57,6 @@ var pad: Marker3D
 var _live_env: Environment
 var _habitat_env: Environment
 var _habitat_sun: DirectionalLight3D
-var _sun_basis: Basis
 var _habitat_sun_energy: float = 1.9
 var _space_sun_energy: float = 1.9
 var inside_t: float = 0.0   # 0 = lit by open space, 1 = lit by the habitat
@@ -74,7 +75,14 @@ var _traffic_ships: Array[Dictionary] = []
 var _collision_timer: float = 0.0
 var _toast_text: String = ""
 var _solar: SolarSystem
-var _sol_days: float = 0.0
+var _ship_sol := Vec3D.new()         # the ship's place in the Sol frame
+var _sol_to_world := Basis.IDENTITY
+var _far: bool = false               # _ship_sol leads and the sector follows it, instead of the other way round
+var _sector_s: float = 1.0           # how much nearer and smaller the station is drawn (1 unless it is far off)
+var _sun_dir := Vector3.UP           # world, ship to Sun
+var _sun_up := Vector3.UP            # the light's own up, as it was set in the scene
+var _sky_sun_dir := Vector3.ZERO
+var _dock_stop: bool = false
 var _orbit_t: float = 0.0
 var _sun_state: int = SunRules.Heat.SAFE
 var _sun_burn_acc: float = 0.0
@@ -115,14 +123,15 @@ func _ready() -> void:
 	_space_env = world_env.environment
 	_live_env = _space_env.duplicate() as Environment
 	world_env.environment = _live_env
-	_sun_basis = sun.global_transform.basis
+	_sun_up = sun.global_transform.basis.y
 	_space_sun_energy = sun.light_energy
-	(_live_env.sky.sky_material as ShaderMaterial).set_shader_parameter("sun_dir", _sun_basis.z.normalized())
+	# The Sun is a body out in the system, so the sky only has its glow
+	(_live_env.sky.sky_material as ShaderMaterial).set_shader_parameter("sun_disc_on", 0.0)
 	_build_habitat()
 	_set_walk_mode(false)
-	_build_distant_celestials()
 	_build_solar_system()
 	_build_waypoint_buoys()
+	_add_body_waypoints()
 	_build_orbital_traffic()
 	_build_space_dust()
 	_build_flight_hud()
@@ -131,7 +140,7 @@ func _ready() -> void:
 	ship.station = station_ext
 	ship.dock_target = pad
 	ship.view_changed.connect(_refresh_view)
-	station_ext.set_sun_direction(sun.global_transform.basis.z)
+	ship.notice.connect(func(text: String) -> void: _show_toast(text, 4.0))
 
 	if GameState.spawn_docked_in_hangar:
 		GameState.spawn_docked_in_hangar = false
@@ -203,8 +212,13 @@ func _build_habitat() -> void:
 
 
 func _set_ship_logical_pos(pos: Vector3) -> void:
+	_far = false
+	_sector_s = 1.0
+	sector_root.visible = true
+	sector_root.scale = Vector3.ONE
 	logical_ship_pos = pos
 	sector_root.position = -pos
+	_locate_ship()
 
 
 ## Docked on Pad 0, in the cockpit. The ship stands on the pad until the pilot lifts off.
@@ -220,6 +234,7 @@ func _begin_docked() -> void:
 	ship.global_transform.basis = ship.pad_basis()
 	sector_root.position -= pad.global_position
 	logical_ship_pos = -sector_root.position
+	_locate_ship()
 	GameState.ship_location_mode = "DOCKED_STATION"
 	if habitat.gangway != null:
 		habitat.gangway.set_extended(true, true)
@@ -490,16 +505,27 @@ func _on_region_changed(from: StationFlightVolume.Region, to: StationFlightVolum
 
 func _apply_light() -> void:
 	var t := inside_t
-	var spin := Basis(Vector3.BACK, _sector_angle)
-	sun.global_transform.basis = spin * _sun_basis
-	sun.light_energy = _space_sun_energy * (1.0 - t)
+	var up := Basis(Vector3.BACK, _sky_angle()) * _sun_up
+	if absf(up.dot(_sun_dir)) > 0.95:
+		up = _sol_to_world.y
+	sun.global_transform.basis = Basis.looking_at(-_sun_dir, up)
+	var shade := 0.0
+	for e: Dictionary in _solar.bodies:
+		if e["name"] != "Sun":
+			shade = maxf(shade, SolarNav.eclipse(_sun_dir, e["rel"], e["r"]))
+	sun.light_energy = _space_sun_energy * (1.0 - t) * lerpf(1.0, 0.06, shade)
 	sun.visible = t < 0.999
 	_habitat_sun.light_energy = _habitat_sun_energy * t
 	_habitat_sun.visible = t > 0.001
 	if t < 0.999:
 		station_ext.set_sun_direction(sun.global_transform.basis.z)
 
-	_live_env.sky_rotation = Vector3(0.0, 0.0, _sector_angle)
+	_live_env.sky_rotation = Vector3(0.0, 0.0, _sky_angle())
+	# Setting it redraws the sky, so only when it has moved
+	var sky_sun := Basis(Vector3.BACK, -_sky_angle()) * _sun_dir
+	if sky_sun.distance_to(_sky_sun_dir) > 0.001:
+		_sky_sun_dir = sky_sun
+		(_live_env.sky.sky_material as ShaderMaterial).set_shader_parameter("sun_dir", sky_sun)
 	_live_env.ambient_light_color = _space_env.ambient_light_color.lerp(_habitat_env.ambient_light_color, t)
 	_live_env.ambient_light_energy = lerpf(_space_env.ambient_light_energy, _habitat_env.ambient_light_energy, t)
 	_live_env.fog_enabled = t > 0.01
@@ -516,12 +542,20 @@ func _apply_light() -> void:
 		_dust_mmi.visible = _zone_kind != Zone.PROMENADE and t < 0.4
 
 
-## Waypoint in world space. The dock waypoint follows the trip: out to the slot, in to the slot, then the pad.
+## Waypoint in world space, at its true distance. The dock waypoint follows the trip: out to the slot, in to the slot,
+## then the pad.
 func _waypoint_world(idx: int) -> Vector3:
 	var wp: Dictionary = waypoints[idx]
+	if wp.has("body"):
+		return _solar.body(wp["body"])["rel"]
 	if bool(wp.get("is_dock", false)):
 		return _dock_nav_point()
-	return sector_root.global_transform * (wp["pos"] as Vector3)
+	return sector_root.global_transform * (wp["pos"] as Vector3) / _sector_s
+
+
+## The station from the ship, at its true distance.
+func _station_rel() -> Vector3:
+	return sector_root.position / _sector_s
 
 
 func _dock_nav_point() -> Vector3:
@@ -529,7 +563,7 @@ func _dock_nav_point() -> Vector3:
 		return pad.global_position
 	var sp := station_ext.to_station(ship.global_position)
 	if ship.region == StationFlightVolume.Region.SPACE:
-		return station_ext.axis_point(StationPort.SLOT_FACE_Z)
+		return station_ext.axis_point(StationPort.SLOT_FACE_Z) / _sector_s
 	if ship.departing:
 		return station_ext.axis_point(StationPort.BULKHEAD_Z if sp.z < StationPort.BULKHEAD_Z else StationPort.SLOT_FACE_Z + 60.0)
 	return pad.global_position if sp.z < StationPort.BULKHEAD_Z else station_ext.axis_point(StationPort.BULKHEAD_Z - 60.0)
@@ -545,69 +579,142 @@ func _dock_nav_name() -> Array[String]:
 	return ["PAD 0 // BERTH A-1", "PAD 0"]
 
 
-func _build_distant_celestials() -> void:
-	var st_tint := Color(0.16, 0.24, 0.50)
-
-	# Distant sunlit Nagai Teal/Cobalt Gas-Ocean World
-	var planet := MeshInstance3D.new()
-	planet.name = "DistantPlanet"
-	var p_mesh := SphereMesh.new()
-	p_mesh.radius = 12000.0
-	p_mesh.height = 24000.0
-	p_mesh.radial_segments = 32
-	p_mesh.rings = 16
-	planet.mesh = p_mesh
-	planet.position = Vector3(-44000.0, -14000.0, -58000.0)
-	planet.material_override = PS2MaterialLib.make_material(
-		Color(0.14, 0.52, 0.78), null, Vector2.ONE, Color(0.08, 0.28, 0.52), 0.22, st_tint, false, 0.0, 0.15, false, true
-	)
-	planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sector_root.add_child(planet)
-
-	# Pale cream crescent Moon
-	var moon := MeshInstance3D.new()
-	moon.name = "DistantMoon"
-	var m_mesh := SphereMesh.new()
-	m_mesh.radius = 2800.0
-	m_mesh.height = 5600.0
-	m_mesh.radial_segments = 24
-	m_mesh.rings = 12
-	moon.mesh = m_mesh
-	moon.position = Vector3(-24000.0, 8200.0, -48000.0)
-	moon.material_override = PS2MaterialLib.make_material(
-		Color(0.92, 0.86, 0.76), null, Vector2.ONE, Color.BLACK, 0.0, st_tint, false, 0.0, 0.0, false, true
-	)
-	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sector_root.add_child(moon)
-
-
-## The base Sol system. It is a child of this scene, not of SectorRoot, so it moves by translation only:
-## the sector turns around the station, and the Sun should not swing with it.
+## The base Sol system. It is a child of this scene, not of SectorRoot: it draws itself around the ship.
 func _build_solar_system() -> void:
 	_solar = SolarSystem.new()
 	_solar.name = "SolarSystem"
 	add_child(_solar)
 	_solar.build()
+	_solar.set_time_days(OrbitFrame.FROZEN_DAY)
 
 
-## Keep the Sun at its sector position, with the planets on their orbits.
+## How far the world has turned against the stars.
+func _sky_angle() -> float:
+	return _sector_angle - OrbitFrame.OMEGA * _orbit_t
+
+
+## Let the station's orbit run. Near the station the world turns with it, so nothing seems to move but the sky.
+## Away from it the world stops turning, and the sector is carried round Earth instead.
+func _step_orbit(delta: float) -> void:
+	if not ORBIT_ENABLED:
+		return
+	_orbit_t += delta
+	if ship.docked:
+		return
+	var turn := (1.0 - OrbitFrame.frame_lock(_station_rel().length())) * OrbitFrame.OMEGA * delta
+	if turn <= 0.0:
+		return
+	if not _far:
+		var earth := sector_root.position + Basis(Vector3.BACK, _sector_angle) * OrbitFrame.earth_sector_pos()
+		sector_root.position = earth + Basis(Vector3.BACK, turn) * (sector_root.position - earth)
+	_sector_angle = wrapf(_sector_angle + turn, -PI, PI)
+
+
+## Work out where the ship is in the system and where everything is from it. Near the station that comes from the
+## sector. Far off, the sector is put where the station is.
+func _locate_ship() -> void:
+	_sol_to_world = Basis(Vector3.BACK, _sky_angle()) * OrbitFrame.sol_to_inertial()
+	var turn := Basis(Vector3.BACK, _sector_angle)
+	if not _far:
+		var earth := sector_root.position + turn * OrbitFrame.earth_sector_pos()
+		_ship_sol = OrbitFrame.earth_sol_pos().plus(_sol_to_world.transposed() * -earth)
+	_solar.locate(_ship_sol, _sol_to_world)
+	_sun_dir = (_solar.bodies[0]["rel"] as Vector3).normalized()
+	ship.body_gap_m = INF
+	for e: Dictionary in _solar.bodies:
+		ship.body_gap_m = minf(ship.body_gap_m, float(e["dist"]) - float(e["r"]))
+	if not _far:
+		return
+	var earth_body := _solar.body("Earth")
+	var station_rel := (earth_body["rel"] as Vector3) - turn * OrbitFrame.earth_sector_pos()
+	var dist := station_rel.length()
+	sector_root.visible = dist < STATION_DRAW_M
+	_sector_s = _earth_group_scale(dist) if sector_root.visible else 1.0
+	sector_root.transform = Transform3D(turn.scaled(Vector3.ONE * _sector_s), station_rel * _sector_s)
+
+
+## The station is drawn at the same scale as Earth, so the two stay right with each other.
+func _earth_group_scale(station_dist: float) -> float:
+	var e := _solar.body("Earth")
+	return SolarSystem.render_scale(maxf(SolarSystem.visible_extent(e["dist"], e["r"], false), station_dist + STATION_REACH_M))
+
+
+## Move the ship, and hand its place over between the sector and the Sol frame.
+func _move_ship(step: Vector3) -> void:
+	if _far:
+		_ship_sol.add(_sol_to_world.transposed() * step)
+	else:
+		sector_root.position -= step
+
+
+func _update_far() -> void:
+	var dist := _station_rel().length()
+	if not _far and dist > OrbitFrame.FAR_M:
+		_far = true
+	elif _far and dist < OrbitFrame.NEAR_M:
+		_far = false
+		sector_root.visible = true
+		sector_root.transform = Transform3D(Basis(Vector3.BACK, _sector_angle), _station_rel())
+		_sector_s = 1.0
+
+
+## Nothing lands on planets: the ship is held off the surface, and its speed into it is taken away.
+func _hold_off_planets() -> void:
+	for e: Dictionary in _solar.bodies:
+		var limit := float(e["r"]) + SolarNav.MIN_ALTITUDE_M
+		if float(e["dist"]) >= limit:
+			continue
+		var out := -(e["rel"] as Vector3).normalized()
+		_move_ship(out * (limit - float(e["dist"])))
+		var into := ship.linear_velocity.dot(out)
+		if into < 0.0:
+			ship.linear_velocity -= out * into
+			if into < -60.0:
+				_show_toast("%s: MINIMUM ALTITUDE" % String(e["name"]).to_upper(), 2.5)
+		_locate_ship()
+		return
+
+
+## What the cruise autopilot flies round.
+func _cruise_obstacles() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in _solar.bodies:
+		out.append({"pos": e["rel"], "r": float(e["r"]) * (SolarBodies.WARN_R if e["name"] == "Sun" else 1.15)})
+	var axis := Basis(Vector3.BACK, _sector_angle) * Vector3.BACK
+	for z: float in [-14000.0, -7000.0, 0.0, 7000.0, 14000.0]:
+		out.append({"pos": _station_rel() + axis * z, "r": STATION_AVOID_R_M})
+	return out
+
+
+func _update_cruise_target() -> void:
+	if waypoints.is_empty():
+		return
+	var wp: Dictionary = waypoints[active_wp_idx]
+	ship.cruise_target_pos = _waypoint_world(active_wp_idx)
+	ship.cruise_stop_m = 0.0
+	ship.cruise_obstacles = _cruise_obstacles()
+	if wp.has("body"):
+		ship.cruise_stop_m = SolarNav.stop_distance(_solar.body(wp["body"])["r"], wp["body"] == "Sun")
+		return
+	# Coming back from far off, stop short of the station and let the pilot or the auto-dock take over
+	if _station_rel().length() > HeroShip.AUTO_DOCK_RANGE_M:
+		_dock_stop = true
+	elif ship.autopilot != HeroShip.AutopilotMode.ORBITAL_CRUISE:
+		_dock_stop = false
+	if _dock_stop:
+		ship.cruise_stop_m = DOCK_STOP_M
+
+
+## Draw the system around the ship, and the Sun's heat.
 func _update_solar(delta: float) -> void:
 	if _solar == null:
 		return
-	if ORBIT_ENABLED:
-		# Earth is held fixed in the sector, so the planets stay at their frozen day.
-		_orbit_t += delta
-		_solar.set_time_days(OrbitFrame.FROZEN_DAY)
-	else:
-		_sol_days += SOL_DAYS_PER_S * delta
-		_solar.set_time_days(_sol_days)
 	_solar.spin(delta)
-	var sun_t := _sun_sector_transform()
-	_solar.global_transform = Transform3D(sun_t.basis, sector_root.position + sun_t.origin)
+	_solar.draw_view(_sol_to_world, _station_rel().length() + STATION_REACH_M if _far and sector_root.visible else 0.0)
 
 	# Heat applies only to a ship out in space. Docked, it is in the station, far from the Sun.
 	var in_space := _zone_kind == Zone.FLIGHT and not ship.docked
-	var dist := (_solar.global_position - ship.global_position).length()
+	var dist: float = _solar.bodies[0]["dist"]
 	var state := SunRules.heat_state(dist, _solar.sun_radius) if in_space else SunRules.Heat.SAFE
 	if state != _sun_state:
 		_sun_state = state
@@ -624,22 +731,51 @@ func _update_solar(delta: float) -> void:
 			_sun_burn_acc -= float(whole)
 
 
-## Sun position and turn in sector space, for the current orbit setting.
-func _sun_sector_transform() -> Transform3D:
-	return OrbitFrame.sun_sector_transform(ORBIT_ENABLED, _orbit_t, SOL_SECTOR_POS)
-
-
-## Drop out of a jump outside the Sun. Only from space: docked, the ship has to leave the pad first.
+## Drop out of a jump outside the Sun. Only from open space: the ship has to leave the station first.
 func _jump_into_system() -> void:
 	if _zone_kind != Zone.FLIGHT:
 		return
-	if ship.docked:
-		_show_toast("Undock before jumping.", 2.5)
+	if ship.docked or ship.region != StationFlightVolume.Region.SPACE:
+		_show_toast("Leave the station before jumping.", 2.5)
 		return
-	var arrive := _sun_sector_transform() * SunRules.jump_in_position(_solar.sun_radius)
-	sector_root.position = -arrive
-	ship.linear_velocity = Vector3.ZERO
+	_put_ship_at(Vec3D.new().plus(SunRules.jump_in_position(_solar.sun_radius)))
 	_show_toast("JUMP: arrived outside the Sun.", 3.0)
+
+
+## Put the ship at rest at a place in the Sol frame, far from the station.
+func _put_ship_at(sol: Vec3D) -> void:
+	_far = true
+	_ship_sol = sol
+	ship.linear_velocity = Vector3.ZERO
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	ship.set_gear(HeroShip.FlightGear.IMPULSE)
+	_locate_ship()
+
+
+## Planets, the Moon and the Sun as targets, after the station's own.
+func _add_body_waypoints() -> void:
+	for e: Dictionary in _solar.bodies:
+		var n := String(e["name"]).to_upper()
+		waypoints.append({"name": n, "short": n, "body": e["name"], "is_dock": false})
+		_buoy_nodes.append(null)
+
+
+## Step to the next target of one kind: station points, or bodies.
+func _cycle_target(bodies: bool) -> void:
+	for i in range(1, waypoints.size() + 1):
+		var idx := (active_wp_idx + i) % waypoints.size()
+		if waypoints[idx].has("body") == bodies:
+			active_wp_idx = idx
+			break
+	var text := "NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"])
+	if bodies:
+		text += "  %s — [O] CRUISE" % ShibuyaLcarsUI.format_dist(_waypoint_world(active_wp_idx).length())
+	_show_toast(text, 2.5)
+
+
+func _cruise_eta() -> float:
+	var remaining := ship.cruise_target_pos.length() - ship.cruise_stop_m
+	return SolarNav.eta_s(remaining, minf(ship.body_gap_m, ship.station_clearance_m))
 
 
 func _build_waypoint_buoys() -> void:
@@ -1160,9 +1296,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	match event.keycode:
 		KEY_N, KEY_T:
-			if waypoints.size() > 0:
-				active_wp_idx = (active_wp_idx + 1) % waypoints.size()
-				_show_toast("NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"]), 2.5)
+			_cycle_target(false)
+		KEY_B:
+			_cycle_target(true)
 		KEY_U:
 			_stand_up()
 		KEY_E:
@@ -1189,40 +1325,46 @@ func _physics_process(delta: float) -> void:
 		GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
 
 	# 1. Origin-centered universe translation around HeroShip at (0,0,0)
+	_step_orbit(delta)
 	if ship.docked:
 		# The clamps draw the ship onto its marker, then everything holds still
 		var err := pad.global_position
 		if err.length() > 0.004:
 			sector_root.position -= err * (clampf(delta * 5.0, 0.0, 1.0) if err.length() > 0.02 else 1.0)
-		logical_ship_pos = -sector_root.position
 		station_ext.spin_enabled = false
 	else:
 		station_ext.spin_enabled = true
 		# Turn the sector against the drum's spin so the habitat holds still around a ship inside it
 		_sector_angle = wrapf(_sector_angle - station_ext.spin_rate() * spin_lock * delta, -PI, PI)
-		sector_root.rotation = Vector3(0.0, 0.0, _sector_angle)
+		if not _far:
+			sector_root.rotation = Vector3(0.0, 0.0, _sector_angle)
 		if _zone_kind != Zone.PROMENADE:
-			sector_root.position -= ship.linear_velocity * delta
-			_resolve_collision()
-		logical_ship_pos = -sector_root.position
+			_move_ship(ship.linear_velocity * delta)
+			if not _far:
+				_resolve_collision()
+	_locate_ship()
+	if not ship.docked:
+		_hold_off_planets()
+		_update_far()
+	logical_ship_pos = -_station_rel()
 
 	_update_region(delta)
 
 	# 2. Update station clearance & autopilot target in current render coords
 	ship.station_clearance_m = _compute_station_clearance(station_ext.to_station(ship.global_position))
-	if waypoints.size() > 0:
-		ship.cruise_target_pos = _waypoint_world(active_wp_idx)
+	_update_cruise_target()
 
 	# 3. Wrap space dust relative to ship velocity
 	if _dust_mmi != null and _dust_mmi.multimesh != null:
 		var mm := _dust_mmi.multimesh
-		var spd := ship.linear_velocity.length()
+		var dust_vel := ship.linear_velocity.limit_length(DUST_MAX_SPEED)
+		var spd := dust_vel.length()
 		var streak := 1.0 + clampf(spd / 160.0, 0.0, 28.0)
 		var dir := ship.linear_velocity.normalized() if spd > 1.0 else -ship.global_transform.basis.z
 		var dust_up := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.95 else Vector3.UP
 		var dust_basis := Basis.looking_at(dir, dust_up).scaled(Vector3(1.0, 1.0, streak))
 		for i in DUST_COUNT:
-			var p := _dust_positions[i] - ship.linear_velocity * delta
+			var p := _dust_positions[i] - dust_vel * delta
 			p.x = fposmod(p.x + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF
 			p.y = fposmod(p.y + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF
 			p.z = fposmod(p.z + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF
@@ -1259,7 +1401,7 @@ func _compute_station_clearance(rel_pos: Vector3) -> float:
 	var hull_r := 65.5 * s if absf(rel_pos.z) <= 10.5 * s else 42.5 * s
 	var dr := maxf(0.0, Vector2(rel_pos.x, rel_pos.y).length() - hull_r)
 	if rel_pos.z > 166.5 * s:
-		dr = 0.0
+		dr = maxf(0.0, dr - 8000.0)  # the slot's approach is kept clear
 	return sqrt(dr * dr + dz * dz)
 
 
@@ -1302,13 +1444,13 @@ func _update_flight_hud() -> void:
 		target_name = nav[0]
 		target_short = nav[1]
 	var target_dist := target_world.length()
-	var st_dist := sector_root.position.length()
+	var st_dist := _station_rel().length()
 	var dock_world := _dock_nav_point()
 	var dock_dist := dock_world.length()
 
 	# Top-Left
 	_lbl_sector.text = _sector_label()
-	_lbl_dist_pill.text = "%.1f KM" % (st_dist / 1000.0)
+	_lbl_dist_pill.text = ShibuyaLcarsUI.format_dist(st_dist)
 	_lbl_creds.text = "%s CR" % ShibuyaLcarsUI.format_int(GameState.credits)
 	_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
 	_lbl_route.text = "COURSE: %s" % GameState.selected_star.to_upper()
@@ -1322,7 +1464,10 @@ func _update_flight_hud() -> void:
 	var closing_ms := 0.0
 	if target_dist > 1.0:
 		closing_ms = ship.linear_velocity.dot(target_world / target_dist)
-	_lbl_target_sub.text = "%+d M/S" % roundi(closing_ms)
+	_lbl_target_sub.text = ShibuyaLcarsUI.format_speed(closing_ms, true)
+	if target_dist > HeroShip.CRUISE_LONG_M:
+		var eta := roundi(_cruise_eta())
+		_lbl_target_sub.text += " · ETA %d:%02d" % [eta / 60, eta % 60]
 
 	var inv_ship := ship.global_transform.basis.inverse()
 	var local_t := inv_ship * target_world
@@ -1344,21 +1489,27 @@ func _update_flight_hud() -> void:
 
 	# Bottom-Left Radar (Ship-Local Coords)
 	var radar_wps: Array = []
-	for w in waypoints:
+	var radar_idx := -1
+	for wi in waypoints.size():
+		var w: Dictionary = waypoints[wi]
+		if w.has("body") and wi != active_wp_idx:
+			continue  # only the planet being flown to
+		if wi == active_wp_idx:
+			radar_idx = radar_wps.size()
 		radar_wps.append({
 			"short": w["short"],
-			"rel_pos": inv_ship * (_dock_nav_point() if bool(w.get("is_dock", false)) else sector_root.global_transform * (w["pos"] as Vector3)),
+			"rel_pos": inv_ship * _waypoint_world(wi),
 		})
-	var station_rel := inv_ship * sector_root.position
+	var station_rel := inv_ship * _station_rel()
 	var station_axis_rel := inv_ship * Vector3.BACK
 	var dock_rel := inv_ship * dock_world
-	_radar.set_data(station_rel, station_axis_rel, 32800.0, 4200.0, dock_rel, radar_wps, active_wp_idx, 28000.0)
+	_radar.set_data(station_rel, station_axis_rel, 32800.0, 4200.0, dock_rel, radar_wps, radar_idx, 28000.0)
 
 	# Bottom-Left Controls Bar
 	if ship.docked:
 		_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE DISEMBARK · U STAND UP · F3 VIDEO"
 	else:
-		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · L AUTO · V VIEW · ALT LOOK · U STAND UP"
+		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · B PLANETS · O CRUISE · L DOCK\nV VIEW · ALT LOOK · U STAND UP"
 
 	# Bottom-Right Speedo
 	_speedo.set_data(
@@ -1421,7 +1572,7 @@ func _update_flight_hud() -> void:
 		_show_prompt("1", "DOCKING GEAR FOR LANDING ASSIST")
 	elif ship.near_pad():
 		_show_prompt("S", "EASE DOWN ONTO THE PAD")
-	elif ship.region != StationFlightVolume.Region.SPACE or dock_dist <= 6000.0:
+	elif ship.region != StationFlightVolume.Region.SPACE or dock_dist <= 30000.0:
 		_show_prompt("L", "AUTO-DOCK (PAD 0)")
 	else:
 		_prompt_card.visible = false
@@ -1435,17 +1586,18 @@ func _update_scanner(inv_ship: Basis) -> void:
 	for i in waypoints.size():
 		var wp: Dictionary = waypoints[i]
 		var dock := bool(wp.get("is_dock", false))
-		var at := _waypoint_world(i)
 		var active := i == active_wp_idx
-		var d := at.length()
-		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ("%.1f KM" % (d / 1000.0)) if d >= 1000.0 else ("%d M" % roundi(d))]
+		if wp.has("body") and not active:
+			continue
+		var at := _waypoint_world(i)
+		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ShibuyaLcarsUI.format_dist(at.length())]
 		var col := ShibuyaLcarsUI.COL_EMERALD if dock else ShibuyaLcarsUI.COL_CYAN_LIGHT
 		add.call(at, "pad" if dock else "nav", ShibuyaLcarsUI.COL_YELLOW if active else col, active, tag)
 	if ship.region == StationFlightVolume.Region.SPACE:
-		add.call(sector_root.position, "station", ShibuyaLcarsUI.COL_PEACH)
+		add.call(_station_rel(), "station", ShibuyaLcarsUI.COL_PEACH)
 	for tr in _traffic_ships:
 		var node := tr["node"] as Node3D
-		if node != null and node.global_position.length() < HoloRadar.RANGE_M:
+		if not _far and node != null and node.global_position.length() < HoloRadar.RANGE_M:
 			add.call(node.global_position, "ship", ShibuyaLcarsUI.COL_WHITE)
 	_bridge.radar.set_contacts(list)
 
@@ -1463,4 +1615,13 @@ func _sector_label() -> String:
 			return "INSIDE // %s" % station_name
 		StationFlightVolume.Region.TUNNEL, StationFlightVolume.Region.SLOT:
 			return "MAIL SLOT // %s" % station_name
+	var near_name := ""
+	var near_r := INF
+	for e: Dictionary in _solar.bodies:
+		var radii := float(e["dist"]) / float(e["r"])
+		if radii < near_r:
+			near_r = radii
+			near_name = String(e["name"]).to_upper()
+	if _far:
+		return "SOL // %s" % (near_name if near_r < 40.0 else "DEEP SPACE")
 	return "SOL // %s" % station_name
