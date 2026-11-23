@@ -185,7 +185,8 @@ func _physics_process(delta: float) -> void:
 
 
 func get_promenade_spawn_transform() -> Transform3D:
-	var pose := promenade_world_pose(InteriorGen.PROM_U_CENTER, InteriorGen.PROM_Z_CENTER - 0.09, 0.15)
+	# 14 m south of the hub centre: the atrium by the main entrance, clear of the lounge in the middle
+	var pose := promenade_world_pose(InteriorGen.PROM_U_CENTER, InteriorGen.PROM_Z_CENTER - 0.14, 0.15)
 	var pos: Vector3 = pose["pos"]
 	var up_dir: Vector3 = pose["up"]
 	var right_dir: Vector3 = pose["right"]

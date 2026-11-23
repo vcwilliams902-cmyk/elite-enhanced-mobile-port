@@ -1156,7 +1156,7 @@ static func _add_storefront_fill_lights(root: Node3D) -> void:
 		omni.name = String(ld["name"])
 		omni.position = ld["pos"]
 		omni.light_color = ld["col"]
-		omni.light_energy = 1.55
+		omni.light_energy = 1.1
 		omni.omni_range = 13.0
 		omni.shadow_enabled = false
 		root.add_child(omni)

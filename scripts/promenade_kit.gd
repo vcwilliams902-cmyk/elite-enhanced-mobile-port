@@ -7,6 +7,13 @@ extends RefCounted
 
 const KIT_PATH := "res://assets/models/promenade_kit.glb"
 const USE_KIT := true  # false brings back the old procedural hub
+## The enclosed promenade (tools/build_promenade_interior_v2_blender.py): lounge, shop ring, galleries,
+## café concourse, Berth A-1 hall and control tower. The kit is built to match it (SPEC "enclosed").
+const INTERIOR_PATH := "res://assets/models/promenade_interior.glb"
+# Interior meshes are named VIS_<group>_<material>. *Det groups (furniture, props, plants) only show up close;
+# the inside of the building goes with the kit's far tier; the shell (roofs, glass, tower) always shows.
+const DETAIL_END_M := 150.0
+const SHELL_GROUPS := ["Roof", "Concourse", "Hero", "Tower"]
 
 # StationSpec section 7. Distances are measured from the hub centre, so the hub's own radius
 # (hero pad edge, 80 + 26 m) is added: the near tier must hold while standing on any pad.
@@ -74,29 +81,30 @@ static func build(
 	kit.name = "PromenadeCollision"
 	root.add_child(kit)
 
-	_dress(root, seed_val, gangway)
+	var interior := _add_interior(root, PromenadeHubGen._resolve_palette(seed_val, palette), far_end)
+	_dress(root, seed_val, gangway, interior)
 
 	var y := PromenadeHubGen.DECK_Y
 	var stations: Array[Dictionary] = [
 		{
 			"id": "goods",
-			"label": "%s Provisions\n[E] Trade Commodities" % station_name,
-			"local_pos": anchor_xform * Vector3(-18.5, y + 0.8, -3.0),
+			"label": "Cosmo Mart\n[E] Trade Commodities",
+			"local_pos": anchor_xform * (_ring(17.3, 207.0, y + 0.8) if interior else Vector3(-18.5, y + 0.8, -3.0)),
 		},
 		{
 			"id": "parts",
-			"label": "Coalition Ship Outfitter\n[E] Ship Outfitting",
-			"local_pos": anchor_xform * Vector3(18.5, y + 0.8, -3.0),
+			"label": "Ship Outfitter\n[E] Ship Outfitting",
+			"local_pos": anchor_xform * (_ring(17.3, 117.0, y + 0.8) if interior else Vector3(18.5, y + 0.8, -3.0)),
 		},
 		{
 			"id": "bar",
-			"label": "%s Lounge\n[E] BBS Missions" % station_name,
-			"local_pos": anchor_xform * Vector3(-13.5, y + 0.8, 14.5),
+			"label": "Starport Lounge\n[E] BBS Missions",
+			"local_pos": anchor_xform * (_ring(4.7, 200.0, y + 1.1) if interior else Vector3(-13.5, y + 0.8, 14.5)),
 		},
 		{
 			"id": "repair",
-			"label": "Coalition Fuel + Repair\n[E] Hull & Shields",
-			"local_pos": anchor_xform * Vector3(13.5, y + 0.8, 14.5),
+			"label": "Drydock Repair\n[E] Hull & Shields",
+			"local_pos": anchor_xform * (_ring(17.3, 23.0, y + 0.8) if interior else Vector3(13.5, y + 0.8, 14.5)),
 		},
 		{
 			"id": "ship",
@@ -112,6 +120,69 @@ static func build(
 		"gangway": gangway,
 		"materials": mb.mats,
 	}
+
+
+## Hub-local point at plan radius r and angle a (degrees from +Z, the hero pad, towards +X).
+static func _ring(r: float, a_deg: float, y: float) -> Vector3:
+	var a := deg_to_rad(a_deg)
+	return Vector3(sin(a) * r, y, cos(a) * r)
+
+
+## Loads the enclosed promenade, gives it the game's materials and visibility tiers. Its *-colonly
+## meshes come in as static bodies. Returns false when the model is missing (open plaza then).
+static func _add_interior(root: Node3D, pal: Dictionary, far_end: float) -> bool:
+	if not ResourceLoader.exists(INTERIOR_PATH):
+		push_warning("Promenade interior not available: %s" % INTERIOR_PATH)
+		return false
+	var scene := load(INTERIOR_PATH) as PackedScene
+	if scene == null:
+		return false
+	var inner := scene.instantiate() as Node3D
+	inner.name = "PromenadeInterior"
+	var st_tint: Color = pal["shadow_tint"]
+	var glass := ShaderMaterial.new()
+	glass.shader = preload("res://shaders/ship_canopy_glass.gdshader")
+	glass.set_shader_parameter("tint_color", Color(0.30, 0.66, 0.88))
+	glass.set_shader_parameter("base_alpha", 0.10)
+	glass.set_shader_parameter("fresnel_alpha", 0.36)
+	glass.set_shader_parameter("glint_strength", 0.40)
+	var wood_tex := PS2TextureGen.make_tng_wood_grain_texture(Color(0.52, 0.32, 0.18), Color(0.32, 0.18, 0.09), Color(0.68, 0.45, 0.27), 128)
+	var mat_map := {
+		# atlas materials: the texture comes from the glb, soft shading from its vertex colours
+		"PR_Paint": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true),
+		"PR_Gloss": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true, 0.0, 0.30),
+		"PR_Detail": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true),
+		"PR_Screen": PS2MaterialLib.make_material(Color(0.35, 0.35, 0.35), null, Vector2.ONE, Color.WHITE, 1.05, st_tint, false, 1.0),
+		"PR_Wood": PS2MaterialLib.make_material(Color.WHITE, wood_tex, Vector2(2.0, 2.0), Color.BLACK, 0.0, st_tint, true, 0.0, 0.12),
+		"PR_Glass": glass,
+	}
+	var textured := {}
+	var box := AABB(Vector3(-HUB_RADIUS_M, -8.0, -HUB_RADIUS_M), Vector3(HUB_RADIUS_M * 2.0, 48.0, HUB_RADIUS_M * 2.0))
+	for node in inner.find_children("VIS_*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for si in range(mi.mesh.get_surface_count()):
+			var orig := mi.get_active_material(si)
+			var mname := orig.resource_name if orig != null else ""
+			if not mat_map.has(mname):
+				push_warning("Promenade interior: no material for '%s' on %s" % [mname, mi.name])
+				continue
+			if mname in ["PR_Paint", "PR_Gloss", "PR_Detail", "PR_Screen"] and not textured.has(mname) and orig is BaseMaterial3D:
+				var sm := mat_map[mname] as ShaderMaterial
+				sm.set_shader_parameter("albedo_tex", (orig as BaseMaterial3D).albedo_texture)
+				sm.set_shader_parameter("use_texture", true)
+				textured[mname] = true
+			mi.set_surface_override_material(si, mat_map[mname])
+		var group := String(mi.name).trim_prefix("VIS_").get_slice("_", 0)
+		mi.custom_aabb = box  # distances from the hub centre, like the kit tiers
+		if group.ends_with("Det"):
+			mi.visibility_range_end = DETAIL_END_M
+			mi.visibility_range_end_margin = LOD_MARGIN_M
+		elif not SHELL_GROUPS.has(group):
+			mi.visibility_range_end = far_end
+			mi.visibility_range_end_margin = LOD_MARGIN_M
+	root.add_child(inner)
+	return true
 
 
 ## Merges every mesh under `tier` into one mesh per material slot, then frees the originals.
@@ -167,8 +238,11 @@ static func _xform_to(node: Node3D, top: Node3D) -> Transform3D:
 
 
 ## Everything the GLB does not carry: glows, blob shadows, parked craft, lights, labels and people.
-static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway) -> void:
+static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway, interior := false) -> void:
 	var y := PromenadeHubGen.DECK_Y
+	if interior:
+		_dress_interior(root, seed_val, gangway)
+		return
 	var warm := Color(1.0, 0.90, 0.62, 0.80)
 	var halos: Array[Dictionary] = []
 	var sh_xf: Array[Transform3D] = []
@@ -199,6 +273,58 @@ static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway) -> voi
 		Vector3(0.0, 2.42, BoardingGangway.ARM_SECTION + BoardingGangway.VESTIBULE_LEN - 0.28), 32, Color(0.38, 0.98, 0.68))
 	berth_sign.double_sided = false  # it can be seen from behind, through the ship's portholes
 	root.add_child(PromenadeNPCs.create(seed_val))
+
+
+## Dressing for the enclosed promenade: its signs and lights are in the model, so only the pad craft,
+## a beacon halo on the tower, a few fill lights and the people are added here.
+static func _dress_interior(root: Node3D, seed_val: int, gangway: BoardingGangway) -> void:
+	var y := PromenadeHubGen.DECK_Y
+	var sh_xf: Array[Transform3D] = []
+	var sh_a: Array[float] = []
+	PromenadeHubGen._spawn_outer_pad_vehicles(root, sh_xf, sh_a)
+	GlowHaloLib.build_blob_shadows(root, "PromenadeBlobShadows", sh_xf, sh_a)
+	var halos: Array[Dictionary] = [
+		{"pos": _ring(24.6, 24.0, y + 28.0), "size": 3.0, "color": Color(1.0, 0.55, 0.16, 0.95), "pulse_speed": 2.2, "phase": 0.4},
+		{"pos": Vector3(0.0, y + 10.4, 0.0), "size": 6.0, "color": Color(0.96, 0.44, 0.66, 0.55), "pulse_speed": 0.0, "phase": 0.0},
+	]
+	GlowHaloLib.build_halos(root, "PromenadeHalos", halos)
+	# Eight at most: the mobile renderer lights a mesh with up to eight omni lights.
+	var lights := [
+		{"name": "Light_LoungeHigh", "pos": Vector3(0.0, y + 7.4, 0.0), "col": Color(1.0, 0.86, 0.72), "range": 13.0},
+		{"name": "Light_LoungeBar", "pos": Vector3(0.0, y + 2.8, 0.0), "col": Color(1.0, 0.74, 0.84), "range": 9.0},
+		{"name": "Light_CosmoMart", "pos": _ring(19.8, 207.0, y + 3.0), "col": Color(0.90, 1.0, 0.94), "range": 9.0},
+		{"name": "Light_Outfitter", "pos": _ring(19.8, 117.0, y + 3.0), "col": Color(0.84, 0.95, 1.0), "range": 9.0},
+		{"name": "Light_Drydock", "pos": _ring(19.8, 23.0, y + 3.0), "col": Color(1.0, 0.86, 0.62), "range": 9.0},
+		{"name": "Light_BerthHall", "pos": Vector3(0.0, y + 8.0, 27.0), "col": Color(0.88, 0.96, 1.0), "range": 14.0},
+		{"name": "Light_GangwayMid", "pos": Vector3(0.0, y + 10.2, 37.0), "col": Color(0.75, 0.95, 1.0), "range": 13.0},
+		{"name": "Light_AirlockVestibule", "pos": Vector3(0.0, y + 14.8, 63.5), "col": Color(0.84, 0.96, 1.0), "range": 13.0},
+	]
+	for ld in lights:
+		var omni := OmniLight3D.new()
+		omni.name = String(ld["name"])
+		omni.position = ld["pos"]
+		omni.light_color = ld["col"]
+		omni.light_energy = 1.0
+		omni.omni_range = float(ld["range"])
+		omni.shadow_enabled = false
+		root.add_child(omni)
+	var berth_sign := _add_label(gangway.vestibule(), "AirlockVestibuleSign", "BERTH A-1 // PRESS [E] TO BOARD CORVETTE",
+		Vector3(0.0, 2.42, BoardingGangway.ARM_SECTION + BoardingGangway.VESTIBULE_LEN - 0.28), 32, Color(0.38, 0.98, 0.68))
+	berth_sign.double_sided = false
+	root.add_child(PromenadeNPCs.create(seed_val, true))
+
+
+## Building boxes for ships flying in the habitat (StationFlightVolume city format: u0, u1, z0, z1, top),
+## for the enclosed promenade: the ring, the Berth A-1 hall and the control tower.
+static func flight_boxes(u_c: float, z_c_m: float, deck_h_m: float, hub_r_m: float) -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = []
+	if not ResourceLoader.exists(INTERIOR_PATH):
+		return out
+	var t := _ring(24.6, 24.0, 0.0)
+	for b: Array in [[-37.6, 37.6, -37.6, 37.6, 9.9], [-6.8, 6.8, 17.0, 37.0, 16.9], [t.x - 5.3, t.x + 5.3, t.z - 5.3, t.z + 5.3, 28.6]]:
+		out.append(PackedFloat32Array([u_c + float(b[0]) / hub_r_m, u_c + float(b[1]) / hub_r_m,
+			z_c_m + float(b[2]), z_c_m + float(b[3]), deck_h_m + float(b[4])]))
+	return out
 
 
 static func _add_label(root: Node3D, label_name: String, text: String, pos: Vector3, font_size: int, col: Color) -> Label3D:

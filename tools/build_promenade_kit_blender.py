@@ -48,7 +48,12 @@ SPEC = {
     "train_loop": True,
     "lod_near_m": 60.0,
     "lod_far_m": 400.0,
+    # The hub is an indoor promenade (tools/build_promenade_interior_v2_blender.py, 2026-11-23): the kit then
+    # keeps only the plaza deck, pads, bridges, the gangway and the rail platforms. False brings back the open
+    # plaza with its freestanding buildings, road and parapet.
+    "enclosed": True,
 }
+ENCLOSED_SKIP = ("Parapet", "Fountain", "Planters", "Provisions", "Outfitter", "Lounge", "RepairTower", "Gate", "Arcade", "Bazaar")
 
 # Not in the spec yet: kept here so they are easy to promote to fields.
 SKIRT_Y = -1.35        # skirt bottom, as in promenade_hub_gen.gd
@@ -311,6 +316,8 @@ def plaza(g, d):
     if d == 2:
         return
     g.ring("concrete", PLAZA_R - .8, PLAZA_R + .5, SKIRT_Y + .1, Y0 + .06, segs)
+    if SPEC["enclosed"]:
+        return  # the interior lays its own floor
     # Spin bands: paving inlays that run spinward (X), tighter towards the fountain, so the floor
     # tells you which way the station turns.
     for z in (-31.5, -26.0, -21.5, -17.8, -14.8, -12.4, 12.4, 25.6, 29.4, 33.6):
@@ -912,14 +919,17 @@ def station(g, d):
         for i in range(n):
             x = lerp(x0 + 1, x1 - 1, i / (n - 1))
             g.beam("slate", (x, top, rail_z(x, e * 4.3)), (x, top + 3.75, rail_z(x, e * 4.0)), .22, .22, skip="b")
-    # station name over the buffer, facing the plaza
-    mid = Vector((16.3, top + 2.9, rail_z(16.3)))
-    g.box("slate", mid, (.3, 1.7, 5.2), skip="")
-    g.sign("bill_jsr", mid + Vector((-.17, 0, 0)), (-1, 0, 0), 4.9, 1.5)
-    for k in (-1, 1):
-        g.beam("slate", (16.3, top, mid.z + k * 2.3), (16.3, top + 2.1, mid.z + k * 2.3), .2, .2, skip="b")
+    # station name over the buffer, facing the plaza (the enclosed promenade hangs its own sign)
+    if not SPEC["enclosed"]:
+        mid = Vector((16.3, top + 2.9, rail_z(16.3)))
+        g.box("slate", mid, (.3, 1.7, 5.2), skip="")
+        g.sign("bill_jsr", mid + Vector((-.17, 0, 0)), (-1, 0, 0), 4.9, 1.5)
+        for k in (-1, 1):
+            g.beam("slate", (16.3, top, mid.z + k * 2.3), (16.3, top + 2.1, mid.z + k * 2.3), .2, .2, skip="b")
     for a, b, bays in PLATFORM_RAILS():
         g.railing(a, b, top, bays=bays, detail=d == 0)
+    if SPEC["enclosed"]:
+        return
     # landings at the head of the two south stairs
     g.box("concrete", (22.7, top - .12, -11.7), (2.0, .24, 2.0), ao=(.68, 1), skip="")
     g.box("concrete", (-22.5, top - .12, -11.55), (2.0, .24, 1.9), ao=(.68, 1), skip="")
@@ -937,9 +947,13 @@ STATION_POSTS = [(28.5, -4.6), (36.0, -4.6), (44.0, -4.6), (51.0, -4.6), (28.5, 
 
 
 def platform_slabs():
-    """Convex footprints in (x, z), all with their top at DECK_TOP2. Also used for collision."""
+    """Convex footprints in (x, z), all with their top at DECK_TOP2. Also used for collision.
+    Enclosed: only the two long platforms; the interior's station deck joins them to its galleries."""
     S = lambda x: rail_z(x, -PLAT_EDGE)
     N = lambda x: rail_z(x, PLAT_EDGE)
+    if SPEC["enclosed"]:
+        return [[(27.8, rail_z(27.8, -PLAT_OUT)), (PLAT_X1, rail_z(PLAT_X1, -PLAT_OUT)), (PLAT_X1, S(PLAT_X1)), (27.8, S(27.8))],
+                [(22.7, N(22.7)), (PLAT_X1, N(PLAT_X1)), (PLAT_X1, rail_z(PLAT_X1, PLAT_OUT)), (22.7, rail_z(22.7, PLAT_OUT))]]
     return [
         [(17.4, 4.6), (27.8, 4.6), (27.8, S(27.8)), (17.4, S(17.4))],                        # against the Outfitter terrace
         [(27.8, rail_z(27.8, -PLAT_OUT)), (PLAT_X1, rail_z(PLAT_X1, -PLAT_OUT)), (PLAT_X1, S(PLAT_X1)), (27.8, S(27.8))],
@@ -965,6 +979,10 @@ TERRACE_RAILS = [
 
 def PLATFORM_RAILS():
     o = PLAT_OUT - .12
+    if SPEC["enclosed"]:
+        return [((27.9, rail_z(27.9, -o)), (PLAT_X1, rail_z(PLAT_X1, -o)), 6), ((22.8, rail_z(22.8, o)), (PLAT_X1, rail_z(PLAT_X1, o)), 7),
+                ((PLAT_X1, rail_z(PLAT_X1, -o)), (PLAT_X1, rail_z(PLAT_X1, -PLAT_EDGE - .1)), 1),
+                ((PLAT_X1, rail_z(PLAT_X1, o)), (PLAT_X1, rail_z(PLAT_X1, PLAT_EDGE + .1)), 1)]
     return [((27.9, rail_z(27.9, -o)), (PLAT_X1, rail_z(PLAT_X1, -o)), 6), ((25.1, rail_z(25.1, o)), (PLAT_X1, rail_z(PLAT_X1, o)), 6),
             ((25.0, rail_z(25.0, o)), (25.0, 19.3), 2), ((25.0, 19.3), (22.7, 19.3), 1), ((22.8, 17.4), (22.8, 11.5), 2),
             ((22.7, 11.3), (17.5, 11.3), 2), ((17.5, 10.4), (15.2, 10.4), 1), ((15.2, 10.4), (15.2, 4.9), 2), ((15.2, 4.9), (17.4, 4.6), 1), ((17.5, 10.4), (17.5, 11.3), 1),
@@ -1027,6 +1045,8 @@ def collision():
             q = polar(a, 46.25, Y0 + .7) + Vector((math.cos(a), 0, -math.sin(a))) * (s * 2.65)
             add(f"BridgeRail{i:02d}{'LR'[s > 0]}", B(q, (.3, 1.4, 18), a))
         am = TAU * (i + .5) / n
+        if SPEC["enclosed"]:
+            continue
         # parapet as three chords per bay
         gap = (BRIDGE_W + .5) / PLAZA_R
         for k in range(3):
@@ -1041,6 +1061,18 @@ def collision():
         dd, rr = (SPEC["hero_pad_dist_m"], SPEC["hero_pad_radius_m"]) if i == 0 else (SPEC["pad_dist_m"], SPEC["pad_radius_m"])
         c = polar(a, dd)
         add(f"Pad{i:02d}", C((c.x, c.z), rr, SKIRT_Y, Y0, 16 if i else 24))
+    lv = Y0 + DECK_TOP2
+
+    def ramp(p0, p1, w):
+        p0, p1 = Vector(p0), Vector(p1)
+        d = Vector((p1.x - p0.x, 0, p1.z - p0.z)).normalized()
+        sd = Vector((d.z, 0, -d.x)) * (w / 2)
+        topl = [p0 - sd, p0 + sd, p1 + sd, p1 - sd]
+        dn3 = Vector((0, -.3, 0))
+        return lambda g: g.convex([q + dn3 for q in topl], topl, "slate", skip="")
+    if SPEC["enclosed"]:
+        _gangway_and_rail_collision(add, B, R, ramp, lv)
+        return out
     add("Fountain", C((.5, 0), 6.5, Y0, Y0 + 1.1, 12))
     for sx in (-1, 1):
         for sz in (-1, 1):
@@ -1089,14 +1121,6 @@ def collision():
         add(f"Totem{k}", B((x, Y0 + 1.3, z), (2.9, 2.6, .65), r))
     # Stair ramps, gangway. The top face runs exactly from edge to edge: any lip where a ramp meets its
     # slab stops the player's capsule (seen in game 2026-11-22), so these are not offset beams.
-    def ramp(p0, p1, w):
-        p0, p1 = Vector(p0), Vector(p1)
-        d = Vector((p1.x - p0.x, 0, p1.z - p0.z)).normalized()
-        sd = Vector((d.z, 0, -d.x)) * (w / 2)
-        topl = [p0 - sd, p0 + sd, p1 + sd, p1 - sd]
-        dn3 = Vector((0, -.3, 0))
-        return lambda g: g.convex([q + dn3 for q in topl], topl, "slate", skip="")
-    lv = Y0 + DECK_TOP2
     # (foot, slab edge the ramp must reach)
     for nm, foot, edge in (("StairProv", (-15.4, -11.5), (-21.5, -11.5)), ("StairOutf", (15.4, -11.7), (21.7, -11.7)),
                            ("StairLoun", (-21.7, 11.4), (-21.7, 17.5)), ("StairRep", (21.7, 11.4), (21.7, 17.5)),
@@ -1138,6 +1162,31 @@ def collision():
     return out
 
 
+def _gangway_and_rail_collision(add, B, R, ramp, lv):
+    """What the enclosed kit still collides with: the boarding ramp and jetway, the rail platforms."""
+    a, b, e = Vector((0, lv, 20.9)), Vector((0, Y0 + SHIP_JET_Y, 56.5)), Vector((0, Y0 + SHIP_JET_Y, 70))
+    add("Ramp", ramp(a, b, 3.4))
+    add("Jetway", ramp(b, e, 3.4))
+    for s in (-1, 1):
+        o = Vector((s * 1.65, 1.2, 0))
+        add(f"RampRail{'LR'[s > 0]}", R(a + o, b + o, .22, 2.4))
+        add(f"JetRail{'LR'[s > 0]}", R(b + o, e + o, .22, 2.4))
+    if not SPEC["train_loop"]:
+        return
+    top = Y0 + DECK_TOP2
+    for k, q in enumerate(platform_slabs()):
+        add(f"Platform{k}", lambda g, q=q: g.prism("slate", q, top - .3, top, skip=""))
+    ty = rail_y(RAIL_X0)
+    bed = [(RAIL_X0, rail_z(RAIL_X0, -PLAT_EDGE)), (PLAT_X1, rail_z(PLAT_X1, -PLAT_EDGE)),
+           (PLAT_X1, rail_z(PLAT_X1, PLAT_EDGE)), (RAIL_X0, rail_z(RAIL_X0, PLAT_EDGE))]
+    add("TrackBed", lambda g: g.prism("slate", bed, ty - .6, ty, skip=""))
+    for k, (p, q, _n) in enumerate(PLATFORM_RAILS()):
+        add(f"PlatRail{k:02d}", R((p[0], top + .55, p[1]), (q[0], top + .55, q[1]), .12, 1.1))
+    add("TrackEnd", R(rail_pt(PLAT_X1 + .2, -2.5, 1.2), rail_pt(PLAT_X1 + .2, 2.5, 1.2), .2, 2.6))
+    for k, (x, off) in enumerate(STATION_POSTS[:2] + STATION_POSTS[4:6]):
+        add(f"StPost{k}", B((x, Y0 + 2, rail_z(x, off)), (.6, 4, .6)))
+
+
 # ---------------------------------------------------------------- build
 
 def build(export=True):
@@ -1177,6 +1226,8 @@ def build(export=True):
     hd, hr = SPEC["hero_pad_dist_m"], SPEC["hero_pad_radius_m"]
     for d in range(3):
         for nm, fn in STATIC.items():
+            if SPEC["enclosed"] and nm in ENCLOSED_SKIP:
+                continue
             me = mk(f"{nm}__LOD{d}", fn, d)
             if me:
                 link(me.name, me, roots[d])

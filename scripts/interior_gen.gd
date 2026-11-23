@@ -125,6 +125,10 @@ static func build_interior(
 
 	# 3. Hiroshi Nagai City, Roads, Viaducts, Pools & Palms (cylinder-mapped)
 	NagaiCity.flight_boxes = []
+	if kind == SurfaceKind.CYLINDER:
+		# the enclosed promenade is a building too: ships should not fly through its glass
+		var hub_r := (radius - 1.6095) * scale_factor
+		NagaiCity.flight_boxes.append_array(PromenadeKit.flight_boxes(PROM_U_CENTER, PROM_Z_CENTER * scale_factor, 1.6095 * scale_factor, hub_r))
 	NagaiCity.build(
 		parent,
 		radius,

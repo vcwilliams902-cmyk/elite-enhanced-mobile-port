@@ -34,6 +34,7 @@ var _lbl_prompt_key: Label
 var _lbl_prompt_text: Label
 
 var _terminal_backdrop: ColorRect
+var _mahjong: PromenadeMahjong  # the Starport Lounge table (mahjong/promenade_mahjong.gd)
 var _terminal_shell: ShibuyaLcarsUI.LcarsTerminalShell
 
 
@@ -47,6 +48,10 @@ func _ready() -> void:
 		hud_label.visible = false
 	_build_hud_ui()
 	_build_terminal_ui()
+	_mahjong = PromenadeMahjong.install(station)
+	if _mahjong != null:
+		_mahjong.watch(player)
+		_mahjong.game.leave_requested.connect(_stand_mahjong)
 
 
 ## Called by the host when the walk player enters the promenade (after the fade has covered the swap).
@@ -68,6 +73,8 @@ func enter_zone(spawn_at_berth: bool) -> void:
 func set_active(active: bool) -> void:
 	if not active and active_terminal_id != "":
 		_close_terminal()
+	if not active and _mahjong != null and _mahjong.seated:
+		_stand_mahjong()
 	set_process(active)
 	set_process_unhandled_input(active)
 	canvas.visible = active
@@ -295,11 +302,28 @@ func _open_terminal(station_id: String) -> void:
 	if station_id == "ship":
 		transition_requested.emit("ship", 2)
 		return
+	if station_id == PromenadeMahjong.STATION_ID and _mahjong != null:
+		_sit_mahjong()
+		return
 	active_terminal_id = station_id
 	_terminal_backdrop.visible = true
 	player.set_physics_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh_terminal()
+
+
+func _sit_mahjong() -> void:
+	player.set_physics_process(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	canvas.visible = false
+	_mahjong.sit()
+
+
+func _stand_mahjong() -> void:
+	_mahjong.stand()
+	player.cam.make_current()
+	player.set_physics_process(true)
+	canvas.visible = true
 
 
 func _close_terminal() -> void:
@@ -526,6 +550,10 @@ func _refresh_terminal() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _mahjong != null and _mahjong.seated:
+		if event.keycode == KEY_ESCAPE:
+			_stand_mahjong()
 		return
 	if active_terminal_id != "":
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_E:
