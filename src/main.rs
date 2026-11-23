@@ -1,17 +1,20 @@
 mod flight;
 mod input;
+mod interior_gen;
 mod ship_mesh;
 mod starfield;
+mod station;
 
 use flight::{FlightModel, FlightParams};
 use input::GamepadPoller;
 use macroquad::prelude::*;
 use ship_mesh::{build_ship_model, ShipClass, ShipModel};
 use starfield::Starfield;
+use station::Station;
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "2kSpace — Milestone 1".to_owned(),
+        window_title: "2kSpace".to_owned(),
         window_width: 854,
         window_height: 480,
         high_dpi: true,
@@ -23,10 +26,16 @@ fn window_conf() -> Conf {
 async fn main() {
     let mut ship = FlightModel::new(FlightParams::default());
     let stars = Starfield::new(700, 320.0);
+    let station = Station::new(Vec3::new(0.0, 0.0, -17_500.0), 100.0, 42);
     let mut pad = GamepadPoller::new();
 
     let mut mouse_flight = false;
     let mut chase_cam = true;
+    let mut walking_promenade = false;
+    let mut prom_u: f32 = -std::f32::consts::FRAC_PI_2;
+    let mut prom_z: f32 = 68.0;
+    let mut prom_yaw: f32 = std::f32::consts::PI; // face -Z down the cylinder bore
+    let mut prom_pitch: f32 = 0.22;               // tilted slightly up toward the curved world
     let mut seed: u64 = 1;
     let mut class_idx: usize = 0;
     let classes = [ShipClass::Courier, ShipClass::Interceptor, ShipClass::Freighter];
@@ -51,50 +60,89 @@ async fn main() {
             class_idx = (class_idx + 1) % classes.len();
             player_model = build_ship_model(seed, classes[class_idx]);
         }
+        if is_key_pressed(KeyCode::P) {
+            walking_promenade = !walking_promenade;
+        }
 
         let (ctrl, cam_toggle) = pad.poll(mouse_flight);
         if cam_toggle {
             chase_cam = !chase_cam;
         }
-        ship.step(dt, &ctrl, 0.0);
+
+        let (cam_pos, cam_target, cam_up) = if walking_promenade {
+            let look_speed = 1.8 * dt;
+            if is_key_down(KeyCode::Left) {
+                prom_yaw += look_speed;
+            }
+            if is_key_down(KeyCode::Right) {
+                prom_yaw -= look_speed;
+            }
+            if is_key_down(KeyCode::Up) {
+                prom_pitch = (prom_pitch + look_speed).min(1.35);
+            }
+            if is_key_down(KeyCode::Down) {
+                prom_pitch = (prom_pitch - look_speed).max(-1.1);
+            }
+
+            let walk_fwd = (is_key_down(KeyCode::W) as i32 - is_key_down(KeyCode::S) as i32) as f32;
+            let walk_side = (is_key_down(KeyCode::D) as i32 - is_key_down(KeyCode::A) as i32) as f32;
+            let (sy, cy) = prom_yaw.sin_cos();
+            let walk_speed = 12.0 * dt;
+            prom_z += (cy * walk_fwd - sy * walk_side) * (walk_speed / station.scale);
+            prom_u += (sy * walk_fwd + cy * walk_side) * (walk_speed / (34.0 * station.scale));
+
+            let (eye, up, right, fwd_z, uc, zc) =
+                station.promenade_world_pose(get_time(), prom_u, prom_z, 1.7);
+            prom_u = uc;
+            prom_z = zc;
+            let horiz = (fwd_z * cy + right * sy).normalize();
+            let dir = (horiz * prom_pitch.cos() + up * prom_pitch.sin()).normalize();
+            (eye, eye + dir * 20.0, up)
+        } else {
+            ship.step(dt, &ctrl, 0.0);
+            station.resolve_ship_collision(get_time(), &mut ship.position, &mut ship.velocity, 6.0);
+            let (pos, tgt) = if chase_cam {
+                let offset = ship.forward() * -28.0 + ship.up() * 8.5;
+                (ship.position + offset, ship.position + ship.forward() * 18.0)
+            } else {
+                (ship.position, ship.position + ship.forward() * 10.0)
+            };
+            (pos, tgt, ship.up())
+        };
 
         clear_background(Color::new(0.02, 0.03, 0.06, 1.0));
-
-        let (cam_pos, cam_target) = if chase_cam {
-            let offset = ship.forward() * -28.0 + ship.up() * 8.5;
-            (ship.position + offset, ship.position + ship.forward() * 18.0)
-        } else {
-            (ship.position, ship.position + ship.forward() * 10.0)
-        };
 
         set_camera(&Camera3D {
             position: cam_pos,
             target: cam_target,
-            up: ship.up(),
+            up: cam_up,
             fovy: 65.0_f32.to_radians(),
+            z_near: 0.5,
+            z_far: 120_000.0,
             ..Default::default()
         });
 
-        stars.draw(ship.position);
-        draw_cube_wires(Vec3::new(0.0, 0.0, -80.0), Vec3::splat(14.0), SKYBLUE);
+        stars.draw(cam_pos);
+        station.draw(get_time());
 
-        if chase_cam {
-            draw_ship_at(&player_model.mesh, ship.position, ship.orientation);
+        if chase_cam && !walking_promenade {
+            draw_mesh_at(&player_model.mesh, ship.position, ship.orientation);
         }
         let t = get_time() as f32;
         for (i, (npc, pos)) in npc_models.iter().enumerate() {
             let rot = Quat::from_euler(EulerRot::YXZ, t * 0.25 + i as f32, 0.15, 0.0);
-            draw_ship_at(&npc.mesh, *pos, rot);
+            draw_mesh_at(&npc.mesh, *pos, rot);
         }
 
         set_default_camera();
         draw_hud(&ship, &player_model, mouse_flight, chase_cam);
+        station.draw_hud(ship.position, walking_promenade);
 
         next_frame().await;
     }
 }
 
-fn draw_ship_at(mesh: &Mesh, pos: Vec3, rot: Quat) {
+fn draw_mesh_at(mesh: &Mesh, pos: Vec3, rot: Quat) {
     let gl = unsafe { get_internal_gl() }.quad_gl;
     gl.push_model_matrix(Mat4::from_rotation_translation(rot, pos));
     draw_mesh(mesh);

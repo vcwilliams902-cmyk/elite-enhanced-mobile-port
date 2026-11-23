@@ -246,12 +246,8 @@ pub fn build_ship_model(seed: u64, class: ShipClass) -> ShipModel {
         }
     }
 
-    let tri_count = builder.indices.len() / 3;
-    let mesh = Mesh {
-        vertices: builder.vertices,
-        indices: builder.indices,
-        texture: None,
-    };
+    let mesh = builder.into_mesh();
+    let tri_count = mesh.indices.len() / 3;
 
     ShipModel {
         mesh,
@@ -261,20 +257,28 @@ pub fn build_ship_model(seed: u64, class: ShipClass) -> ShipModel {
     }
 }
 
-struct MeshBuilder {
+pub(crate) struct MeshBuilder {
     vertices: Vec<Vertex>,
     indices: Vec<u16>,
 }
 
 impl MeshBuilder {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             vertices: Vec::new(),
             indices: Vec::new(),
         }
     }
 
-    fn push_tri(&mut self, a: Vec3, b: Vec3, c: Vec3, base_color: Color, emissive: bool) {
+    pub(crate) fn into_mesh(self) -> Mesh {
+        Mesh {
+            vertices: self.vertices,
+            indices: self.indices,
+            texture: None,
+        }
+    }
+
+    pub(crate) fn push_tri(&mut self, a: Vec3, b: Vec3, c: Vec3, base_color: Color, emissive: bool) {
         let normal = (b - a).cross(c - a).normalize_or_zero();
         let shade = if emissive {
             1.0
@@ -361,7 +365,7 @@ impl MeshBuilder {
         }
     }
 
-    fn add_prism(
+    pub(crate) fn add_prism(
         &mut self,
         from: Vec3,
         to: Vec3,
