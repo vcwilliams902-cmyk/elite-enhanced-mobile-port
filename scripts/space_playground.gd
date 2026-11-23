@@ -26,6 +26,12 @@ const STATION_REACH_M := 20000.0     # its furthest part from its centre
 const STATION_AVOID_R_M := 8000.0     # kept clear all along its axis
 const DOCK_STOP_M := 24000.0         # cruising back to the station from far off ends this far from the slot
 const DUST_MAX_SPEED := 8000.0
+## While the ship is in another system the station is parked this far off, out of every distance check.
+const AWAY_STATION := Vector3(0.0, 0.0, 1.0e12)
+const JUMP_FADE_IN_S := 0.6
+const JUMP_HOLD_S := 1.4
+const JUMP_FADE_OUT_S := 0.9
+const ARRIVE_SPEED := 120.0   # m/s, coasting out of the far gate
 
 ## Who the player is right now: flying the ship, walking the promenade (same sector), or walking the ship.
 enum Zone { FLIGHT, PROMENADE, SHIP }
@@ -76,6 +82,10 @@ var _collision_timer: float = 0.0
 var _toast_text: String = ""
 var _solar: SolarSystem
 var _gates: JumpGates
+var _stars: Array[Dictionary] = []
+var _station_wp_count: int = 0       # waypoints before this are the station's own; after it, the system's
+var _gate_local_prev: Array[Vector3] = []
+var _jumping: bool = false
 var _ship_sol := Vec3D.new()         # the ship's place in the Sol frame
 var _sol_to_world := Basis.IDENTITY
 var _far: bool = false               # _ship_sol leads and the sector follows it, instead of the other way round
@@ -132,6 +142,7 @@ func _ready() -> void:
 	_set_walk_mode(false)
 	_build_solar_system()
 	_build_waypoint_buoys()
+	_station_wp_count = waypoints.size()
 	_add_body_waypoints()
 	_build_orbital_traffic()
 	_build_space_dust()
@@ -512,7 +523,7 @@ func _apply_light() -> void:
 	sun.global_transform.basis = Basis.looking_at(-_sun_dir, up)
 	var shade := 0.0
 	for e: Dictionary in _solar.bodies:
-		if e["name"] != "Sun":
+		if not e["star"]:
 			shade = maxf(shade, SolarNav.eclipse(_sun_dir, e["rel"], e["r"]))
 	sun.light_energy = _space_sun_energy * (1.0 - t) * lerpf(1.0, 0.06, shade)
 	sun.visible = t < 0.999
@@ -584,6 +595,8 @@ func _dock_nav_name() -> Array[String]:
 
 ## The base Sol system. It is a child of this scene, not of SectorRoot: it draws itself around the ship.
 func _build_solar_system() -> void:
+	GameState.current_system = StarSystems.HOME  # the scene starts on the pad at home
+	_stars = StarmapData.load_stars()
 	_solar = SolarSystem.new()
 	_solar.name = "SolarSystem"
 	add_child(_solar)
@@ -592,7 +605,112 @@ func _build_solar_system() -> void:
 	_gates = JumpGates.new()
 	_gates.name = "JumpGates"
 	add_child(_gates)
-	_gates.build()
+	_gates.build(StarSystems.HOME, _stars)
+
+
+## The ship is in Sol, where the station is.
+func _in_home() -> bool:
+	return String(_solar.system.get("name", StarSystems.HOME)) == StarSystems.HOME
+
+
+## Watch for the ship passing through a gate's vortex, and jump when it does.
+func _check_gate_crossings() -> void:
+	if _jumping:
+		return
+	var now: Array[Vector3] = []
+	for i in _gates.gates.size():
+		now.append(_gates.to_gate_local(i, _sol_to_world))
+	if _gate_local_prev.size() == now.size():
+		for i in now.size():
+			if float(_gates.gates[i]["dist"]) < JumpGates.GATE_R_M * 2.0 and JumpGates.crossed_vortex(_gate_local_prev[i], now[i]):
+				_gate_local_prev.clear()
+				_start_jump(String(_gates.gates[i]["star"]))
+				return
+	_gate_local_prev = now
+
+
+## Through the vortex: the screen floods with the far star's colour, the system is swapped while it is covered, and
+## it clears on the far side with the ship coasting out of that system's gate home.
+func _start_jump(dest: String) -> void:
+	_jumping = true
+	var here := String(_solar.system["name"])
+	var star := StarSystems.find_star(_stars, dest)
+	var tint := StarSystems.star_color(String(star.get("spect", "G")))
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	Sfx.play("sc_engage", -3.0, 0.8)
+	var layer := CanvasLayer.new()
+	layer.name = "JumpLayer"
+	layer.layer = 120
+	var rect := ColorRect.new()
+	rect.color = Color(tint.r * 0.55, tint.g * 0.55, tint.b * 0.55, 0.0)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(rect)
+	var lbl := ShibuyaLcarsUI.make_stroked_label(30, ShibuyaLcarsUI.COL_YELLOW, 3)
+	lbl.text = "JUMP // %s\n%.2f LY" % [StarSystems.system_label(dest).to_upper(), StarSystems.distance_ly(_stars, here, dest)]
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl.modulate.a = 0.0
+	layer.add_child(lbl)
+	add_child(layer)
+	var tw := layer.create_tween()
+	tw.tween_property(rect, "color:a", 1.0, JUMP_FADE_IN_S)
+	tw.parallel().tween_property(lbl, "modulate:a", 1.0, JUMP_FADE_IN_S)
+	tw.tween_callback(_jump_to.bind(dest))
+	tw.tween_interval(JUMP_HOLD_S)
+	tw.tween_callback(func() -> void: Sfx.play("sc_drop", -3.0))
+	tw.tween_property(rect, "color:a", 0.0, JUMP_FADE_OUT_S)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, JUMP_FADE_OUT_S)
+	tw.tween_callback(func() -> void:
+		layer.queue_free()
+		_jumping = false
+	)
+
+
+## Swap to another system and put the ship just out of its gate back to where it came from, heading in.
+func _jump_to(dest: String) -> void:
+	var from := String(_solar.system["name"])
+	var def := StarSystems.describe(dest, _stars)
+	if def.is_empty():
+		return
+	GameState.current_system = dest
+	_solar.rebuild(def)
+	_solar.set_time_days(OrbitFrame.FROZEN_DAY)
+	_gates.rebuild(dest, _stars)
+	_gate_local_prev.clear()
+	waypoints.resize(_station_wp_count)
+	_buoy_nodes.resize(_station_wp_count)
+	_add_body_waypoints()
+	active_wp_idx = _station_wp_count  # the system's star
+	var home := dest == StarSystems.HOME
+	if not home:
+		sector_root.visible = false
+		sector_root.transform = Transform3D(Basis(Vector3.BACK, _sector_angle), AWAY_STATION)
+		_sector_s = 1.0
+	var spect := String(def["star"].get("spect", "G"))
+	sun.light_color = Color.WHITE if home else Color.WHITE.lerp(StarSystems.star_color(spect), 0.45)
+	var back := _gates.gate_to(from)
+	var at: Vec3D
+	var facing: Vector3
+	if back >= 0:
+		var arr := _gates.arrival(back)
+		at = arr["pos"]
+		facing = arr["dir"]
+	else:
+		at = Vec3D.new().plus(SunRules.jump_in_position(_solar.sun_radius))
+		facing = Vector3(-1.0, 0.0, 0.0)
+	_put_ship_at(at)
+	var dir_w := _sol_to_world * facing
+	var up := _sol_to_world * Vector3.UP
+	if absf(dir_w.dot(up)) > 0.95:
+		up = _sol_to_world * Vector3.BACK
+	ship.global_transform.basis = Basis.looking_at(dir_w, up)
+	ship.linear_velocity = dir_w * ARRIVE_SPEED
+	ship.angular_vel_local = Vector3.ZERO
+	_locate_ship()
+	var where := "HOME TO SOL" if home else "ARRIVED IN %s" % String(def["label"]).to_upper()
+	_show_toast("%s — [B] TARGETS · THE GATE BACK IS BEHIND YOU" % where, 5.0, "chime")
 
 
 ## Far targets (planets, the Sun, gates) are cycled with B and only shown on the radar while picked.
@@ -638,6 +756,9 @@ func _locate_ship() -> void:
 		ship.body_gap_m = minf(ship.body_gap_m, float(e["dist"]) - float(e["r"]))
 	if not _far:
 		return
+	if not _in_home():
+		sector_root.visible = false
+		return
 	var earth_body := _solar.body("Earth")
 	var station_rel := (earth_body["rel"] as Vector3) - turn * OrbitFrame.earth_sector_pos()
 	var dist := station_rel.length()
@@ -661,6 +782,8 @@ func _move_ship(step: Vector3) -> void:
 
 
 func _update_far() -> void:
+	if not _in_home():
+		return
 	var dist := _station_rel().length()
 	if not _far and dist > OrbitFrame.FAR_M:
 		_far = true
@@ -714,7 +837,9 @@ func _hold_off_gates() -> void:
 func _cruise_obstacles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for e: Dictionary in _solar.bodies:
-		out.append({"pos": e["rel"], "r": float(e["r"]) * (SolarBodies.WARN_R if e["name"] == "Sun" else 1.15)})
+		out.append({"pos": e["rel"], "r": float(e["r"]) * (SolarBodies.WARN_R if e["star"] else 1.15)})
+	if not _in_home():
+		return out
 	var axis := Basis(Vector3.BACK, _sector_angle) * Vector3.BACK
 	for z: float in [-14000.0, -7000.0, 0.0, 7000.0, 14000.0]:
 		out.append({"pos": _station_rel() + axis * z, "r": STATION_AVOID_R_M})
@@ -729,7 +854,8 @@ func _update_cruise_target() -> void:
 	ship.cruise_stop_m = 0.0
 	ship.cruise_obstacles = _cruise_obstacles()
 	if wp.has("body"):
-		ship.cruise_stop_m = SolarNav.stop_distance(_solar.body(wp["body"])["r"], wp["body"] == "Sun")
+		var b := _solar.body(wp["body"])
+		ship.cruise_stop_m = SolarNav.stop_distance(b["r"], b["star"])
 		return
 	if wp.has("gate"):
 		ship.cruise_stop_m = JumpGates.STOP_M
@@ -807,6 +933,9 @@ func _add_body_waypoints() -> void:
 
 ## Step to the next target of one kind: station points, or bodies.
 func _cycle_target(bodies: bool) -> void:
+	if not bodies and not _in_home():
+		_show_toast("NO STATION IN %s — [B] FOR PLANETS AND GATES" % String(_solar.system["label"]).to_upper(), 3.0, "warn")
+		return
 	for i in range(1, waypoints.size() + 1):
 		var idx := (active_wp_idx + i) % waypoints.size()
 		if _is_far_wp(waypoints[idx]) == bodies:
@@ -1394,6 +1523,7 @@ func _physics_process(delta: float) -> void:
 	if not ship.docked:
 		_hold_off_planets()
 		_hold_off_gates()
+		_check_gate_crossings()
 		_update_far()
 	logical_ship_pos = -_station_rel()
 
@@ -1500,7 +1630,10 @@ func _update_flight_hud() -> void:
 
 	# Top-Left
 	_lbl_sector.text = _sector_label()
-	_lbl_dist_pill.text = ShibuyaLcarsUI.format_dist(st_dist)
+	if _in_home():
+		_lbl_dist_pill.text = ShibuyaLcarsUI.format_dist(st_dist)
+	else:
+		_lbl_dist_pill.text = "%.2f LY" % StarSystems.distance_ly(_stars, String(_solar.system["name"]), StarSystems.HOME)
 	_lbl_creds.text = "%s CR" % ShibuyaLcarsUI.format_int(GameState.credits)
 	_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
 	_lbl_route.text = "COURSE: %s" % GameState.selected_star.to_upper()
@@ -1643,7 +1776,7 @@ func _update_scanner(inv_ship: Basis) -> void:
 		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ShibuyaLcarsUI.format_dist(at.length())]
 		var col := ShibuyaLcarsUI.COL_EMERALD if dock else ShibuyaLcarsUI.COL_CYAN_LIGHT
 		add.call(at, "pad" if dock else "nav", ShibuyaLcarsUI.COL_YELLOW if active else col, active, tag)
-	if ship.region == StationFlightVolume.Region.SPACE:
+	if ship.region == StationFlightVolume.Region.SPACE and _in_home():
 		add.call(_station_rel(), "station", ShibuyaLcarsUI.COL_PEACH)
 	for tr in _traffic_ships:
 		var node := tr["node"] as Node3D
@@ -1672,9 +1805,10 @@ func _sector_label() -> String:
 		if radii < near_r:
 			near_r = radii
 			near_name = String(e["name"]).to_upper()
+	var sys := String(_solar.system.get("label", "Sol")).to_upper()
 	for g: Dictionary in _gates.gates:
 		if float(g["dist"]) < 50000.0:
-			return "SOL // %s GATE" % String(g["label"])
+			return "%s // %s GATE" % [sys, String(g["label"])]
 	if _far:
-		return "SOL // %s" % (near_name if near_r < 40.0 else "DEEP SPACE")
-	return "SOL // %s" % station_name
+		return "%s // %s" % [sys, near_name if near_r < 40.0 else "DEEP SPACE"]
+	return "%s // %s" % [sys, station_name]

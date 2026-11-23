@@ -55,6 +55,8 @@ static func orbit_m(body: Dictionary) -> float:
 
 
 static func radius_m(body: Dictionary) -> float:
+	if body.has("radius_m"):
+		return float(body["radius_m"])
 	return float(body["radius_e"]) * EARTH_R_M
 
 

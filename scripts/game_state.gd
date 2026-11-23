@@ -11,6 +11,7 @@ var station_name: String = "Lave Orbital"
 var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
 var jump_target_id: String = ""  # starmap id of the chosen destination, from the system map
 var jump_target_name: String = ""
+var current_system: String = "Sol"  # starmap name of the system the ship is in (see StarSystems)
 
 var cargo: Dictionary = {
 	"Food": 2,

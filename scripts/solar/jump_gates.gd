@@ -11,17 +11,15 @@ extends Node3D
 const GATE_SCENE := preload("res://assets/models/jump_gate.glb")
 const GLINT_SHADER := preload("res://shaders/planet_glint.gdshader")
 
-## Sol's gates. "star" is the name in data/starmap/stars.csv; Alpha Centauri's gate points at its A star.
-const LINKS := [
-	{"star": "Wolf 359", "label": "WOLF 359"},
-	{"star": "Rigil Kentaurus", "label": "ALPHA CENTAURI"},
-]
+## Which gates a system has comes from StarSystems.GATE_LINKS.
 ## Past Neptune (30 AU), out where the Kuiper belt thins.
 const GATE_AU := 40.0
 ## Furthest part of the model from its centre (mast tip and hub, about 210 m), with a margin.
 const GATE_R_M := 230.0
 ## The cruise autopilot stops this far out in front of the entry face.
 const STOP_M := 2500.0
+## A ship coming through from the other end appears this far out in front of the entry face, heading in.
+const ARRIVE_M := 1500.0
 ## Beyond this the model is too small to see and only the glint shows.
 const DRAW_M := 20000000.0
 const VORTEX_SPIN := 0.35  # rad/s
@@ -37,33 +35,65 @@ const SIGN_POS := Vector3(0.0, -184.0, 24.45)
 
 const OBLIQUITY_DEG := 23.4393
 
-## Each: label, star, spect, tint, pos (Vec3D, Sol frame), basis (Sol axes), rel, dist, root, vortex, glint.
+## Each: label, star (destination's starmap name), spect, ly, tint, pos (Vec3D, system frame), basis (system axes),
+## rel, dist, root, vortex, glint.
 var gates: Array[Dictionary] = []
+## The system these gates are in (starmap name).
+var system_name := StarSystems.HOME
 var _built := false
 
 
-func build(stars: Array[Dictionary] = []) -> void:
+## Build the gates of `here` (a starmap name). Safe to call once; later calls do nothing.
+func build(here: String = StarSystems.HOME, stars: Array[Dictionary] = []) -> void:
 	if _built:
 		return
 	_built = true
+	system_name = here
 	if stars.is_empty():
 		stars = StarmapData.load_stars()
-	for link: Dictionary in LINKS:
-		var star := _find_star(stars, String(link["star"]))
-		if star.is_empty():
-			push_error("jump gates: no star called %s in the starmap" % link["star"])
+	var from := StarSystems.find_star(stars, here)
+	for dest: String in StarSystems.links(here):
+		var star := StarSystems.find_star(stars, dest)
+		if star.is_empty() or from.is_empty():
+			push_error("jump gates: no star called %s in the starmap" % dest)
 			continue
-		var out_dir := sol_direction(star["pos"])
+		var line := (star["pos"] as Vector3) - (from["pos"] as Vector3)
+		var out_dir := sol_direction(line)
 		var p := out_dir * (GATE_AU * SolarBodies.AU_M)
-		var tint := star_color(String(star["spect"]))
+		var tint := StarSystems.star_color(String(star["spect"]))
 		var g := {
-			"label": String(link["label"]), "star": String(link["star"]), "spect": String(star["spect"]),
-			"ly": (star["pos"] as Vector3).length(), "tint": tint,
+			"label": StarSystems.system_label(dest).to_upper(), "star": dest, "spect": String(star["spect"]),
+			"ly": line.length(), "tint": tint,
 			"pos": Vec3D.new(p.x, p.y, p.z), "basis": gate_basis(out_dir),
 			"rel": Vector3.ZERO, "dist": INF,
 		}
 		_add_gate_nodes(g)
 		gates.append(g)
+
+
+## Throw the gates away and build those of another system.
+func rebuild(here: String, stars: Array[Dictionary] = []) -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	gates.clear()
+	_built = false
+	build(here, stars)
+
+
+## Index of the gate that leads to `dest`, or -1.
+func gate_to(dest: String) -> int:
+	for i in gates.size():
+		if String(gates[i]["star"]) == dest:
+			return i
+	return -1
+
+
+## Where a ship coming in through gate `i` appears (system frame), and the way it faces (system axes).
+func arrival(i: int) -> Dictionary:
+	var g: Dictionary = gates[i]
+	var b := g["basis"] as Basis
+	return {"pos": (g["pos"] as Vec3D).plus(b.z * ARRIVE_M), "dir": b.z}
 
 
 ## Work out where each gate is from the ship. `to_world`: Sol axes to world axes.
@@ -113,6 +143,16 @@ func to_gate_local(i: int, to_world: Basis) -> Vector3:
 	return (to_world * (g["basis"] as Basis)).transposed() * -(g["rel"] as Vector3)
 
 
+## A ship went from `before` to `after` (gate axes) and passed through the vortex: in at the entry face, out the back,
+## inside the opening where it crossed.
+static func crossed_vortex(before: Vector3, after: Vector3) -> bool:
+	if not (before.z > 0.0 and after.z <= 0.0):
+		return false
+	var t := before.z / (before.z - after.z)
+	var at := before.lerp(after, t)
+	return Vector2(at.x, at.y).length() < hex_radius(OPENING_APOTHEM_M - 3.0, rad_to_deg(atan2(at.y, at.x)))
+
+
 ## How far to push a ship at `local` (gate axes) so it is clear of the frame, along the gate's axis.
 ## Zero when it is clear: in front, behind, or inside the opening.
 static func frame_push(local: Vector3) -> Vector3:
@@ -133,7 +173,7 @@ static func hex_radius(apothem: float, a_deg: float) -> float:
 	return apothem / cos(deg_to_rad(fposmod(a_deg, 60.0) - 30.0))
 
 
-## A starmap position (light-years, equatorial: +Z to the celestial north pole) as a unit direction in the Sol frame
+## A starmap offset (light-years, equatorial: +Z to the celestial north pole) as a unit direction in the Sol frame
 ## (ecliptic, +Y north, planets at (cos L, 0, -sin L) for ecliptic longitude L).
 static func sol_direction(eq: Vector3) -> Vector3:
 	var e := deg_to_rad(OBLIQUITY_DEG)
@@ -148,33 +188,6 @@ static func sol_direction(eq: Vector3) -> Vector3:
 static func gate_basis(out_dir: Vector3) -> Basis:
 	var up := Vector3.UP if absf(out_dir.y) < 0.95 else Vector3.BACK
 	return Basis.looking_at(out_dir, up)
-
-
-## A star's colour from its spectral class.
-static func star_color(spect: String) -> Color:
-	match spect.substr(0, 1).to_upper():
-		"O":
-			return Color(0.55, 0.68, 1.0)
-		"B":
-			return Color(0.62, 0.75, 1.0)
-		"A":
-			return Color(0.85, 0.9, 1.0)
-		"F":
-			return Color(1.0, 0.95, 0.8)
-		"G":
-			return Color(1.0, 0.78, 0.35)
-		"K":
-			return Color(1.0, 0.52, 0.18)
-		"M":
-			return Color(1.0, 0.22, 0.06)
-	return Color(0.4, 0.7, 1.0)
-
-
-static func _find_star(stars: Array[Dictionary], star_name: String) -> Dictionary:
-	for s: Dictionary in stars:
-		if String(s["name"]) == star_name:
-			return s
-	return {}
 
 
 func _add_gate_nodes(g: Dictionary) -> void:

@@ -1,0 +1,184 @@
+class_name StarSystems
+extends RefCounted
+
+## What is in each star system the ship can reach, and which gates join them. Sol is SolarBodies. Other systems are
+## built from the starmap: their star (size and colour from its spectral class, or known values), any companion
+## star, and their planets, from the catalog or invented by StarSystemGen. Everything uses Sol's 1:212 scale.
+
+const HOME := "Sol"
+
+## Gates out of each system, by starmap name. A gate in one system leads to one star; the way back is the other
+## system's own gate. Add a star here (and its way back) to open a new route.
+const GATE_LINKS := {
+	"Sol": ["Wolf 359", "Rigil Kentaurus"],
+	"Wolf 359": ["Sol"],
+	"Rigil Kentaurus": ["Sol"],
+}
+
+## What a system is called, where the catalog name is not what people say.
+const SYSTEM_LABELS := {"Rigil Kentaurus": "Alpha Centauri"}
+## What a star is called on the nav list.
+const STAR_LABELS := {"Rigil Kentaurus": "Alpha Centauri A", "Toliman": "Alpha Centauri B"}
+
+## Known radii (Sun = 1). Others come from the spectral class.
+const KNOWN_RADIUS := {"Sol": 1.0, "Wolf 359": 0.144, "Rigil Kentaurus": 1.2175, "Toliman": 0.8591}
+
+## Stars that orbit a system's main star. sep_au is the mean distance (Alpha Centauri B: 11 to 35 AU).
+const COMPANIONS := {
+	"Rigil Kentaurus": [{"star": "Toliman", "sep_au": 23.4, "lon_deg": 210.0, "period_d": 29187.0}],
+}
+
+const SUN_GLOW := 2.2  # how much brighter than its texture a star is drawn
+
+
+static func system_label(star_name: String) -> String:
+	return String(SYSTEM_LABELS.get(star_name, star_name))
+
+
+static func star_label(star_name: String) -> String:
+	return String(STAR_LABELS.get(star_name, star_name))
+
+
+static func links(star_name: String) -> Array:
+	return GATE_LINKS.get(star_name, [])
+
+
+static func find_star(stars: Array[Dictionary], star_name: String) -> Dictionary:
+	for s: Dictionary in stars:
+		if String(s["name"]) == star_name:
+			return s
+	return {}
+
+
+## A star's colour from its spectral class.
+static func star_color(spect: String) -> Color:
+	match spect.substr(0, 1).to_upper():
+		"O":
+			return Color(0.55, 0.68, 1.0)
+		"B":
+			return Color(0.62, 0.75, 1.0)
+		"A":
+			return Color(0.85, 0.9, 1.0)
+		"F":
+			return Color(1.0, 0.95, 0.8)
+		"G":
+			return Color(1.0, 0.78, 0.35)
+		"K":
+			return Color(1.0, 0.52, 0.18)
+		"M":
+			return Color(1.0, 0.22, 0.06)
+	return Color(0.4, 0.7, 1.0)
+
+
+## Radius in Suns: known, else from the class (main sequence; M dwarfs shrink down the subclasses).
+static func star_radius_sun(star: Dictionary) -> float:
+	var n := String(star.get("name", ""))
+	if KNOWN_RADIUS.has(n):
+		return float(KNOWN_RADIUS[n])
+	var spect := String(star.get("spect", "G"))
+	var sub := float(spect.substr(1, 1)) if spect.length() > 1 and spect.substr(1, 1).is_valid_int() else 5.0
+	match spect.substr(0, 1).to_upper():
+		"O":
+			return 8.0
+		"B":
+			return 4.0
+		"A":
+			return 1.8
+		"F":
+			return 1.3
+		"G":
+			return 1.0
+		"K":
+			return 0.8
+		"M":
+			return maxf(0.1, 0.62 - 0.078 * sub)
+	return 1.0
+
+
+## Mass in Suns, near enough for orbital periods: on the main sequence it follows the radius.
+static func star_mass_sun(star: Dictionary) -> float:
+	return clampf(star_radius_sun(star), 0.08, 20.0)
+
+
+## Everything SolarSystem needs to draw a system. "star" is the main star's entry, "bodies" the rest in the
+## SolarBodies format (radius_m and orbit_au, period_d, lon_deg, tilt_deg, tex, kind, glint), plus "star": true for
+## companion stars.
+static func describe(star_name: String, stars: Array[Dictionary] = [], catalog: Dictionary = {}) -> Dictionary:
+	if star_name == HOME:
+		return {"name": HOME, "label": "Sol", "star": {"name": "Sun", "radius_m": SolarBodies.SUN_R_M, "tilt_deg": 7.25,
+			"color": Color(2.2, 2.0, 1.7), "glint": Color(1.0, 0.95, 0.8), "spect": "G2V"}, "bodies": SolarBodies.BODIES}
+	if stars.is_empty():
+		stars = StarmapData.load_stars()
+	if catalog.is_empty():
+		catalog = StarmapData.load_planets()
+	var star := find_star(stars, star_name)
+	if star.is_empty():
+		push_error("star systems: no star called %s" % star_name)
+		return {}
+	var tint := star_color(String(star["spect"]))
+	var main := {"name": star_label(star_name), "radius_m": star_radius_sun(star) * SolarBodies.SUN_R_M,
+		"tilt_deg": 5.0, "color": tint * SUN_GLOW, "glint": tint.lightened(0.4), "spect": String(star["spect"])}
+	var bodies: Array = []
+	for c: Dictionary in COMPANIONS.get(star_name, []):
+		var cs := find_star(stars, String(c["star"]))
+		if cs.is_empty():
+			continue
+		var ct := star_color(String(cs["spect"]))
+		bodies.append({"name": star_label(String(c["star"])), "star": true, "orbit_au": float(c["sep_au"]),
+			"radius_m": star_radius_sun(cs) * SolarBodies.SUN_R_M, "period_d": float(c["period_d"]),
+			"lon_deg": float(c["lon_deg"]), "tilt_deg": 5.0, "tex": "2k_sun.jpg", "kind": "star",
+			"color": ct * SUN_GLOW, "glint": ct.lightened(0.4)})
+	var planets := StarSystemGen.planets_for(star, catalog.get(String(star["id"]), []))
+	for p: Dictionary in planets:
+		bodies.append(planet_body(p, star, star_label(star_name)))
+	return {"name": star_name, "label": system_label(star_name), "star": main, "bodies": bodies}
+
+
+## A catalog or invented planet as a body to draw. Missing sizes and orbits are filled in from what is known.
+static func planet_body(p: Dictionary, star: Dictionary, star_shown: String) -> Dictionary:
+	var rade := float(p.get("rade", -1.0))
+	var mass := float(p.get("bmasse", -1.0))
+	if rade <= 0.0:
+		rade = clampf(pow(mass, 0.55), 0.5, 12.0) if mass > 0.0 else 1.0
+	var a := float(p.get("orbsmax_au", -1.0))
+	var period := float(p.get("period_d", -1.0))
+	var m_star := star_mass_sun(star)
+	if a <= 0.0:
+		a = pow(maxf(period, 1.0) / 365.25, 2.0 / 3.0) * pow(m_star, 1.0 / 3.0) if period > 0.0 else 0.05
+	if period <= 0.0:
+		period = 365.25 * sqrt(pow(a, 3.0) / m_star)
+	var eqt := float(p.get("eqt", -1.0))
+	var tex := "2k_mars.jpg"
+	var glint := Color(1.0, 0.6, 0.4)
+	var kind := "rock"
+	if rade >= 6.0:
+		tex = "2k_jupiter.jpg"
+		glint = Color(1.0, 0.88, 0.7)
+		kind = "gas"
+	elif rade >= 3.0:
+		tex = "2k_neptune.jpg"
+		glint = Color(0.45, 0.6, 1.0)
+		kind = "gas"
+	elif eqt > 500.0:
+		tex = "2k_mercury.jpg"
+		glint = Color(0.86, 0.8, 0.72)
+	elif eqt > 330.0:
+		tex = "2k_venus_surface.jpg"
+		glint = Color(1.0, 0.96, 0.82)
+	elif eqt > 180.0 or bool(p.get("generated", false)):
+		tex = "2k_earth_daymap.jpg"
+		glint = Color(0.55, 0.75, 1.0)
+	var planet_name := String(p["name"]).replace(String(star["name"]), star_shown)
+	var h := absi(hash(planet_name))
+	return {"name": planet_name, "orbit_au": a, "radius_e": rade, "period_d": period,
+		"lon_deg": float(h % 360), "tilt_deg": float((h / 360) % 30), "tex": tex, "kind": kind, "glint": glint,
+		"generated": bool(p.get("generated", false))}
+
+
+## Light-years between two stars.
+static func distance_ly(stars: Array[Dictionary], a: String, b: String) -> float:
+	var sa := find_star(stars, a)
+	var sb := find_star(stars, b)
+	if sa.is_empty() or sb.is_empty():
+		return 0.0
+	return (sa["pos"] as Vector3).distance_to(sb["pos"])

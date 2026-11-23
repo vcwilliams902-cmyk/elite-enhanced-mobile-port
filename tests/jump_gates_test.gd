@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Sol's jump gates: where they are, which way they face, their tints and signs, their solid frame, and a cruise out
-## to one from the station.
+## Jump gates and jumps: where Sol's gates are, which way they face, their tints and signs, their solid frame, the
+## systems at the far end, a cruise out to the Wolf 359 gate, the jump through it and back, and Alpha Centauri.
 ## Run: godot --headless --path <project> --fixed-fps 60 --script res://tests/jump_gates_test.gd
 
 var failures := 0
@@ -15,7 +15,7 @@ func _initialize() -> void:
 func _rules() -> void:
 	var gates := JumpGates.new()
 	root.add_child(gates)
-	gates.build()
+	gates.build(StarSystems.HOME)
 	_check("two gates", gates.gates.size() == 2, str(gates.gates.size()))
 	var stars := StarmapData.load_stars()
 	var neptune := SolarBodies.orbit_m(SolarBodies.find("Neptune"))
@@ -24,7 +24,7 @@ func _rules() -> void:
 		var p := g["pos"] as Vec3D
 		var at := Vector3(p.x, p.y, p.z)
 		_check("%s gate is past Neptune" % label, at.length() > neptune * 1.2, "%.1f AU" % (at.length() / SolarBodies.AU_M))
-		var star: Dictionary = JumpGates._find_star(stars, String(g["star"]))
+		var star: Dictionary = StarSystems.find_star(stars, String(g["star"]))
 		var dir := JumpGates.sol_direction(star["pos"])
 		_check("%s gate lies towards its star" % label, at.normalized().angle_to(dir) < 0.001)
 		var b := g["basis"] as Basis
@@ -38,8 +38,8 @@ func _rules() -> void:
 	_check("Wolf 359 is red, Alpha Centauri gold", (wolf["tint"] as Color).g < 0.3 and (cen["tint"] as Color).g > 0.6)
 	_check("the two gates are far apart", (wolf["pos"] as Vec3D).minus(cen["pos"]).length() > SolarBodies.AU_M * 20.0)
 	# Ecliptic latitude: Wolf 359 sits near the ecliptic, Alpha Centauri well south of it
-	var wolf_lat := rad_to_deg(asin(JumpGates.sol_direction(JumpGates._find_star(stars, "Wolf 359")["pos"]).y))
-	var cen_lat := rad_to_deg(asin(JumpGates.sol_direction(JumpGates._find_star(stars, "Rigil Kentaurus")["pos"]).y))
+	var wolf_lat := rad_to_deg(asin(JumpGates.sol_direction(StarSystems.find_star(stars, "Wolf 359")["pos"]).y))
+	var cen_lat := rad_to_deg(asin(JumpGates.sol_direction(StarSystems.find_star(stars, "Rigil Kentaurus")["pos"]).y))
 	_check("Wolf 359 lies near the ecliptic", absf(wolf_lat) < 5.0, "%.1f deg" % wolf_lat)
 	_check("Alpha Centauri lies far south", cen_lat < -35.0, "%.1f deg" % cen_lat)
 
@@ -51,6 +51,33 @@ func _rules() -> void:
 	var hit := JumpGates.frame_push(Vector3(0, 140, 10))
 	_check("into the top beam from the front pushes back out the front", is_equal_approx(hit.z, JumpGates.FRAME_HALF_DEPTH_M - 10.0))
 	_check("into a beam from behind pushes out the back", JumpGates.frame_push(Vector3(-150, 0, -6)).z < 0.0)
+
+	# Through the vortex
+	_check("in the front and out the back crosses", JumpGates.crossed_vortex(Vector3(10, -20, 4), Vector3(10, -20, -3)))
+	_check("out the back and in the front does not", not JumpGates.crossed_vortex(Vector3(0, 0, -4), Vector3(0, 0, 3)))
+	_check("past the opening does not", not JumpGates.crossed_vortex(Vector3(0, 150, 4), Vector3(0, 150, -3)))
+	_check("staying in front does not", not JumpGates.crossed_vortex(Vector3(0, 0, 9), Vector3(0, 0, 2)))
+
+	# The far ends
+	var w := StarSystems.describe("Wolf 359", stars)
+	_check("Wolf 359 is a small red star", float(w["star"]["radius_m"]) < SolarBodies.SUN_R_M * 0.2 and (w["star"]["color"] as Color).g < (w["star"]["color"] as Color).r * 0.4)
+	var a := StarSystems.describe("Rigil Kentaurus", stars)
+	_check("Alpha Centauri is called that", a["label"] == "Alpha Centauri" and a["star"]["name"] == "Alpha Centauri A")
+	var b_star := false
+	for body: Dictionary in a["bodies"]:
+		b_star = b_star or (body["name"] == "Alpha Centauri B" and bool(body.get("star", false)))
+	_check("Alpha Centauri B goes round A", b_star)
+	for sys: Dictionary in [w, a]:
+		for body: Dictionary in sys["bodies"]:
+			if not bool(body.get("star", false)):
+				_check("%s has a texture" % body["name"], ResourceLoader.exists(SolarBodies.TEX_DIR + str(body["tex"])))
+	gates.rebuild("Wolf 359", stars)
+	_check("Wolf 359 has one gate, to Sol", gates.gates.size() == 1 and gates.gate_to("Sol") == 0 and gates.gates[0]["label"] == "SOL")
+	var home_dir := JumpGates.sol_direction(-(StarSystems.find_star(stars, "Wolf 359")["pos"] as Vector3))
+	var wp := gates.gates[0]["pos"] as Vec3D
+	_check("and it lies towards Sol", Vector3(wp.x, wp.y, wp.z).normalized().angle_to(home_dir) < 0.001)
+	var arr := gates.arrival(0)
+	_check("arrivals come out in front of it, heading in", (arr["pos"] as Vec3D).minus(wp).dot(arr["dir"]) > 1000.0 and (arr["dir"] as Vector3).dot(-home_dir) > 0.99)
 	gates.queue_free()
 
 
@@ -102,17 +129,78 @@ func _flight() -> void:
 	local = pg._gates.to_gate_local(0, pg._sol_to_world)
 	_check("the frame stops a ship", local.z >= JumpGates.FRAME_HALF_DEPTH_M - 1.0, "z %.1f m" % local.z)
 
-	# Through the middle: nothing in the way
-	ship.linear_velocity = Vector3.ZERO
-	pg._move_ship(gate_to_world * (Vector3(0.0, 0.0, 60.0) - local))
-	pg._locate_ship()
-	ship.linear_velocity = gate_to_world * Vector3(0.0, 0.0, -150.0)
-	await _wait(90)
-	local = pg._gates.to_gate_local(0, pg._sol_to_world)
-	_check("a ship passes through the opening", local.z < -50.0, "z %.1f m" % local.z)
+	# Through the middle: the jump to Wolf 359
+	await _fly_through(pg, ship, 0)
+	_check("flying through the vortex starts the jump", pg._jumping)
+	await _wait(240)
+	_check("the jump is over", not pg._jumping and pg.get_node_or_null("JumpLayer") == null)
+	_check("now in Wolf 359", pg._solar.system["name"] == "Wolf 359" and GameState_current(pg) == "Wolf 359")
+	_check("its star is drawn", pg._solar.bodies[0]["name"] == "Wolf 359" and pg._solar.bodies[0]["star"])
+	var back: int = pg._gates.gate_to("Sol")
+	local = pg._gates.to_gate_local(back, pg._sol_to_world)
+	_check("came out in front of the gate home", local.z > 1000.0 and Vector2(local.x, local.y).length() < 100.0, str(local))
+	_check("heading in, away from it", ship.linear_velocity.dot(-(pg._gates.gates[back]["rel"] as Vector3)) > 0.0)
+	_check("facing the way it is going", (-ship.global_transform.basis.z).dot(ship.linear_velocity.normalized()) > 0.99)
+	_check("no station out here", not pg.sector_root.visible and pg._station_rel().length() > 1.0e11)
+	_check("the sector label says where", pg._sector_label() == "WOLF 359 // SOL GATE", pg._sector_label())
+	var targets: Array[String] = []
+	for wp2: Dictionary in pg.waypoints:
+		if pg._is_far_wp(wp2):
+			targets.append(String(wp2["short"]))
+	_check("targets are this system's", targets[0] == "WOLF 359" and targets.has("GATE SOL") and not targets.has("EARTH"), str(targets))
+	var before: int = pg.active_wp_idx
+	pg._cycle_target(false)
+	_check("no station to target", pg.active_wp_idx == before)
+	await _wait(60)
+	_check("nothing is near enough to burn", int(root.get_node("GameState").get("hull_hp")) > 0)
+
+	# And home again through Wolf 359's gate
+	await _fly_through(pg, ship, back)
+	await _wait(240)
+	_check("home in Sol", pg._solar.system["name"] == "Sol" and pg._solar.body("Earth").size() > 0)
+	local = pg._gates.to_gate_local(pg._gates.gate_to("Wolf 359"), pg._sol_to_world)
+	_check("out of Sol's Wolf 359 gate", local.z > 1000.0, str(local))
+	for i in pg.waypoints.size():
+		if pg.waypoints[i]["short"] == "SLOT":
+			pg.active_wp_idx = i
+	await _wait(2)
+	ship.autopilot = HeroShip.AutopilotMode.ORBITAL_CRUISE
+	f = 0
+	while ship.autopilot == HeroShip.AutopilotMode.ORBITAL_CRUISE and f < 400 * 60:
+		await physics_frame
+		f += 1
+	_check("cruises back to the station", pg.sector_root.visible and pg._station_rel().length() < 80000.0, "%.0f s, %.1f km" % [f / 60.0, pg._station_rel().length() / 1000.0])
+
+	# Alpha Centauri, straight there
+	pg._jump_to("Rigil Kentaurus")
+	_check("in Alpha Centauri", pg._sector_label().begins_with("ALPHA CENTAURI //"), pg._sector_label())
+	_check("both stars are drawn", pg._solar.body("Alpha Centauri B").get("star", false) == true)
+	_check("by its gate home", pg._gates.gates[pg._gates.gate_to("Sol")]["dist"] < 2000.0)
+	pg._jump_to("Sol")
+	_check("and back", pg._in_home())
 
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+## Put the ship 60 m in front of gate `i`'s vortex and fly it straight through.
+func _fly_through(pg: Node, ship: HeroShip, i: int) -> void:
+	ship.linear_velocity = Vector3.ZERO
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	var g: Dictionary = pg._gates.gates[i]
+	var to_world: Basis = pg._sol_to_world * (g["basis"] as Basis)
+	pg._move_ship(to_world * (Vector3(0.0, 0.0, 60.0) - pg._gates.to_gate_local(i, pg._sol_to_world)))
+	pg._locate_ship()
+	pg._gate_local_prev.clear()
+	ship.linear_velocity = to_world * Vector3(0.0, 0.0, -150.0)
+	var f := 0
+	while not pg._jumping and f < 120:
+		await physics_frame
+		f += 1
+
+
+func GameState_current(pg: Node) -> String:
+	return String(pg.get_node("/root/GameState").get("current_system"))
 
 
 func _wait(n: int) -> void:

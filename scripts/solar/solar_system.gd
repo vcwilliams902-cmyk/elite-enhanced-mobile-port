@@ -1,8 +1,8 @@
 class_name SolarSystem
 extends Node3D
 
-## Draws the Sol system around a ship that stays at this node's origin. Bodies keep their true size and place
-## (SolarBodies). The camera only draws so far, so a body further off is drawn as a copy that is nearer and smaller
+## Draws a star system around a ship that stays at this node's origin: Sol (SolarBodies) unless build() is given
+## another system from StarSystems.describe. Bodies keep their true size and place. The camera only draws so far, so a body further off is drawn as a copy that is nearer and smaller
 ## by the same amount, which looks exactly the same. Close up the copy and the real body are one and the same.
 
 ## Anything nearer than this is drawn where it is. Everything else ends up between here and SHELL_M.
@@ -17,9 +17,11 @@ const RING_SHADER := preload("res://shaders/planet_rings.gdshader")
 const GLINT_SHADER := preload("res://shaders/planet_glint.gdshader")
 
 var sun_radius: float = SolarBodies.SUN_R_M
-## The Sun first, then SolarBodies.BODIES in order. Each: name, r, pos (Vec3D, Sol frame), rel (Vector3 from the
-## ship, world axes, true distance), dist, and the nodes.
+## The system's star first, then its bodies in order. Each: name, star (bool), def, r, pos (Vec3D, system frame with
+## the star at the origin), rel (Vector3 from the ship, world axes, true distance), dist, and the nodes.
 var bodies: Array[Dictionary] = []
+## StarSystems.describe() of what is drawn. "name" is the starmap name ("Sol", "Wolf 359", ...).
+var system: Dictionary = {}
 var _built := false
 
 
@@ -27,22 +29,24 @@ func _ready() -> void:
 	build()
 
 
-## Build the Sun and planets. Safe to call once; later calls do nothing.
-func build() -> void:
+## Build the star and its bodies (Sol when `def` is empty). Safe to call once; later calls do nothing.
+func build(def: Dictionary = {}) -> void:
 	if _built:
 		return
 	_built = true
+	system = def if not def.is_empty() else StarSystems.describe(StarSystems.HOME)
+	var star: Dictionary = system["star"]
+	sun_radius = float(star["radius_m"])
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
 	sphere.radial_segments = 96
 	sphere.rings = 48
-	var sun_mat := StandardMaterial3D.new()
-	sun_mat.albedo_texture = load(SolarBodies.TEX_DIR + "2k_sun.jpg")
-	sun_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sun_mat.albedo_color = Color(2.2, 2.0, 1.7)
-	_add_body({"name": "Sun", "tilt_deg": 7.25, "glint": Color(1.0, 0.95, 0.8)}, sun_radius, sphere, sun_mat)
-	for b: Dictionary in SolarBodies.BODIES:
+	_add_body(star, sun_radius, sphere, _star_material(star["color"]), true)
+	for b: Dictionary in system["bodies"]:
+		if bool(b.get("star", false)):
+			_add_body(b, SolarBodies.radius_m(b), sphere, _star_material(b["color"]), true)
+			continue
 		var mat := ShaderMaterial.new()
 		mat.shader = PLANET_SHADER
 		mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + str(b["tex"])))
@@ -50,10 +54,33 @@ func build() -> void:
 	set_time_days(0.0)
 
 
+## Throw away what is drawn and build another system.
+func rebuild(def: Dictionary) -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	bodies.clear()
+	_built = false
+	build(def)
+
+
+## Name of the system's main star as it appears in `bodies` ("Sun" in Sol).
+func star_name() -> String:
+	return String(bodies[0]["name"])
+
+
+func _star_material(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(SolarBodies.TEX_DIR + "2k_sun.jpg")
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	return m
+
+
 ## Move the planets along their orbits. `days` after J2000, the same for everyone.
 func set_time_days(days: float) -> void:
 	for e: Dictionary in bodies:
-		e["pos"] = Vec3D.new() if e["name"] == "Sun" else SolarBodies.position(SolarBodies.find(e["name"]), days)
+		e["pos"] = Vec3D.new() if e == bodies[0] else SolarBodies.position(e["def"], days)
 
 
 ## Spin the bodies on their axes. Call every frame with the frame time.
@@ -85,7 +112,7 @@ func draw_view(to_world: Basis, earth_extent: float = 0.0) -> float:
 			earth_scale = s
 		var at: Vector3 = e["rel"] * s
 		(e["root"] as Node3D).transform = Transform3D(to_world.scaled(Vector3.ONE * (r * s)), at)
-		if e["name"] != "Sun":
+		if not e["star"]:
 			var p := e["pos"] as Vec3D
 			var sun_dir := (to_world * Vector3(-p.x, -p.y, -p.z)).normalized()
 			(e["mat"] as ShaderMaterial).set_shader_parameter("sun_dir", sun_dir)
@@ -125,7 +152,7 @@ static func glint_strength(disc_deg: float) -> float:
 	return 1.0 - smoothstep(GLINT_FULL_DEG, GLINT_NONE_DEG, disc_deg)
 
 
-func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material) -> void:
+func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material, is_star: bool = false) -> void:
 	var root := Node3D.new()
 	root.name = str(b["name"])
 	add_child(root)
@@ -159,7 +186,7 @@ func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material) -> void:
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(glint)
 
-	bodies.append({"name": str(b["name"]), "r": r, "rings": bool(b.get("rings", false)), "pos": Vec3D.new(),
+	bodies.append({"name": str(b["name"]), "star": is_star, "def": b, "r": r, "rings": bool(b.get("rings", false)), "pos": Vec3D.new(),
 		"rel": Vector3.ZERO, "dist": 0.0, "root": root, "spin": spin_node, "mat": mat, "ring_mat": ring_mat, "glint": glint})
 
 
