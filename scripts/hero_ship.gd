@@ -97,6 +97,9 @@ func _ready() -> void:
 	HeroShipBuilder.sync_from_game_state(ship_refs)
 	_canopy_mat = _find_canopy_material(ship_model)
 	_gear_node = ship_model.get_node_or_null("LandingGear") as Node3D
+	var audio := ShipAudio.new()
+	audio.name = "ShipAudio"
+	add_child(audio)
 	update_cameras()
 
 

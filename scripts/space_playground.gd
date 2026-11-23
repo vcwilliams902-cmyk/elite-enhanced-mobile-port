@@ -670,7 +670,7 @@ func _hold_off_planets() -> void:
 		if into < 0.0:
 			ship.linear_velocity -= out * into
 			if into < -60.0:
-				_show_toast("%s: MINIMUM ALTITUDE" % String(e["name"]).to_upper(), 2.5)
+				_show_toast("%s: MINIMUM ALTITUDE" % String(e["name"]).to_upper(), 2.5, "warn")
 		_locate_ship()
 		return
 
@@ -719,9 +719,9 @@ func _update_solar(delta: float) -> void:
 	if state != _sun_state:
 		_sun_state = state
 		if state == SunRules.Heat.WARNING:
-			_show_toast("SUN HEAT: hull temperature rising. Turn away.", SOL_HULL_BURN_TOAST_S)
+			_show_toast("SUN HEAT: hull temperature rising. Turn away.", SOL_HULL_BURN_TOAST_S, "warn")
 		elif state == SunRules.Heat.BURNING:
-			_show_toast("SUN BURN: hull is taking damage. Get out!", SOL_HULL_BURN_TOAST_S)
+			_show_toast("SUN BURN: hull is taking damage. Get out!", SOL_HULL_BURN_TOAST_S, "warn")
 	var burn := SunRules.burn_dps(dist, _solar.sun_radius) if in_space else 0.0
 	if burn > 0.0:
 		_sun_burn_acc += burn * delta
@@ -770,7 +770,7 @@ func _cycle_target(bodies: bool) -> void:
 	var text := "NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"])
 	if bodies:
 		text += "  %s — [O] CRUISE" % ShibuyaLcarsUI.format_dist(_waypoint_world(active_wp_idx).length())
-	_show_toast(text, 2.5)
+	_show_toast(text, 2.5, "select")
 
 
 func _cruise_eta() -> float:
@@ -1225,7 +1225,10 @@ func _close_ship_log() -> void:
 		walk_player.set_physics_process(true)
 
 
-func _show_toast(msg: String, duration: float = 3.5) -> void:
+## sound: the UI cue to play with it ("" for none). A repeat of the toast already showing stays quiet.
+func _show_toast(msg: String, duration: float = 3.5, sound: String = "chime") -> void:
+	if sound != "" and (msg != _toast_text or _toast_timer <= 0.0):
+		Sfx.ui(sound, -14.0 if sound == "chime" else -11.0)
 	_toast_text = msg
 	_toast_timer = duration
 
@@ -1391,7 +1394,8 @@ func _resolve_collision() -> void:
 			var dmg := clampi(roundi(impact * 0.05), 2, 16)
 			GameState.apply_hull_damage(dmg)
 			HeroShipBuilder.sync_from_game_state(ship.ship_refs)
-			_show_toast("HULL COLLISION (-%d)" % dmg, 2.5)
+			Sfx.play("impact", -2.0, randf_range(0.9, 1.05))
+			_show_toast("HULL COLLISION (-%d)" % dmg, 2.5, "warn")
 
 
 func _compute_station_clearance(rel_pos: Vector3) -> float:
