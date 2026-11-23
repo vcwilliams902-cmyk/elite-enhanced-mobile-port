@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://mahjong/mahjong_test.gd" id="1_test"]
+[ext_resource type="PackedScene" path="res://mahjong/MahjongTable.tscn" id="2_table"]
+
+[node name="MahjongTest" type="Node3D"]
+script = ExtResource("1_test")
+
+[node name="MahjongTable" parent="." instance=ExtResource("2_table")]

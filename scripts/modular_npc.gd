@@ -370,6 +370,41 @@ func play_animation(anim_name: String) -> void:
 	_anim_player.play(target)
 
 
+## Sit on a seat whose top is `seat_h` above the NPC's feet, facing +Z, hands on the table in front.
+## The rig has no sitting clip, so the legs, hips and arms are posed on the skeleton directly.
+func sit(seat_h: float = 0.48) -> void:
+	_instantiate_rig()
+	if _anim_player != null:
+		_anim_player.stop()
+	var sk := _rig_root.find_child("Skeleton3D", true, false) as Skeleton3D
+	if sk == null:
+		return
+	_pose(sk, "Hips", Vector3(0.0, seat_h + 0.10, 0.0))
+	for side in ["L", "R"]:
+		_pose(sk, "Thigh." + side, Vector3.ZERO, SIT_THIGH)
+		_pose(sk, "Shin." + side, Vector3.ZERO, -SIT_THIGH)
+		_pose(sk, "UpperArm." + side, Vector3.ZERO, SIT_ARM)
+		_pose(sk, "Forearm." + side, Vector3.ZERO, SIT_FOREARM)
+	_pose(sk, "Chest", Vector3.ZERO, -0.08)
+
+
+const SIT_THIGH := -1.5708
+const SIT_ARM := 0.5
+const SIT_FOREARM := 0.9
+
+
+## Bend one bone about its own X axis by `pitch` radians from its rest pose, and move it if `pos` is set.
+func _pose(sk: Skeleton3D, bone: String, pos: Vector3, pitch: float = 0.0) -> void:
+	var i := sk.find_bone(bone)
+	if i < 0:
+		return
+	var rest := sk.get_bone_rest(i)
+	if pos != Vector3.ZERO:
+		sk.set_bone_pose_position(i, pos)
+	if pitch != 0.0:
+		sk.set_bone_pose_rotation(i, rest.basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, pitch))
+
+
 func _resolve_anim_name(anim_name: String) -> String:
 	if _anim_player.has_animation(anim_name):
 		return anim_name
