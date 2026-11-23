@@ -28,7 +28,7 @@ const POND_ROWS_BEFORE_OVERFLOW := 2  # rows 0 and 1 hold 6, row 2 runs on
 const LIFT := 0.012
 
 @export var view_seat := 0
-@export var hand_tilt := 0.35          ## radians the viewer's hand leans back towards the camera
+@export var hand_tilt := 1.45          ## radians the viewer's hand leans back towards the camera (PI/2 = lying flat, faces up)
 ## Right end of the viewer's own melds (local X). The real corner (layout meld_x) is off-screen at 16:9.
 @export var viewer_meld_x := 0.31
 @export var interactive := true
@@ -332,7 +332,7 @@ func _lay_hand(m: int, seat: Dictionary) -> void:
 		var code: String = drawn if i == hand.size() else String(hand[i])
 		var x := x0 + tw * (i + 0.5) + (gap if i == hand.size() else 0.0)
 		var lift := LIFT if mine and i == selected else 0.0
-		var xf := mk * Transform3D(b, Vector3(x, y + lift, 0.0))
+		var xf := mk * Transform3D(b, Vector3(x, y + lift, -lift * 2.0))
 		_put(code if show_faces else "blank", xf, 1.0 if mine and i == selected else 0.0)
 		if mine:
 			_hand_xf.append(xf)
