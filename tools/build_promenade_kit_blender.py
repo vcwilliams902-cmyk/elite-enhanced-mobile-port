@@ -54,7 +54,7 @@ SPEC = {
 SKIRT_Y = -1.35        # skirt bottom, as in promenade_hub_gen.gd
 BRIDGE_W = 5.6
 DECK_TOP2 = 4.2        # terrace, skybridge and platform level above the deck
-PIER_FOOT = -3.6       # terrain is dropped 1.8 m around the hub (nagai_terrain.gd height_at)
+PIER_FOOT = -3.6       # terrain is dropped 1.8 m around the hub (station_heightmap.gd _hub_depression)
 PAD_RIM = 0.45
 SHIP_JET_Y = 21.60     # airlock height above deck, from promenade_hub_gen.gd
 
