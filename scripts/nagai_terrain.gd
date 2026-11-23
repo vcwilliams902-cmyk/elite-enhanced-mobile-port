@@ -38,6 +38,14 @@ static func _terrain_color(h: float, urban: float, u: float, z_m: float) -> Colo
 	return lin
 
 
+## A cell is lawn only when all four corners are inside a town. Skirt cells outside a town rectangle keep the wild colours.
+static func is_lawn_cell(hm: StationHeightmap, i: int, j: int) -> bool:
+	for v: float in [hm.vertex_urban(i, j), hm.vertex_urban(i + 1, j), hm.vertex_urban(i + 1, j + 1), hm.vertex_urban(i, j + 1)]:
+		if v < 0.99:
+			return false
+	return true
+
+
 static func _push_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	st.set_normal(n)
@@ -70,8 +78,7 @@ static func build(parent: Node3D, hm: StationHeightmap) -> void:
 			if hm.cut[j * StationHeightmap.U_SEGS + i] == 1:
 				continue
 			var h := 0.25 * (hm.vertex_height(i, j) + hm.vertex_height(i + 1, j) + hm.vertex_height(i + 1, j + 1) + hm.vertex_height(i, j + 1))
-			var urban := 0.25 * (hm.vertex_urban(i, j) + hm.vertex_urban(i + 1, j) + hm.vertex_urban(i + 1, j + 1) + hm.vertex_urban(i, j + 1))
-			var col := _terrain_color(h, urban, hm.u_at(i), hm.z_at(j))
+			var col := _terrain_color(h, 1.0 if is_lawn_cell(hm, i, j) else 0.0, hm.u_at(i), hm.z_at(j))
 			# The same two triangles per cell that StationHeightmap.height_at reads
 			_push_quad(st_ground, hm.vertex_pos(i, j), hm.vertex_pos(i + 1, j), hm.vertex_pos(i + 1, j + 1), hm.vertex_pos(i, j + 1), col)
 

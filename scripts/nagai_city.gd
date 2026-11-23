@@ -789,6 +789,20 @@ static func build(
 			mound_xforms.append(tree_xf)
 			mound_customs.append(Color(tree_data[t + 6], tree_data[t + 7], 0.0, 0.0))
 
+	# Suburbs: low houses on the wild land round the towns, with their own walls and roofs (visual only, so they stay
+	# under the flight box height, see FLIGHT_BOX_MIN_M)
+	var house_data: PackedFloat32Array = cover.houses
+	for k: int in cover.house_count():
+		var hh: int = k * StationCover.HOUSE_STRIDE
+		var hp: int = int(house_data[hh + 7])
+		_add_bldg_box(
+			st_bldg, radius_m,
+			house_data[hh], house_data[hh + 1], house_data[hh + 2], house_data[hh + 3],
+			house_data[hh + 4] - 0.8, house_data[hh + 4] + house_data[hh + 5],
+			0.0, house_data[hh + 6],
+			StationCover.HOUSE_PALETTE_WALL[hp], StationCover.HOUSE_PALETTE_ROOF[hp]
+		)
+
 	# Tokyo-Tower-style orange & white beacon spire landmark overlooking Promenade Bay
 	_build_tokyo_spire(st_bldg, city_halos, radius_m, prom_u + 0.085, (prom_z - 3.6) * scale_factor, 1.60 * scale_factor)
 
