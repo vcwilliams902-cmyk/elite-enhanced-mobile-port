@@ -833,20 +833,20 @@ func _refresh_terminal() -> void:
 			)
 			list.add_child(sub_lbl)
 
-			for item in GameState.prices.keys():
+			for item in Economy.COMMODITIES:
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 8)
 				var lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_WHITE, 2)
 				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "%s  (%d CR)  [IN HOLD: %d T]" % [String(item).to_upper(), GameState.prices[item], GameState.cargo[item]]
+				lbl.text = "%s  BUY %d / SELL %d CR  [IN HOLD: %d T]" % [String(item).to_upper(), GameState.buy_price(item), GameState.sell_price(item), GameState.cargo[item]]
 				row.add_child(lbl)
 
 				var buy_btn := Button.new()
 				buy_btn.text = "+1 BUY"
-				buy_btn.disabled = (not is_docked) or GameState.credits < int(GameState.prices[item]) or GameState.total_cargo() >= GameState.cargo_cap
+				buy_btn.disabled = (not is_docked) or GameState.credits < GameState.buy_price(item) or GameState.total_cargo() >= GameState.cargo_cap
 				ShibuyaLcarsUI.style_lcars_button(buy_btn, ShibuyaLcarsUI.COL_EMERALD)
 				buy_btn.pressed.connect(func() -> void:
-					GameState.credits -= int(GameState.prices[item])
+					GameState.credits -= GameState.buy_price(item)
 					GameState.cargo[item] += 1
 					_sync_ship_systems()
 					_refresh_terminal()
@@ -858,7 +858,7 @@ func _refresh_terminal() -> void:
 				sell_btn.disabled = (not is_docked) or int(GameState.cargo[item]) <= 0
 				ShibuyaLcarsUI.style_lcars_button(sell_btn, ShibuyaLcarsUI.COL_PEACH)
 				sell_btn.pressed.connect(func() -> void:
-					GameState.credits += int(GameState.prices[item])
+					GameState.credits += GameState.sell_price(item)
 					GameState.cargo[item] -= 1
 					_sync_ship_systems()
 					_refresh_terminal()

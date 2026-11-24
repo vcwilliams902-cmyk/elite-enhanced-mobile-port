@@ -71,6 +71,7 @@ var _bridge: BridgeStation   # the captain's chair, holo screen and scanner
 var _landing_hud: LandingHud
 var _windows: ShipWindows   # live view out of the interior's windows
 var _sector_angle: float = 0.0
+var combat: CombatManager = null
 var _was_docked: bool = false
 var _last_region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
 
@@ -88,6 +89,7 @@ var _gate_local_prev: Array[Vector3] = []
 var _jumping: bool = false
 var _ship_sol := Vec3D.new()         # the ship's place in the Sol frame
 var _sol_to_world := Basis.IDENTITY
+var _saved_docked: bool = false        # for noticing the moment the ship docks
 var _far: bool = false               # _ship_sol leads and the sector follows it, instead of the other way round
 var _sector_s: float = 1.0           # how much nearer and smaller the station is drawn (1 unless it is far off)
 var _sun_dir := Vector3.UP           # world, ship to Sun
@@ -148,6 +150,9 @@ func _ready() -> void:
 	_build_space_dust()
 	_build_flight_hud()
 	_build_ship_log_modal()
+	combat = CombatManager.new()
+	add_child(combat)
+	combat.setup(self, ship)
 
 	ship.station = station_ext
 	ship.dock_target = pad
@@ -164,6 +169,8 @@ func _ready() -> void:
 		GameState.spawn_in_promenade = false
 		_begin_docked()
 		_perform_transition("ship" if to_ship else "promenade", 2)
+	elif not GameState.pending_flight.is_empty():
+		_restore_flight()
 	elif GameState.resume_space_coords:
 		GameState.resume_space_coords = false
 		_set_ship_logical_pos(GameState.saved_space_pos)
@@ -593,6 +600,55 @@ func _dock_nav_name() -> Array[String]:
 	return ["PAD 0 // BERTH A-1", "PAD 0"]
 
 
+## Where the ship is, for the save file. Empty when it is docked.
+func _flight_snapshot() -> Dictionary:
+	if ship.docked:
+		return {}
+	var at := Vector3(_ship_sol.x, _ship_sol.y, _ship_sol.z) if _far else logical_ship_pos
+	return {
+		"system": GameState.current_system,
+		"far": _far,
+		"pos": SaveGame.pack_vec(at),
+		"basis": SaveGame.pack_basis(ship.global_transform.basis),
+		"speed": ship.linear_velocity.length(),
+		"wp": active_wp_idx,
+	}
+
+
+func _autosave() -> void:
+	if DisplayServer.get_name() == "headless":
+		return  # test runs must not leave a save for the next real game
+	SaveGame.save_game(GameState, _flight_snapshot())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and ship != null:
+		_autosave()
+
+
+## Put the ship back where a save left it: in its system, where it was, heading the way it was.
+func _restore_flight() -> void:
+	var f := GameState.pending_flight
+	GameState.pending_flight = {}
+	var dest := String(f.get("system", StarSystems.HOME))
+	if dest != StarSystems.HOME:
+		_jump_to(dest, true)
+	GameState.current_system = dest
+	var pos := SaveGame.unpack_vec(f.get("pos"))
+	if bool(f.get("far", false)):
+		_put_ship_at(Vec3D.new(pos.x, pos.y, pos.z))
+	else:
+		_set_ship_logical_pos(pos)
+	var basis := SaveGame.unpack_basis(f.get("basis"))
+	if basis.determinant() > 0.1:
+		ship.global_transform.basis = basis
+	active_wp_idx = clampi(int(f.get("wp", 0)), 0, maxi(0, waypoints.size() - 1))
+	ship.gear = HeroShip.FlightGear.IMPULSE
+	ship.linear_velocity = -ship.global_transform.basis.z * float(f.get("speed", 0.0))
+	ship.use_cockpit_cam = true
+	_show_toast("GAME LOADED — WELCOME BACK, PILOT", 3.5)
+
+
 ## The base Sol system. It is a child of this scene, not of SectorRoot: it draws itself around the ship.
 func _build_solar_system() -> void:
 	GameState.current_system = StarSystems.HOME  # the scene starts on the pad at home
@@ -632,8 +688,13 @@ func _check_gate_crossings() -> void:
 ## Through the vortex: the screen floods with the far star's colour, the system is swapped while it is covered, and
 ## it clears on the far side with the ship coasting out of that system's gate home.
 func _start_jump(dest: String) -> void:
-	_jumping = true
 	var here := String(_solar.system["name"])
+	var need := Economy.jump_fuel_pct(StarSystems.distance_ly(_stars, here, dest))
+	if GameState.fuel_pct < need:
+		_show_toast("NOT ENOUGH FUEL FOR %s — NEEDS %d%%, HAVE %d%%" % [StarSystems.system_label(dest).to_upper(), need, GameState.fuel_pct], 4.0, "warn")
+		return
+	GameState.fuel_pct -= need
+	_jumping = true
 	var star := StarSystems.find_star(_stars, dest)
 	var tint := StarSystems.star_color(String(star.get("spect", "G")))
 	ship.autopilot = HeroShip.AutopilotMode.MANUAL
@@ -669,12 +730,15 @@ func _start_jump(dest: String) -> void:
 
 
 ## Swap to another system and put the ship just out of its gate back to where it came from, heading in.
-func _jump_to(dest: String) -> void:
+func _jump_to(dest: String, restoring: bool = false) -> void:
 	var from := String(_solar.system["name"])
 	var def := StarSystems.describe(dest, _stars)
 	if def.is_empty():
 		return
 	GameState.current_system = dest
+	combat.clear()
+	if not restoring:
+		GameState.market_day += 1
 	_solar.rebuild(def)
 	_solar.set_time_days(OrbitFrame.FROZEN_DAY)
 	_gates.rebuild(dest, _stars)
@@ -711,6 +775,10 @@ func _jump_to(dest: String) -> void:
 	_locate_ship()
 	var where := "HOME TO SOL" if home else "ARRIVED IN %s" % String(def["label"]).to_upper()
 	_show_toast("%s — [B] TARGETS · THE GATE BACK IS BEHIND YOU" % where, 5.0, "chime")
+	if not restoring:
+		if dest != StarSystems.HOME:
+			combat.spawn_arrival_patrol()
+		_autosave()
 
 
 ## Far targets (planets, the Sun, gates) are cycled with B and only shown on the radar while picked.
@@ -1491,9 +1559,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			_exit_to_promenade()
 		KEY_J:
 			_jump_into_system()
+		KEY_R:
+			combat.lock_next()
+		KEY_F6:
+			combat.spawn_saucer(Vector3(260.0, 90.0, -1800.0))
+			_show_toast("HOSTILE SAUCER SPAWNED (TEST)", 2.0, "warn")
 
 
 func _physics_process(delta: float) -> void:
+	if ship.docked and not _saved_docked:
+		_autosave()
+	_saved_docked = ship.docked
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)
 
@@ -1528,6 +1604,7 @@ func _physics_process(delta: float) -> void:
 	logical_ship_pos = -_station_rel()
 
 	_update_region(delta)
+	combat.step(delta)
 
 	# 2. Update station clearance & autopilot target in current render coords
 	ship.station_clearance_m = _compute_station_clearance(station_ext.to_station(ship.global_position))

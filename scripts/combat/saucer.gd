@@ -1,0 +1,193 @@
+class_name Saucer
+extends Node3D
+
+## The enemy faction's ship. It lives in the system frame (inertial, metres, a Vec3D place and a Vector3 velocity)
+## so it stays put in space while the ship and the render origin move. CombatManager draws it where it belongs
+## each frame. step() is the brain: close in, then circle the target, break off now and then for a strafing run
+## with short bursts of red bolts, and run when it is nearly dead.
+##
+## Run states: approach, circle, strafe, break, flee.
+
+signal fire(muzzle_sol: Vec3D, dir_sol: Vector3)
+signal destroyed
+
+const MODEL := preload("res://assets/models/saucer.glb")
+const MAX_HP := 90.0
+const RADIUS_M := 15.0          # size for the phaser to hit and for the HUD
+const CRUISE := 250.0           # m/s
+const STRAFE_SPEED := 330.0
+const FLEE_SPEED := 420.0
+const ACCEL := 170.0            # m/s per s
+const ENGAGE_M := 750.0         # begins circling inside this
+const ORBIT_M := 420.0          # the circle's radius
+const STRAFE_END_M := 140.0     # a strafing run turns away this close
+const FIRE_RANGE_M := 1100.0
+const BOLT_SPEED := 750.0
+const AIM_SPREAD := 0.022       # radians of aim error
+const BURST_SHOTS := 3
+const SHOT_GAP_S := 0.16
+const RIM_SPIN := 1.6           # rad/s
+const MUZZLE_L := Vector3(-2.4, -0.15, -15.5)  # in the model's own frame, front is -Z, from the Blender markers
+const MUZZLE_R := Vector3(2.4, -0.15, -15.5)
+
+var sol := Vec3D.new()
+var vel := Vector3.ZERO
+var facing := Basis.IDENTITY    # orientation in the system frame
+var hp := MAX_HP
+var state: StringName = &"approach"
+var label := "SAUCER"
+var bounty := 120
+
+var _t := 0.0
+var _state_t := 0.0
+var _next_strafe := 8.0
+var _orbit_dir := 1.0
+var _weave := 0.0
+var _burst_left := 0
+var _shot_timer := 0.0
+var _burst_gap := 1.0
+var _side := false
+var _rng := RandomNumberGenerator.new()
+var _rim: Node3D = null
+var _model: Node3D = null
+
+
+func _init() -> void:
+	_rng.randomize()
+
+
+func _ready() -> void:
+	_model = MODEL.instantiate() as Node3D
+	add_child(_model)
+	_rim = _model.find_child("Saucer_Rim", true, false) as Node3D
+	_orbit_dir = 1.0 if _rng.randf() < 0.5 else -1.0
+	_weave = _rng.randf() * TAU
+	_next_strafe = _rng.randf_range(5.0, 9.0)
+
+
+func seed_rng(s: int) -> void:
+	_rng.seed = s
+	_orbit_dir = 1.0 if _rng.randf() < 0.5 else -1.0
+	_weave = _rng.randf() * TAU
+	_next_strafe = _rng.randf_range(5.0, 9.0)
+
+
+## Hit points left, 0 to 1.
+func health_ratio() -> float:
+	return clampf(hp / MAX_HP, 0.0, 1.0)
+
+
+func damage(amount: float) -> void:
+	if hp <= 0.0:
+		return
+	hp -= amount
+	if hp <= 0.0:
+		hp = 0.0
+		destroyed.emit()
+	elif hp < MAX_HP * 0.25 and state != &"flee":
+		_set_state(&"flee")
+
+
+func _set_state(s: StringName) -> void:
+	state = s
+	_state_t = 0.0
+
+
+## One tick of thinking and moving, given where the target is and how it is moving (system frame).
+func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
+	_t += delta
+	_state_t += delta
+	var rel := target_sol.minus(sol)
+	var dist := rel.length()
+	var to_target := rel / maxf(dist, 0.001)
+	var up := Vector3.UP
+	var want := Vector3.ZERO
+	var speed := CRUISE
+
+	match state:
+		&"approach":
+			want = to_target
+			if dist < ENGAGE_M:
+				_set_state(&"circle")
+		&"circle":
+			var tangent := to_target.cross(up)
+			if tangent.length() < 0.01:
+				tangent = to_target.cross(Vector3.RIGHT)
+			tangent = tangent.normalized() * _orbit_dir
+			var radial := clampf((dist - ORBIT_M) / 160.0, -1.0, 1.0)
+			want = (tangent + to_target * radial + up * sin(_t * 0.9 + _weave) * 0.35).normalized()
+			if _state_t > _next_strafe:
+				_set_state(&"strafe")
+			elif dist > ENGAGE_M * 2.5:
+				_set_state(&"approach")
+		&"strafe":
+			# straight at where the target will be, shooting
+			var lead := target_sol.minus(sol) + target_vel * clampf(dist / STRAFE_SPEED, 0.0, 3.0)
+			want = lead.normalized()
+			speed = STRAFE_SPEED
+			if dist < STRAFE_END_M or _state_t > 9.0:
+				_set_state(&"break")
+		&"break":
+			# peel off sideways and up, away from the target
+			var side := to_target.cross(up).normalized() * _orbit_dir
+			want = (-to_target * 0.6 + side * 0.7 + up * 0.5).normalized()
+			speed = STRAFE_SPEED
+			if _state_t > 3.0:
+				_orbit_dir = -_orbit_dir if _rng.randf() < 0.5 else _orbit_dir
+				_next_strafe = _rng.randf_range(6.0, 10.0)
+				_set_state(&"circle")
+		&"flee":
+			want = (-to_target + up * 0.3).normalized()
+			speed = FLEE_SPEED
+
+	vel = vel.move_toward(want * speed, ACCEL * delta)
+	sol.add(vel * delta)
+
+	# face the target, tilting into the turn a little
+	var look := to_target if state != &"flee" else vel.normalized()
+	if absf(look.dot(up)) > 0.97:
+		look = (look + Vector3.RIGHT * 0.05).normalized()
+	var bank := clampf((want - vel.normalized()).dot(look.cross(up)) * 0.6, -0.5, 0.5)
+	var tilt := Basis(look, -bank) if look.length() > 0.5 else Basis.IDENTITY
+	facing = (tilt * Basis.looking_at(look, up)).orthonormalized()
+
+	_fire_control(delta, dist, to_target, target_sol, target_vel)
+
+
+func _fire_control(delta: float, dist: float, to_target: Vector3, target_sol: Vec3D, target_vel: Vector3) -> void:
+	if state == &"flee" or dist > FIRE_RANGE_M:
+		_burst_left = 0
+		return
+	var aligned := (-facing.z).dot(to_target) > 0.96
+	if _burst_left <= 0:
+		_burst_gap -= delta
+		var wants := state == &"strafe" or (state == &"circle" and _rng.randf() < delta * 0.5)
+		if _burst_gap <= 0.0 and aligned and wants:
+			_burst_left = BURST_SHOTS
+			_shot_timer = 0.0
+		return
+	_shot_timer -= delta
+	if _shot_timer > 0.0:
+		return
+	_shot_timer = SHOT_GAP_S
+	_burst_left -= 1
+	if _burst_left <= 0:
+		_burst_gap = _rng.randf_range(1.0, 2.2)
+	var muzzle_local := MUZZLE_R if _side else MUZZLE_L
+	_side = not _side
+	var from := sol.plus(facing * muzzle_local)
+	var lead := target_sol.minus(from) + target_vel * (dist / BOLT_SPEED)
+	var dir := lead.normalized()
+	# a little aim error, so it is a dogfight and not a death ray
+	var off := Vector3(_rng.randfn(0.0, 1.0), _rng.randfn(0.0, 1.0), 0.0) * AIM_SPREAD
+	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.97 else Vector3.RIGHT)
+	dir = (b * Vector3(off.x, off.y, -1.0)).normalized()
+	fire.emit(from, dir)
+
+
+## Place the drawn model, given the system frame's turn into the world and the ship's own place.
+func place(to_world: Basis, ship_sol: Vec3D, origin: Vector3 = Vector3.ZERO) -> void:
+	position = origin + to_world * sol.minus(ship_sol)
+	basis = (to_world * facing).orthonormalized()
+	if _rim != null:
+		_rim.rotation.y = fposmod(_t * RIM_SPIN, TAU)

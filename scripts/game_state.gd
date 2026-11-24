@@ -12,6 +12,9 @@ var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
 var jump_target_id: String = ""  # starmap id of the chosen destination, from the system map
 var jump_target_name: String = ""
 var current_system: String = "Sol"  # starmap name of the system the ship is in (see StarSystems)
+var kills: int = 0  # hostile ships destroyed
+var market_day: int = 0  # moves on every jump; prices drift with it (see Economy)
+var pending_flight: Dictionary = {}  # a saved place in space, for SpacePlayground to put the ship back at
 
 var cargo: Dictionary = {
 	"Food": 2,
@@ -20,15 +23,6 @@ var cargo: Dictionary = {
 	"Computers": 0,
 	"Luxuries": 0,
 	"Artifacts": 0,
-}
-
-var prices: Dictionary = {
-	"Food": 18,
-	"Textiles": 26,
-	"Alloys": 75,
-	"Computers": 140,
-	"Luxuries": 220,
-	"Artifacts": 480,
 }
 
 var missions: Array[Dictionary] = [
@@ -65,6 +59,22 @@ var saved_space_pos: Vector3 = Vector3(4800.0, 1900.0, 20800.0)
 var saved_space_basis: Basis = Basis.IDENTITY
 var saved_space_wp_idx: int = 0
 var resume_space_coords: bool = false
+
+
+func _ready() -> void:
+	# Pick up where the player left off. Not in headless runs, so tests start from a clean ship.
+	if DisplayServer.get_name() != "headless" and SaveGame.exists():
+		SaveGame.load_game(self)
+
+
+## Price to buy a ton here, now.
+func buy_price(item: String) -> int:
+	return Economy.buy_price(current_system, item, market_day)
+
+
+## What a ton fetches here, now.
+func sell_price(item: String) -> int:
+	return Economy.sell_price(current_system, item, market_day)
 
 
 func total_cargo() -> int:
