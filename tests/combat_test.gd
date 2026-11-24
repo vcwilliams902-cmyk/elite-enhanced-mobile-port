@@ -114,6 +114,63 @@ func _fight() -> void:
 	await _wait(150)
 	_check("the blast is gone", cm._blasts.is_empty())
 
+	# An arrival patrol the pilot has not chosen must not steer the ship
+	var s_idle = cm.spawn_saucer(Vector3(900.0, 0.0, -300.0), 4)
+	s_idle.state = &"idle"
+	s_idle.vel = Vector3.ZERO
+	pg.ship.linear_velocity = Vector3.ZERO
+	var fwd_idle: Vector3 = -pg.ship.global_transform.basis.z
+	cm.assist_on = true
+	cm.pilot_locked = false
+	await _wait(120)
+	_check("an unlocked hostile does not steer the ship", pg.ship.assist_dir == Vector3.ZERO and (-pg.ship.global_transform.basis.z).angle_to(fwd_idle) < 0.02)
+	cm.clear()
+
+	# Combat assist: a still saucer well off to the side. Without assist the nose stays put. With it the ship turns
+	# onto it, closes to the standoff range and holds there.
+	var s3 = cm.spawn_saucer(Vector3(900.0, 120.0, -300.0), 2)
+	s3.state = &"idle"
+	s3.vel = Vector3.ZERO
+	s3.hp = 100000.0
+	cm.target = s3
+	cm.pilot_locked = true
+	pg.ship.linear_velocity = Vector3.ZERO
+	var fwd0: Vector3 = -pg.ship.global_transform.basis.z
+	cm.assist_on = false
+	await _wait(180)
+	_check("without assist the nose does not move", (-pg.ship.global_transform.basis.z).angle_to(fwd0) < 0.02)
+	cm.assist_on = true
+	await _wait(60 * 6)
+	var to_t: Vector3 = (s3.global_position - pg.ship.global_position).normalized()
+	var off: float = (-pg.ship.global_transform.basis.z).angle_to(to_t)
+	_check("with assist the nose finds the target", off < 0.06, "%.1f deg" % rad_to_deg(off))
+	await _wait(60 * 16)
+	var range_now: float = s3.global_position.distance_to(pg.ship.global_position)
+	_check("and the ship closes to the standoff range", range_now > 240.0 and range_now < 420.0, "%.0f m" % range_now)
+	_check("holds it, not flying through", pg.ship.linear_velocity.length() < 60.0, "%.0f m/s" % pg.ship.linear_velocity.length())
+	# the pilot's stick wins: hold a key and the assist stops dragging the nose back
+	cm.toggle_assist()
+	_check("G turns assist off", not cm.assist_on)
+	await _wait(2)
+	_check("and the ship is told so", pg.ship.assist_dir == Vector3.ZERO)
+	cm.toggle_assist()
+	cm.clear()
+	_check("clear drops assist", pg.ship.assist_dir == Vector3.ZERO)
+
+	# A live saucer, and the pilot only holds the trigger: assist keeps the nose on it, so the phasers get their shots
+	cm.clear()
+	pg.ship.linear_velocity = Vector3.ZERO
+	var live = cm.spawn_saucer(Vector3(500.0, 80.0, -2200.0), 9)
+	cm.assist_on = true
+	cm.fire_override = true
+	f = 0
+	while cm.hostiles.size() > 0 and f < 60 * 60:
+		await physics_frame
+		f += 1
+	cm.fire_override = false
+	_check("assist and the trigger alone kill a live saucer", cm.hostiles.is_empty(), "%.1f s" % (f / 60.0))
+	await _wait(60)
+
 	# Bolts hurt
 	var gs_total: int = gs.shield_hp + gs.hull_hp
 	var s2 = cm.spawn_saucer(Vector3(0.0, 0.0, -1000.0), 5)

@@ -50,6 +50,8 @@ var _side := false
 var _rng := RandomNumberGenerator.new()
 var _rim: Node3D = null
 var _model: Node3D = null
+var _beacon: MeshInstance3D = null
+var _beacon_mat: StandardMaterial3D = null
 
 
 func _init() -> void:
@@ -63,6 +65,45 @@ func _ready() -> void:
 	_orbit_dir = 1.0 if _rng.randf() < 0.5 else -1.0
 	_weave = _rng.randf() * TAU
 	_next_strafe = _rng.randf_range(5.0, 9.0)
+	_build_beacon()
+
+
+## A soft red glow that grows with distance, so a saucer far off is still a dot you can see and follow, and a red light
+## that picks it out of the dark when it is near.
+func _build_beacon() -> void:
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 64
+	tex.height = 64
+	_beacon_mat = StandardMaterial3D.new()
+	_beacon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_beacon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beacon_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_beacon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_beacon_mat.albedo_texture = tex
+	_beacon_mat.albedo_color = Color(1.0, 0.3, 0.18, 0.6)
+	_beacon_mat.disable_receive_shadows = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	_beacon = MeshInstance3D.new()
+	_beacon.mesh = quad
+	_beacon.material_override = _beacon_mat
+	_beacon.position = Vector3(0.0, 6.0, 0.0)
+	_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_beacon)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.3, 0.2)
+	light.light_energy = 2.5
+	light.omni_range = 80.0
+	light.position = Vector3(0.0, 5.0, 0.0)
+	light.shadow_enabled = false
+	add_child(light)
 
 
 func seed_rng(s: int) -> void:
@@ -191,3 +232,7 @@ func place(to_world: Basis, ship_sol: Vec3D, origin: Vector3 = Vector3.ZERO) -> 
 	basis = (to_world * facing).orthonormalized()
 	if _rim != null:
 		_rim.rotation.y = fposmod(_t * RIM_SPIN, TAU)
+	if _beacon != null:
+		var dist := position.distance_to(origin)
+		_beacon.scale = Vector3.ONE * clampf(dist * 0.014, 34.0, 500.0)
+		_beacon_mat.albedo_color.a = (0.5 + 0.22 * sin(_t * 5.0)) * clampf((dist - 120.0) / 500.0, 0.12, 1.0)

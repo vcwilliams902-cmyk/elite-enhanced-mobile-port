@@ -1561,6 +1561,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_jump_into_system()
 		KEY_R:
 			combat.lock_next()
+		KEY_G:
+			combat.toggle_assist()
 		KEY_F6:
 			combat.spawn_saucer(Vector3(260.0, 90.0, -1800.0))
 			_show_toast("HOSTILE SAUCER SPAWNED (TEST)", 2.0, "warn")

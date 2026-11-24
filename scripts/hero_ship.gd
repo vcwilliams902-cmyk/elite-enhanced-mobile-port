@@ -34,6 +34,12 @@ var seat_cam: Camera3D = null   # the pilot's eyes in the captain's chair, used 
 ## turn round the nose from the hull's own axes. Steering and strafing are given in the pilot's axes.
 var chair_frame: bool = false
 
+## Combat assist (set each frame by CombatManager; ZERO means off): the world direction to the locked target, how far
+## away it is, and how it is moving. The nose is turned onto it and the ship closes to a standoff range.
+var assist_dir: Vector3 = Vector3.ZERO
+var assist_range: float = 0.0
+var assist_target_vel: Vector3 = Vector3.ZERO
+
 var mouse_aim_enabled: bool = false
 var mouse_aim_vec: Vector2 = Vector2.ZERO
 var boost_capacitor: float = 1.0
@@ -341,8 +347,43 @@ func _physics_process(delta: float) -> void:
 		strafe_y = -strafe_y
 
 	if not _step_autopilot(delta):
+		var assisting := assist_dir != Vector3.ZERO and gear != FlightGear.SUPERCRUISE
+		if assisting:
+			var aimed := _assist_inputs(pitch_in, yaw_in)
+			pitch_in = aimed.x
+			yaw_in = aimed.y
 		_step_manual_flight(delta, pitch_in, yaw_in, roll_in, fwd_in, strafe_x, strafe_y)
+		if assisting:
+			_step_pursuit(delta, fwd_in, strafe_x, strafe_y)
 		_step_landing_assist(delta, absf(pitch_in) + absf(yaw_in) + absf(roll_in) > 0.05)
+
+
+## Steering that turns the nose onto the combat target. The pilot's own stick wins: the more they push, the less the
+## assist adds. Returns the pitch and yaw inputs to fly (x = pitch, y = yaw).
+func _assist_inputs(pitch_in: float, yaw_in: float) -> Vector2:
+	var local := global_transform.basis.inverse() * assist_dir
+	var yaw_err := atan2(local.x, -local.z)    # positive: the target is to the right
+	var pitch_err := atan2(local.y, -local.z)  # positive: the target is above
+	var weight := clampf(1.0 - maxf(absf(pitch_in), absf(yaw_in)) * 1.6, 0.0, 1.0)
+	# the stick has a response curve (see _exp_curve), so ask for the input that gives the rate wanted
+	var yaw_cmd := clampf(yaw_err * 2.4, -1.0, 1.0)
+	var pitch_cmd := clampf(pitch_err * 2.4, -1.0, 1.0)
+	yaw_cmd = signf(yaw_cmd) * pow(absf(yaw_cmd), 1.0 / 1.65)
+	pitch_cmd = signf(pitch_cmd) * pow(absf(pitch_cmd), 1.0 / 1.65)
+	return Vector2(clampf(pitch_in + pitch_cmd * weight, -1.0, 1.0), clampf(yaw_in - yaw_cmd * weight, -1.0, 1.0))
+
+
+const ASSIST_STANDOFF_M := 320.0
+const ASSIST_ACCEL := 440.0
+
+
+## Close to the standoff range and match the target's speed, unless the pilot is on the throttle or strafing.
+func _step_pursuit(delta: float, fwd_in: float, strafe_x: float, strafe_y: float) -> void:
+	if absf(fwd_in) > 0.02 or absf(strafe_x) > 0.02 or absf(strafe_y) > 0.02 or boost_active:
+		return
+	var closing := clampf((assist_range - ASSIST_STANDOFF_M) * 0.7, -120.0, 500.0)
+	var want := assist_target_vel + assist_dir * closing
+	linear_velocity = linear_velocity.move_toward(want, ASSIST_ACCEL * delta)
 
 
 ## Returns false when the ship is under manual control.

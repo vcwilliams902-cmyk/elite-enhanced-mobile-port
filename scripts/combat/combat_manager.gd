@@ -7,12 +7,14 @@ extends Node3D
 ## are kept in double precision against a running count of where the ship has gone (_here). That way they hold still in space
 ## whatever the ship does, and fights near Earth are not thrown off by the station's orbit.
 ##
-## Controls: R picks the next hostile, X or the left mouse button fires the phasers at the locked target.
+## Controls: R picks the next hostile, X or the left mouse button fires the phasers at the locked target, G turns
+## combat assist on and off. Assist turns the nose onto the target and closes to a standoff range while the pilot is
+## off the stick and throttle; the pilot's own inputs always win.
 
 const SHIP_HIT_R := 26.0               # a bolt this close to the ship's middle hits it
 const BOLT_DAMAGE := 6
 const BOLT_LIFE_S := 3.2
-const PHASER_RANGE_M := 3000.0
+const PHASER_RANGE_M := 1800.0
 const PHASER_DPS := 17.0               # each turret
 const FIRE_CONE := 0.09                # radians off the target before a turret's beam is on
 const HEAT_PER_S := 17.0
@@ -23,6 +25,7 @@ const SHIELD_REGEN_DELAY := 5.0
 const SHIELD_REGEN_PER_S := 3.0
 const ARRIVAL_PATROL_M := 2600.0
 const FAR_DESPAWN_M := 9000.0
+const ASSIST_MAX_RANGE_M := 6000.0
 
 ## Mounts on the hull, in the ship's frame (-Z is the nose): one each side at the widest part, aimed outward and
 ## ahead so each covers the forward half and its own side.
@@ -42,6 +45,9 @@ var heat := 0.0
 var overheated := false
 var fire_override := false             # tests hold the trigger with this
 var kills_this_session := 0
+var assist_on := true                  # combat assist: nose follows the target, ship closes to standoff range
+var pilot_locked := false              # the pilot chose this target (R, or by firing), so assist may fly the nose to it
+var closing_speed := 0.0               # m/s toward the target, for the HUD
 
 var _here := Vec3D.new()               # where the ship is in the render frame, summed from its own motion
 var _bolts: Array[Dictionary] = []
@@ -117,13 +123,17 @@ func spawn_saucer(offset_ship: Vector3, seed_value: int = 0) -> Saucer:
 func spawn_arrival_patrol() -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0
 	spawn_saucer(Vector3(side * 500.0, 150.0, -ARRIVAL_PATROL_M))
+	host.call("_show_toast", "HOSTILE SAUCER AHEAD — [R] LOCK · [X] PHASERS · [G] COMBAT ASSIST", 5.0, "warn")
 
 
 func clear() -> void:
+	if ship != null:
+		ship.assist_dir = Vector3.ZERO
 	for s in hostiles:
 		s.queue_free()
 	hostiles.clear()
 	target = null
+	pilot_locked = false
 	for b in _bolts:
 		(b["node"] as Node).queue_free()
 	_bolts.clear()
@@ -142,6 +152,7 @@ func lock_next() -> void:
 	order.sort_custom(func(a: Saucer, b: Saucer) -> bool: return a.sol.minus(here).length() < b.sol.minus(here).length())
 	var i := order.find(target)
 	target = order[(i + 1) % order.size()] as Saucer
+	pilot_locked = true
 	Sfx.ui("select")
 
 
@@ -160,6 +171,8 @@ func step(delta: float) -> void:
 	var to_world := _to_world()
 	_since_hit += delta
 	if not live:
+		if ship != null:
+			ship.assist_dir = Vector3.ZERO
 		_stow(delta)
 		_hud.visible = false
 		for s in hostiles:
@@ -179,7 +192,30 @@ func step(delta: float) -> void:
 	_step_bolts(delta, here, to_world)
 	_step_blasts(delta, here, to_world)
 	_step_phasers(delta, here, to_world)
+	_update_assist(here, to_world)
 	_regen_shield(delta)
+
+
+## Tell the ship where the target is, so it can turn onto it and close in.
+func _update_assist(here: Vec3D, to_world: Basis) -> void:
+	var tgt := target
+	if assist_on and pilot_locked and tgt != null and is_instance_valid(tgt) and tgt.hp > 0.0:
+		var rel_world: Vector3 = to_world * tgt.sol.minus(here)
+		var dist := rel_world.length()
+		if dist < ASSIST_MAX_RANGE_M and dist > 1.0:
+			ship.assist_dir = rel_world / dist
+			ship.assist_range = dist
+			ship.assist_target_vel = tgt.vel
+			closing_speed = -(tgt.vel - ship.linear_velocity).dot(ship.assist_dir)
+			return
+	ship.assist_dir = Vector3.ZERO
+	closing_speed = 0.0
+
+
+func toggle_assist() -> void:
+	assist_on = not assist_on
+	if host != null:
+		host.call("_show_toast", "COMBAT ASSIST %s" % ("ON — NOSE FOLLOWS THE TARGET" if assist_on else "OFF — MANUAL"), 2.0, "")
 
 
 func _nearest() -> Saucer:
@@ -207,6 +243,8 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 	var trigger := wants_fire() and not overheated
 	var any_beam := false
 	var tgt := target
+	if wants_fire() and tgt != null:
+		pilot_locked = true
 	if tgt != null and is_instance_valid(tgt) and tgt.hp > 0.0:
 		var rel_world: Vector3 = to_world * tgt.sol.minus(here)
 		var dist := rel_world.length()
@@ -313,6 +351,7 @@ func _remove_hostile(s: Saucer) -> void:
 	hostiles.erase(s)
 	if target == s:
 		target = null
+		pilot_locked = false
 	s.queue_free()
 
 

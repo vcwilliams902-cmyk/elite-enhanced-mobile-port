@@ -48,10 +48,10 @@ func paint(c: Control) -> void:
 			if is_target:
 				_edge_arrow(c, s.global_position, col)
 			continue
-		var r := 18.0 if not is_target else 30.0
+		var r := 22.0 if not is_target else 34.0
 		_corners(c, p, r, col, 2.0 if is_target else 1.4)
 		if is_target:
-			var txt := "%s  %s" % [s.label, _range_text(dist)]
+			var txt := "%s  %s  %s" % [s.label, _range_text(dist), _closing_text()]
 			c.draw_string(font, p + Vector2(-r, -r - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 			var bar := Rect2(p + Vector2(-r, r + 6.0), Vector2(r * 2.0, 5.0))
 			c.draw_rect(bar, Color(0, 0, 0, 0.55))
@@ -67,6 +67,13 @@ func paint(c: Control) -> void:
 	c.draw_rect(Rect2(bar2.position, Vector2(bar2.size.x * heat_k, bar2.size.y)), hc)
 	var label := "PHASERS OVERHEATED" if manager.overheated else ("PHASERS  [X] FIRE  [R] LOCK" if manager.target != null else "PHASERS  NO TARGET  [R] LOCK")
 	c.draw_string(font, bar2.position + Vector2(0.0, -8.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
+	var assist := "COMBAT ASSIST ON  [G]" if manager.assist_on else "COMBAT ASSIST OFF  [G]"
+	c.draw_string(font, bar2.position + Vector2(0.0, 26.0), assist, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LOCKED if manager.assist_on else Color(0.7, 0.7, 0.75))
+
+
+func _closing_text() -> String:
+	var v := manager.closing_speed
+	return "%s%d M/S" % ["+" if v >= 0.0 else "-", roundi(absf(v))] if manager.assist_on else ""
 
 
 func _range_text(dist: float) -> String:
