@@ -205,6 +205,7 @@ static func _add_block_interior(root: Node3D, far_end: float) -> bool:
 	grid.show_markers = false
 	# Floor top in the design is y = 0; sit 1.2 cm over the kit's plaza deck (matching the authored GLB's FL).
 	grid.position = Vector3(0.0, PromenadeHubGen.DECK_Y + 0.012, 0.0)
+	grid.mesh_cache_ref = BLOCK_PROMENADE_REF
 	grid.from_dict(design["grid"] as Dictionary)
 	grid.flush()
 	for child in grid.get_children():

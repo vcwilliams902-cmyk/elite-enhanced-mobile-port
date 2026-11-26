@@ -300,13 +300,14 @@ static func _add_block_hull(ship_inst: Node3D, canopy_mat: Material, alcubierre_
 		return
 	for node in ship_inst.find_children("*", "MeshInstance3D", true, false):
 		(node as MeshInstance3D).visible = false
-	for spec: Array in [["BlockHull", hull, {"pr_glass": canopy_mat}],
-			["Alcubierre_BlockDrive", drive, {"neon_drive": drive_glow_mat, "neon_coil": alcubierre_mat}]]:
+	for spec: Array in [["BlockHull", hull, {"pr_glass": canopy_mat}, BLOCK_HULL_REF],
+			["Alcubierre_BlockDrive", drive, {"neon_drive": drive_glow_mat, "neon_coil": alcubierre_mat}, BLOCK_DRIVE_REF]]:
 		var grid := BlockGrid.new()
 		grid.name = String(spec[0])
 		grid.collision_enabled = false   # the ship keeps its simple collision boxes
 		grid.show_markers = false
 		grid.material_overrides = spec[2]
+		grid.mesh_cache_ref = String(spec[3])
 		grid.from_dict((spec[1] as Dictionary)["grid"] as Dictionary)
 		grid.flush()
 		ship_inst.add_child(grid)

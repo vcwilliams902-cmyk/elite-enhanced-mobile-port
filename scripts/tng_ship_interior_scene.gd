@@ -250,6 +250,7 @@ func _add_block_interior(design: Dictionary, overrides: Dictionary) -> Node3D:
 	grid.name = "TNG_ShipModel"
 	grid.show_markers = false
 	grid.material_overrides = overrides
+	grid.mesh_cache_ref = BLOCK_INTERIOR_REF
 	grid.from_dict(design["grid"] as Dictionary)
 	grid.flush()
 	for mi in grid.find_children("*", "MeshInstance3D", true, false):

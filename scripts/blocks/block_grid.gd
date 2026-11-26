@@ -62,6 +62,10 @@ var _buckets: Dictionary = {}
 var _big_buckets: Dictionary = {}
 ## cell (Vector3i) -> brick_id, for small bricks only
 var _cells: Dictionary = {}
+## Occluder bricks only, in small buckets (OCC_BUCKET cells across): the hidden-face check looks up the bricks
+## pressed against a face here, so it reads a handful of neighbours instead of a whole 8 m bucket or every cell.
+const OCC_BUCKET := 8
+var _occ_buckets: Dictionary = {}
 ## Chunk and bucket edge in cells; fixed while the grid holds bricks (set from cell_m when it is empty).
 var _cc: int = 16
 
@@ -72,6 +76,19 @@ var _flush_queued: bool = false
 ## While a saved design is loading: no overlap checks (it was valid when saved) and no neighbour bookkeeping (every
 ## chunk is built once at the end).
 var _bulk_loading: bool = false
+
+## Mesh cache for designs that load the same every time (stock ships, the promenade): set mesh_cache_ref to the
+## design ref before the first flush and the built chunks (meshes and collision shapes as data) are kept in memory
+## and in MESH_CACHE_DIR, so the next load skips the hidden-face work. Bump MESH_CACHE_VERSION when meshing changes
+## in a way the script hashes in _mesh_cache_key() would not show (for example in another script).
+const MESH_CACHE_DIR := "user://block_cache"
+const MESH_CACHE_VERSION := 1
+var mesh_cache_ref: String = ""
+## Tests turn this off so they never write into the player's user:// folder.
+static var mesh_cache_write: bool = true
+var _mesh_cache_used: bool = false
+static var _mem_mesh_cache: Dictionary = {}
+static var _cache_sources: PackedStringArray = []
 
 static var _arrays_cache: Dictionary = {}
 static var _box_shape_cache: Dictionary = {}
@@ -250,6 +267,18 @@ func _bucket_insert(rec: Dictionary, add: bool) -> void:
 					_bucket_set(_buckets, key, id, add)
 					if big:
 						_bucket_set(_big_buckets, key, id, add)
+	if bool(rec.get("occ", false)):
+		# Occluders (plain cubes: one box) also go in the small face buckets the hidden-face check reads.
+		var f0 := _occ_bucket_of(o)
+		var f1 := _occ_bucket_of(o + sp - Vector3i.ONE)
+		for bx in range(f0.x, f1.x + 1):
+			for by in range(f0.y, f1.y + 1):
+				for bz in range(f0.z, f1.z + 1):
+					_bucket_set(_occ_buckets, Vector3i(bx, by, bz), id, add)
+
+
+static func _occ_bucket_of(cell: Vector3i) -> Vector3i:
+	return Vector3i(floori(float(cell.x) / OCC_BUCKET), floori(float(cell.y) / OCC_BUCKET), floori(float(cell.z) / OCC_BUCKET))
 
 
 static func _bucket_set(map: Dictionary, key: Vector3i, id: int, add: bool) -> void:
@@ -434,6 +463,7 @@ func clear_all() -> void:
 	bricks.clear()
 	_buckets.clear()
 	_big_buckets.clear()
+	_occ_buckets.clear()
 	_cells.clear()
 	_chunks.clear()
 	_dirty.clear()
@@ -862,9 +892,100 @@ static func _append_surfaces(src: Dictionary, xf: Transform3D, dst: Dictionary) 
 ## Rebuild every dirty chunk now (normally happens deferred, once per frame).
 func flush() -> void:
 	_flush_queued = false
+	if mesh_cache_ref != "" and not _mesh_cache_used and not _dirty.is_empty():
+		_mesh_cache_used = true
+		if _flush_from_cache():
+			return
 	for ck: Vector3i in _dirty.keys():
 		_rebuild_chunk(ck)
 	_dirty.clear()
+
+
+## The first build of a grid with `mesh_cache_ref` set: chunks come from the cache when it matches, else they are
+## built and the cache is written. True when the whole build came from the cache.
+func _flush_from_cache() -> bool:
+	var key := _mesh_cache_key()
+	var cached: Dictionary = _mem_mesh_cache.get(key, {})
+	if cached.is_empty():
+		cached = _read_mesh_cache(key)
+	if not cached.is_empty() and _cache_fits(cached):
+		_mem_mesh_cache[key] = cached
+		for ck: Vector3i in _dirty.keys():
+			_rebuild_chunk(ck, cached.get(ck, {}) as Dictionary)
+		_dirty.clear()
+		return true
+	var out: Dictionary = {}
+	for ck: Vector3i in _dirty.keys():
+		var data := _rebuild_chunk(ck)
+		if not data.is_empty():
+			out[ck] = data
+	_dirty.clear()
+	_mem_mesh_cache[key] = out
+	_write_mesh_cache(key, out)
+	return true
+
+
+## The cache holds exactly this grid's chunks (a guard on top of the key).
+func _cache_fits(cached: Dictionary) -> bool:
+	if cached.size() != _chunks.size():
+		return false
+	for ck: Vector3i in _chunks.keys():
+		if not cached.has(ck):
+			return false
+	return true
+
+
+## Key of this grid's cached build: the design files and print-cell sheets, the mesher scripts, and the settings
+## that change what is drawn. Anything else that changes a stock design's geometry must feed in here too.
+func _mesh_cache_key() -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	var parts: PackedStringArray = [mesh_cache_ref, str(MESH_CACHE_VERSION), str(cell_m), str(collision_enabled),
+		str(show_markers), str(render_modules), ",".join(PackedStringArray(skip_roles.keys()))]
+	for f: String in _mesh_cache_sources():
+		parts.append(FileAccess.get_md5(f))
+	ctx.update("|".join(parts).to_utf8_buffer())
+	return mesh_cache_ref.replace("/", "_") + "_" + ctx.finish().hex_encode()
+
+
+static func _mesh_cache_sources() -> PackedStringArray:
+	if not _cache_sources.is_empty():
+		return _cache_sources
+	var out: PackedStringArray = []
+	for script_path: String in ["res://scripts/blocks/block_grid.gd", "res://scripts/blocks/block_kit.gd",
+			"res://scripts/blocks/design_library.gd"]:
+		out.append(script_path)
+	for dir_path: String in [DesignLibrary.STOCK_DIR, "res://assets/models"]:
+		for f: String in DirAccess.get_files_at(dir_path):
+			if f.ends_with(DesignLibrary.EXT) or f.ends_with("_cells.json"):
+				out.append(dir_path.path_join(f))
+	_cache_sources = out
+	return out
+
+
+func _read_mesh_cache(key: String) -> Dictionary:
+	var path := MESH_CACHE_DIR.path_join(key + ".bin")
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var v: Variant = f.get_var()
+	return v if v is Dictionary else {}
+
+
+func _write_mesh_cache(key: String, data: Dictionary) -> void:
+	if not mesh_cache_write:
+		return
+	DirAccess.make_dir_recursive_absolute(MESH_CACHE_DIR)
+	# Older builds of the same design are stale now.
+	var prefix := mesh_cache_ref.replace("/", "_") + "_"
+	for f: String in DirAccess.get_files_at(MESH_CACHE_DIR):
+		if f.begins_with(prefix) and f.length() == prefix.length() + 32 + 4:
+			DirAccess.remove_absolute(MESH_CACHE_DIR.path_join(f))
+	var fw := FileAccess.open(MESH_CACHE_DIR.path_join(key + ".bin"), FileAccess.WRITE)
+	if fw != null:
+		fw.store_var(data)
 
 
 ## Number of chunk nodes currently built (one mesh + one body each).
@@ -909,6 +1030,7 @@ func _is_occluder_brick(id: int) -> bool:
 
 ## True when the brick's whole face in direction (axis, positive) is pressed against occluder bricks.
 ## The neighbours' footprints on that face are rectangles; the face is covered when their union covers it.
+## Neighbours come from the small occluder buckets, so a face reads only the bricks right next to it.
 func _face_covered(o: Vector3i, sp: Vector3i, axis: int, positive: bool) -> bool:
 	var lo := o
 	var hi := o + sp
@@ -919,32 +1041,47 @@ func _face_covered(o: Vector3i, sp: Vector3i, axis: int, positive: bool) -> bool
 	q_hi[axis] = layer + 1
 	var a1 := (axis + 1) % 3
 	var a2 := (axis + 2) % 3
-	if (hi[a1] - lo[a1]) * (hi[a2] - lo[a2]) <= SMALL_CELLS:
-		# Small face: every cell across it must belong to an occluder.
-		var c := Vector3i.ZERO
-		c[axis] = layer
-		for i in range(lo[a1], hi[a1]):
-			for j in range(lo[a2], hi[a2]):
-				c[a1] = i
-				c[a2] = j
-				var id := cell_owner(c)
-				if id <= 0 or not _is_occluder_brick(id):
-					return false
-		return true
-	var rects: Array = []   # [x0, x1, y0, y1] clipped to the face, in (a1, a2) cells
-	for id: int in bricks_in_box(q_lo, q_hi):
-		if not _is_occluder_brick(id):
-			continue
-		var r: Dictionary = bricks[id]
-		var ro: Vector3i = r["origin"]
-		var rh: Vector3i = ro + (r["span"] as Vector3i)
-		rects.append([maxi(ro[a1], lo[a1]), mini(rh[a1], hi[a1]), maxi(ro[a2], lo[a2]), mini(rh[a2], hi[a2])])
-	if rects.is_empty():
-		return false
-	return _rects_cover(rects, lo[a1], hi[a1], lo[a2], hi[a2])
+	var fx0: int = lo[a1]
+	var fx1: int = hi[a1]
+	var fy0: int = lo[a2]
+	var fy1: int = hi[a2]
+	var b0 := _occ_bucket_of(q_lo)
+	var b1 := _occ_bucket_of(q_hi - Vector3i.ONE)
+	var one_bucket := b0 == b1
+	var seen := {}
+	var rects: Array = []
+	var area := 0
+	for bx in range(b0.x, b1.x + 1):
+		for by in range(b0.y, b1.y + 1):
+			for bz in range(b0.z, b1.z + 1):
+				var bucket: Dictionary = _occ_buckets.get(Vector3i(bx, by, bz), {})
+				for id: int in bucket:
+					if not one_bucket:
+						if seen.has(id):
+							continue
+						seen[id] = true
+					var r: Dictionary = bricks[id]
+					var ro: Vector3i = r["origin"]
+					var rh: Vector3i = ro + (r["span"] as Vector3i)
+					if ro[axis] > layer or rh[axis] <= layer:
+						continue
+					var x0 := maxi(ro[a1], fx0)
+					var x1 := mini(rh[a1], fx1)
+					var y0 := maxi(ro[a2], fy0)
+					var y1 := mini(rh[a2], fy1)
+					if x0 >= x1 or y0 >= y1:
+						continue
+					if x0 == fx0 and x1 == fx1 and y0 == fy0 and y1 == fy1:
+						return true   # one neighbour covers the whole face
+					rects.append([x0, x1, y0, y1])
+					area += (x1 - x0) * (y1 - y0)
+	if area < (fx1 - fx0) * (fy1 - fy0):
+		return false   # not enough neighbour area to cover it, wherever it sits
+	return _rects_cover(rects, fx0, fx1, fy0, fy1)
 
 
-## Whether the union of rectangles covers [x0, x1) x [y0, y1), by cutting the face at every rectangle edge.
+## Whether the union of rectangles (already clipped to the face) covers [x0, x1) x [y0, y1): the face is cut at every
+## rectangle edge, each rectangle marks the pieces it spans, and every piece must be marked.
 static func _rects_cover(rects: Array, x0: int, x1: int, y0: int, y1: int) -> bool:
 	var xs := {x0: true, x1: true}
 	var ys := {y0: true, y1: true}
@@ -957,24 +1094,20 @@ static func _rects_cover(rects: Array, x0: int, x1: int, y0: int, y1: int) -> bo
 	var yl: Array = ys.keys()
 	xl.sort()
 	yl.sort()
-	for i in xl.size() - 1:
-		var cx0: int = xl[i]
-		var cx1: int = xl[i + 1]
-		if cx1 <= x0 or cx0 >= x1:
-			continue
-		for j in yl.size() - 1:
-			var cy0: int = yl[j]
-			var cy1: int = yl[j + 1]
-			if cy1 <= y0 or cy0 >= y1:
-				continue
-			var hit := false
-			for r: Array in rects:
-				if int(r[0]) <= cx0 and int(r[1]) >= cx1 and int(r[2]) <= cy0 and int(r[3]) >= cy1:
-					hit = true
-					break
-			if not hit:
-				return false
-	return true
+	var nx := xl.size() - 1
+	var ny := yl.size() - 1
+	var marks := PackedByteArray()
+	marks.resize(nx * ny)
+	for r: Array in rects:
+		var i0 := xl.bsearch(int(r[0]))
+		var i1 := xl.bsearch(int(r[1]))
+		var j0 := yl.bsearch(int(r[2]))
+		var j1 := yl.bsearch(int(r[3]))
+		for i in range(i0, i1):
+			var row := i * ny
+			for j in range(j0, j1):
+				marks[row + j] = 1
+	return marks.count(0) == 0
 
 
 static func _shape_arrays(shape: String, size: Vector3i, c_m: float, thick: int = 1, a_from: float = 0.0, a_to: float = 90.0) -> Array:
@@ -1015,9 +1148,11 @@ static func _slope_shape(size: Vector3) -> ConvexPolygonShape3D:
 	return s
 
 
-func _rebuild_chunk(ck: Vector3i) -> void:
+## Rebuild one chunk's node: one merged mesh and (with collision on) one body. `cached` is that chunk's entry from
+## the mesh cache ({tris, surfaces, shapes}); without it the geometry is worked out from the bricks.
+func _rebuild_chunk(ck: Vector3i, cached: Dictionary = {}) -> Dictionary:
 	if not _chunks.has(ck):
-		return
+		return {}
 	var entry: Dictionary = _chunks[ck]
 	var old: Node = entry["node"]
 	if old != null and is_instance_valid(old):
@@ -1027,16 +1162,28 @@ func _rebuild_chunk(ck: Vector3i) -> void:
 	var ids: Dictionary = entry["ids"]
 	if ids.is_empty():
 		_chunks.erase(ck)
-		return
+		return {}
+	var data := cached if not cached.is_empty() else _chunk_data(ids)
+	_make_chunk_node(ck, data)
+	return data
 
-	var root := Node3D.new()
-	root.name = "Chunk_%d_%d_%d" % [ck.x, ck.y, ck.z]
-	# mat_id -> [verts, normals, uvs]
+
+## A chunk's geometry as plain data: {tris, surfaces: mat_id -> [verts, normals, uvs], shapes: [[kind, xf, size]]}.
+func _chunk_data(ids: Dictionary) -> Dictionary:
 	var surfaces: Dictionary = {}
 	var tris := 0
 	for id: int in ids.keys():
 		tris += _append_brick_geometry(id, surfaces)
+	var shapes: Array = []
+	if collision_enabled:
+		_build_chunk_collision(ids, shapes)
+	return {"tris": tris, "surfaces": surfaces, "shapes": shapes}
 
+
+func _make_chunk_node(ck: Vector3i, data: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "Chunk_%d_%d_%d" % [ck.x, ck.y, ck.z]
+	var surfaces: Dictionary = data["surfaces"]
 	var mesh := ArrayMesh.new()
 	for mat_id: String in surfaces.keys():
 		var s: Array = surfaces[mat_id]
@@ -1055,19 +1202,19 @@ func _rebuild_chunk(ck: Vector3i) -> void:
 	mi.mesh = mesh
 	root.add_child(mi)
 
-	var boxes := 0
+	var shapes: Array = data["shapes"]
 	if collision_enabled:
 		var body := StaticBody3D.new()
 		body.name = "Body"
 		body.set_meta("block_grid", self)
 		body.set_meta("chunk", ck)
 		root.add_child(body)
-		boxes = _build_chunk_collision(ids, body)
+		_apply_shapes(body, shapes)
 
-	root.set_meta("tris", tris)
-	root.set_meta("boxes", boxes)
+	root.set_meta("tris", int(data["tris"]))
+	root.set_meta("boxes", shapes.size() if collision_enabled else 0)
 	add_child(root)
-	entry["node"] = root
+	_chunks[ck]["node"] = root
 
 
 ## Appends one brick's triangles (minus hidden faces) to the per-material arrays. Returns triangles added.
@@ -1203,7 +1350,7 @@ func _append_arrays(
 
 ## One body per chunk. Small cube bricks are greedy-merged by cell into bigger boxes; every other brick is one box
 ## (a stretched cube is already one big box).
-func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
+func _build_chunk_collision(ids: Dictionary, out: Array) -> int:
 	var solid: Dictionary = {}
 	var boxes := 0
 	for id: int in ids.keys():
@@ -1218,7 +1365,7 @@ func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
 		if shape == "design":
 			var bxf := brick_local_transform(id)
 			for box: Array in DesignLibrary.baked(String(part["design_ref"]))["boxes"]:
-				_add_box(body, bxf * (box[0] as Transform3D), box[1] as Vector3)
+				_shape_out(out, bxf * (box[0] as Transform3D), box[1] as Vector3)
 				boxes += 1
 			continue
 		var yawed := not is_zero_approx(float((rec.get("props", {}) as Dictionary).get("yaw", 0.0)))
@@ -1232,20 +1379,17 @@ func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
 		if shape == "arc" and not yawed:
 			var bxf := brick_local_transform(id)
 			for ab: Array in BlockKit.arc_collision_boxes(rec["size"] as Vector3i, cell_m, rec.get("props", {})):
-				_add_box(body, bxf * (ab[0] as Transform3D), ab[1] as Vector3)
+				_shape_out(out, bxf * (ab[0] as Transform3D), ab[1] as Vector3)
 				boxes += 1
 			continue
 		if shape == "diag" and not yawed:
 			for b: Array in rec.get("boxes", []):
-				_add_box(body, Transform3D(Basis.IDENTITY, (Vector3(b[0] as Vector3i) + Vector3(b[1] as Vector3i)) * 0.5 * cell_m),
+				_shape_out(out, Transform3D(Basis.IDENTITY, (Vector3(b[0] as Vector3i) + Vector3(b[1] as Vector3i)) * 0.5 * cell_m),
 					Vector3((b[1] as Vector3i) - (b[0] as Vector3i)) * cell_m)
 				boxes += 1
 			continue
 		if shape == "slope" or shape == "stairs":
-			var col := CollisionShape3D.new()
-			col.shape = _slope_shape(ext)
-			col.transform = brick_local_transform(id)
-			body.add_child(col)
+			out.append([1, brick_local_transform(id), ext])
 			boxes += 1
 			continue
 		var local := Transform3D.IDENTITY
@@ -1253,7 +1397,7 @@ func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
 		if shape == "plate":
 			size = Vector3(ext.x, ext.y * 0.5, ext.z)
 			local.origin = Vector3(0.0, -ext.y * 0.25, 0.0)
-		_add_box(body, brick_local_transform(id) * local, size)
+		_shape_out(out, brick_local_transform(id) * local, size)
 		boxes += 1
 
 	var keys: Array = solid.keys()
@@ -1282,7 +1426,7 @@ func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
 					used[start + Vector3i(x, y, z)] = true
 		var size := Vector3(w, h, d) * cell_m
 		var center := (Vector3(start) + Vector3(w, h, d) * 0.5) * cell_m
-		_add_box(body, Transform3D(Basis.IDENTITY, center), size)
+		_shape_out(out, Transform3D(Basis.IDENTITY, center), size)
 		boxes += 1
 	return boxes
 
@@ -1300,6 +1444,23 @@ static func _slab_free(solid: Dictionary, used: Dictionary, from: Vector3i, w: i
 		if not _row_free(solid, used, from + Vector3i(0, y, 0), w):
 			return false
 	return true
+
+
+## Collision shapes are worked out as data ([kind, transform, size]; kind 0 box, 1 slope) and added to the body
+## afterwards, so a chunk's collision can be cached with its mesh.
+static func _shape_out(out: Array, xf: Transform3D, size: Vector3) -> void:
+	out.append([0, xf, size])
+
+
+func _apply_shapes(body: StaticBody3D, shapes: Array) -> void:
+	for sh: Array in shapes:
+		if int(sh[0]) == 1:
+			var col := CollisionShape3D.new()
+			col.shape = _slope_shape(sh[2] as Vector3)
+			col.transform = sh[1] as Transform3D
+			body.add_child(col)
+		else:
+			_add_box(body, sh[1] as Transform3D, sh[2] as Vector3)
 
 
 func _add_box(body: StaticBody3D, xf: Transform3D, size: Vector3) -> void:
@@ -1526,3 +1687,74 @@ func _attach_rotor_subgrid(
 		# Place a starter 2x1x2 spinning plate centered at (-1, 0, -1) so the pilot can immediately build on it.
 		sub.place_brick(Vector3i(-1, 0, -1), "plate_2x2", "hull_slate", 0, 0, false)
 	return sub
+
+
+## The first, slow hidden-face check (cell by cell / whole-bucket scan). Kept only so tests can check the fast
+## one gives the same answer; the game never calls it.
+## The neighbours' footprints on that face are rectangles; the face is covered when their union covers it.
+func _face_covered_reference(o: Vector3i, sp: Vector3i, axis: int, positive: bool) -> bool:
+	var lo := o
+	var hi := o + sp
+	var layer := hi[axis] if positive else lo[axis] - 1
+	var q_lo := lo
+	var q_hi := hi
+	q_lo[axis] = layer
+	q_hi[axis] = layer + 1
+	var a1 := (axis + 1) % 3
+	var a2 := (axis + 2) % 3
+	if (hi[a1] - lo[a1]) * (hi[a2] - lo[a2]) <= SMALL_CELLS:
+		# Small face: every cell across it must belong to an occluder.
+		var c := Vector3i.ZERO
+		c[axis] = layer
+		for i in range(lo[a1], hi[a1]):
+			for j in range(lo[a2], hi[a2]):
+				c[a1] = i
+				c[a2] = j
+				var id := cell_owner(c)
+				if id <= 0 or not _is_occluder_brick(id):
+					return false
+		return true
+	var rects: Array = []   # [x0, x1, y0, y1] clipped to the face, in (a1, a2) cells
+	for id: int in bricks_in_box(q_lo, q_hi):
+		if not _is_occluder_brick(id):
+			continue
+		var r: Dictionary = bricks[id]
+		var ro: Vector3i = r["origin"]
+		var rh: Vector3i = ro + (r["span"] as Vector3i)
+		rects.append([maxi(ro[a1], lo[a1]), mini(rh[a1], hi[a1]), maxi(ro[a2], lo[a2]), mini(rh[a2], hi[a2])])
+	if rects.is_empty():
+		return false
+	return _rects_cover_reference(rects, lo[a1], hi[a1], lo[a2], hi[a2])
+
+
+## Whether the union of rectangles covers [x0, x1) x [y0, y1), by cutting the face at every rectangle edge.
+static func _rects_cover_reference(rects: Array, x0: int, x1: int, y0: int, y1: int) -> bool:
+	var xs := {x0: true, x1: true}
+	var ys := {y0: true, y1: true}
+	for r: Array in rects:
+		xs[int(r[0])] = true
+		xs[int(r[1])] = true
+		ys[int(r[2])] = true
+		ys[int(r[3])] = true
+	var xl: Array = xs.keys()
+	var yl: Array = ys.keys()
+	xl.sort()
+	yl.sort()
+	for i in xl.size() - 1:
+		var cx0: int = xl[i]
+		var cx1: int = xl[i + 1]
+		if cx1 <= x0 or cx0 >= x1:
+			continue
+		for j in yl.size() - 1:
+			var cy0: int = yl[j]
+			var cy1: int = yl[j + 1]
+			if cy1 <= y0 or cy0 >= y1:
+				continue
+			var hit := false
+			for r: Array in rects:
+				if int(r[0]) <= cx0 and int(r[1]) >= cx1 and int(r[2]) <= cy0 and int(r[3]) >= cy1:
+					hit = true
+					break
+			if not hit:
+				return false
+	return true
