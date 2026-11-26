@@ -221,6 +221,27 @@ const PARTS := {
 		"label": "DIAGONAL WALL", "category": "HULL", "shape": "diag",
 		"size": Vector3i(4, 4, 4), "mat": "tng_beige", "mass": 3.0,
 	},
+	# Bevelled panel: a box with chamfered edges (softer than a brick; the ship-interior look).
+	"panel": {
+		"label": "BEVELLED PANEL", "category": "HULL", "shape": "bevel",
+		"size": Vector3i(2, 2, 1), "mat": "pr_cream_lt", "mass": 1.0,
+	},
+	# Quarter-circle wall in plan: centre at the box's (-X, -Z) corner, outer radius the box, "thick" cells deep,
+	# covering "from".."to" degrees of the quarter (0 = along +X from the centre, 90 = along +Z). Four make a ring
+	# (turn them with R); a big "thick" gives a quarter disc; a narrower angle leaves an opening. Occupies only the
+	# cells it covers.
+	"arc_wall": {
+		"label": "CURVED WALL", "category": "HULL", "shape": "arc",
+		"size": Vector3i(8, 4, 8), "mat": "pr_cream_lt", "mass": 3.0, "props": {"thick": 1, "from": 0.0, "to": 90.0},
+	},
+	# Print panel (Brickadia "prints"): its front (+Z) face shows one named cell of the promenade's authored texture
+	# sheets: "screen" (signs, departure boards, glow strips) or "detail" (lockers, vents, posters). Stretch it to the
+	# cell's shape; P picks the sheet and cell.
+	"print_panel": {
+		"label": "PRINT PANEL", "category": "DECOR", "shape": "cube",
+		"size": Vector3i(8, 1, 1), "mat": "pr_black", "mass": 0.3,
+		"print": true, "props": {"sheet": "screen", "cell": "sign_lounge"},
+	},
 	"light_panel": {
 		"label": "LIGHT PANEL", "category": "FUNCTION", "shape": "plate",
 		"size": Vector3i(2, 1, 2), "mat": "glow_light", "mass": 0.5,
@@ -262,7 +283,7 @@ const PART_ORDER := [
 	"brick_1x1", "brick_2x1", "plate_2x2", "beam_4x1",
 	"slope_1x1", "slope_2x1", "corner_1x1", "inv_corner_1x1", "truss_2x1",
 	"wall_2x4", "lcars_console", "window_2x2", "pillar_1x2",
-	"thruster", "turret_mount", "docking_pad", "rotor", "wall_diag",
+	"thruster", "turret_mount", "docking_pad", "rotor", "wall_diag", "panel", "arc_wall", "print_panel",
 	"light_panel", "sign_panel", "seat", "terminal", "door", "spawn",
 ]
 
@@ -357,11 +378,145 @@ const MODULES := {
 		"size_m": Vector3(130.0, 328.0, 112.0), "center_m": Vector3(0.0, 4.0, 0.0), "scale": 100.0,
 		"mass": 5000000.0, "role": "station_core", "cost": {"alloy": 200000, "silicate": 50000, "crystal": 10000},
 	},
+	"prop_stool": {
+		"label": "BAR STOOL", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_stool.glb",
+		"size_m": Vector3(0.4, 0.75, 0.4), "center_m": Vector3(0.0, 0.37, 0.0), "scale": 1.0,
+		"mass": 4.0, "role": "prop", "seats": [Vector3(0, 0.75, 0)], "cost": {"alloy": 2, "silicate": 2, "crystal": 0},
+	},
+	"prop_cafe_chair": {
+		"label": "CAFE CHAIR", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_cafe_chair.glb",
+		"size_m": Vector3(0.44, 0.87, 0.44), "center_m": Vector3(0.0, 0.43, 0.01), "scale": 1.0,
+		"mass": 5.0, "role": "prop", "seats": [Vector3(0, 0.47, 0)], "cost": {"alloy": 2, "silicate": 2, "crystal": 0},
+	},
+	"prop_cafe_chair_mustard": {
+		"label": "CAFE CHAIR (MUSTARD)", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_cafe_chair_mustard.glb",
+		"size_m": Vector3(0.44, 0.87, 0.44), "center_m": Vector3(0.0, 0.43, 0.01), "scale": 1.0,
+		"mass": 5.0, "role": "prop", "seats": [Vector3(0, 0.47, 0)], "cost": {"alloy": 2, "silicate": 2, "crystal": 0},
+	},
+	"prop_cafe_table": {
+		"label": "CAFE TABLE", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_cafe_table.glb",
+		"size_m": Vector3(0.84, 0.77, 0.8), "center_m": Vector3(0.0, 0.38, 0.0), "scale": 1.0,
+		"mass": 8.0, "role": "prop", "seats": [], "cost": {"alloy": 4, "silicate": 2, "crystal": 0},
+	},
+	"prop_cafe_set": {
+		"label": "CAFE SET (TABLE + 4)", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_cafe_set.glb",
+		"size_m": Vector3(1.76, 0.87, 1.69), "center_m": Vector3(0.01, 0.43, 0.0), "scale": 1.0,
+		"mass": 28.0, "role": "prop", "seats": [Vector3(0.55, 0.47, 0.55), Vector3(-0.55, 0.47, 0.55), Vector3(-0.55, 0.47, -0.55), Vector3(0.55, 0.47, -0.55)], "cost": {"alloy": 14, "silicate": 2, "crystal": 0},
+	},
+	"prop_pendant": {
+		"label": "PENDANT LAMP", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_pendant.glb",
+		"size_m": Vector3(0.6, 1.4, 0.6), "center_m": Vector3(0.0, 0.7, 0.0), "scale": 1.0,
+		"mass": 2.0, "role": "prop", "seats": [], "cost": {"alloy": 1, "silicate": 2, "crystal": 0},
+	},
+	"prop_palm": {
+		"label": "PALM", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_palm.glb",
+		"size_m": Vector3(0.8, 6.1, 0.8), "center_m": Vector3(0.0, 3.05, 0.0), "scale": 1.0,
+		"mass": 60.0, "role": "prop", "seats": [], "cost": {"alloy": 30, "silicate": 2, "crystal": 0},
+	},
+	"prop_palm_planter": {
+		"label": "PALM PLANTER + BENCH", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_palm_planter.glb",
+		"size_m": Vector3(3.4, 5.6, 3.4), "center_m": Vector3(0.0, 2.8, 0.0), "scale": 1.0,
+		"mass": 180.0, "role": "prop", "seats": [], "cost": {"alloy": 90, "silicate": 2, "crystal": 0},
+	},
+	"prop_vines": {
+		"label": "HANGING VINES", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_vines.glb",
+		"size_m": Vector3(2.12, 1.35, 0.1), "center_m": Vector3(-0.07, -0.67, -0.03), "scale": 1.0,
+		"mass": 2.0, "role": "prop", "seats": [], "cost": {"alloy": 1, "silicate": 2, "crystal": 0},
+	},
+	"prop_shop_shelf": {
+		"label": "SHOP SHELF", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_shop_shelf.glb",
+		"size_m": Vector3(1.64, 2.0, 0.45), "center_m": Vector3(0.02, 1.0, -0.22), "scale": 1.0,
+		"mass": 30.0, "role": "prop", "seats": [], "cost": {"alloy": 15, "silicate": 2, "crystal": 0},
+	},
+	"prop_departures": {
+		"label": "DEPARTURES BOARD", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_departures.glb",
+		"size_m": Vector3(1.19, 1.65, 0.4), "center_m": Vector3(0.0, 0.82, 0.0), "scale": 1.0,
+		"mass": 25.0, "role": "prop", "seats": [], "cost": {"alloy": 12, "silicate": 2, "crystal": 0},
+	},
+	"prop_lounge_chair": {
+		"label": "LOUNGE CHAIR", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_lounge_chair.glb",
+		"size_m": Vector3(0.74, 1.38, 0.55), "center_m": Vector3(0.0, 0.69, 0.02), "scale": 1.0,
+		"mass": 18.0, "role": "prop", "seats": [Vector3(0, 0.45, 0.05)], "cost": {"alloy": 9, "silicate": 2, "crystal": 0},
+	},
+	"prop_potted_plant": {
+		"label": "POTTED PLANT", "category": "PROP", "shape": "module", "remap": "promenade",
+		"scene": "res://assets/models/props/prop_potted_plant.glb",
+		"size_m": Vector3(0.82, 0.94, 0.69), "center_m": Vector3(-0.02, 0.47, 0.07), "scale": 1.0,
+		"mass": 8.0, "role": "prop", "seats": [], "cost": {"alloy": 4, "silicate": 2, "crystal": 0},
+	},
 }
+
+## Authored promenade props (tools/build_promenade_props_blender.py, the "prop_*" modules above): the same furniture,
+## plants and screens as the enclosed promenade, placed whole and snapped to the grid. Their footprint can be smaller
+## than the model (a palm's is its trunk; the fronds overhang). They face Godot -Z. "seats" are sitting spots.
+static var _prom_mats: Dictionary = {}
+
+
+## The game's look for the promenade's exported materials (as PromenadeKit._add_interior does): the atlas texture
+## from the glb, soft shading from its baked vertex colours, through the PS2 shader. null for other materials.
+static func promenade_material(mname: String, orig: Material) -> Material:
+	if _prom_mats.has(mname):
+		return _prom_mats[mname]
+	var tint := Color(0.20, 0.28, 0.56)
+	var m: Material = null
+	match mname:
+		"PR_Paint", "PR_Detail":
+			m = PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, tint, true)
+		"PR_Gloss":
+			m = PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, tint, true, 0.0, 0.30)
+		"PR_Screen":
+			m = PS2MaterialLib.make_material(Color(0.35, 0.35, 0.35), null, Vector2.ONE, Color.WHITE, 1.05, tint, false, 1.0)
+		"PR_Wood":
+			var wood := PS2TextureGen.make_tng_wood_grain_texture(Color(0.52, 0.32, 0.18), Color(0.32, 0.18, 0.09), Color(0.68, 0.45, 0.27), 128)
+			m = PS2MaterialLib.make_material(Color.WHITE, wood, Vector2(2.0, 2.0), Color.BLACK, 0.0, tint, true, 0.0, 0.12)
+		"PR_Glass":
+			var g := ShaderMaterial.new()
+			g.shader = preload("res://shaders/ship_canopy_glass.gdshader")
+			g.set_shader_parameter("tint_color", Color(0.30, 0.66, 0.88))
+			g.set_shader_parameter("base_alpha", 0.10)
+			g.set_shader_parameter("fresnel_alpha", 0.36)
+			g.set_shader_parameter("glint_strength", 0.40)
+			m = g
+	if m is ShaderMaterial and mname != "PR_Wood" and mname != "PR_Glass" and orig is BaseMaterial3D:
+		var t := (orig as BaseMaterial3D).albedo_texture
+		if t != null:
+			(m as ShaderMaterial).set_shader_parameter("albedo_tex", t)
+			(m as ShaderMaterial).set_shader_parameter("use_texture", true)
+	if m != null:
+		_prom_mats[mname] = m
+	return m
+
+
+## Gives every mesh under `node` the game's promenade materials.
+static func remap_promenade(node: Node) -> void:
+	for n in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for si in mi.mesh.get_surface_count():
+			var orig := mi.get_active_material(si)
+			var pm := promenade_material(orig.resource_name if orig != null else "", orig)
+			if pm != null:
+				mi.set_surface_override_material(si, pm)
+
 
 const MODULE_ORDER := [
 	"mod_ship_decks", "mod_hero_ship", "mod_konbini", "mod_lounge",
 	"mod_starport_hub", "mod_jump_gate", "mod_coriolis", "mod_oneill_hull",
+	"prop_stool", "prop_cafe_chair", "prop_cafe_chair_mustard", "prop_cafe_table", "prop_cafe_set", "prop_pendant", "prop_palm", "prop_palm_planter", "prop_vines", "prop_shop_shelf", "prop_departures", "prop_lounge_chair", "prop_potted_plant"
 ]
 
 static var _mat_cache: Dictionary = {}
@@ -417,13 +572,114 @@ static func part_cells(part: Dictionary, cell_m: float) -> Vector3i:
 	)
 
 
+## The promenade / ship-interior palette (assets/models/promenade_interior_PromenadePalette.png, sampled), as flat
+## seamless paints "pr_<name>", plus neon strips and a ceiling light. This is the look of the authored interiors.
+const PALETTE := {
+	"cream_lt": "ece4d2", "cream": "cec0a4", "terrazzo": "e2dbcc", "terrazzo_dk": "c4baaa", "sand": "e8d4ac",
+	"white": "d6dce0", "wall": "bec7cf", "steel": "808c9a", "steel_lt": "acb6c2", "graphite": "343e4e",
+	"black": "161b25", "navy": "243e68", "solar": "1e3056", "teal": "266c92", "teal_lt": "3e94ba",
+	"lounge_floor": "225c7c", "pool": "34a8d0", "sky": "76bae8", "mint": "92d2ba", "salmon": "ec927c",
+	"peach": "f6c29c", "coral": "e6685c", "pink": "ec70a4", "lilac": "b8a8dc", "plum": "462c54",
+	"plum_lt": "704a74", "burgundy": "74242e", "red": "b0302a", "orange": "de7028", "mustard": "c49438",
+	"sun": "f4cc5c", "brass": "be9650", "black2": "222936", "walnut": "804e2c", "walnut_dk": "40281b", "trunk": "947250",
+	"leaf": "488e4e", "palm": "3e8a58",
+}
+const NEON := {"cyan": "4fe0ff", "pink": "ff6fb0", "warm": "ffe2b0", "amber": "ffaa40", "white": "f2f6ff"}
+
+static var _palette_defs: Dictionary = {}
+
+
+static func _palette_def(mat_id: String) -> Dictionary:
+	if _palette_defs.is_empty():
+		for k: String in PALETTE.keys():
+			var c := Color(String(PALETTE[k]))
+			_palette_defs["pr_" + k] = {"label": k.to_upper().replace("_", " "), "color": c, "seam": c, "rivet": c,
+				"pattern": "solid", "resource": "alloy", "cost_per_cell": 1}
+		for k: String in NEON.keys():
+			var n := Color(String(NEON[k]))
+			_palette_defs["neon_" + k] = {"label": "NEON " + k.to_upper(), "color": n, "seam": n, "rivet": n,
+				"pattern": "solid", "emission": n, "emission_energy": 2.4, "resource": "crystal", "cost_per_cell": 1}
+		_palette_defs["pr_glass"] = {"label": "CLEAR GLASS", "color": Color(0.78, 0.90, 0.97), "seam": Color(0.7, 0.85, 0.95),
+			"rivet": Color(1, 1, 1), "pattern": "solid", "glass": 0.35, "emission": Color(0.25, 0.35, 0.42),
+			"emission_energy": 0.15, "resource": "silicate", "cost_per_cell": 1}
+		_palette_defs["pr_ceiling_light"] = {"label": "CEILING LIGHT", "color": Color("fff4dc"), "seam": Color("fff4dc"),
+			"rivet": Color("fff4dc"), "pattern": "solid", "emission": Color("fff0d0"), "emission_energy": 1.8,
+			"resource": "silicate", "cost_per_cell": 1}
+	return _palette_defs.get(mat_id, {})
+
+
+## The authored texture sheets print panels show, and their named cells (pixel rects) from the promenade build.
+const PRINT_SHEETS := {
+	"screen": "res://assets/models/promenade_interior_PromenadeSigns.png",
+	"detail": "res://assets/models/promenade_interior_PromenadeDetail.png",
+}
+const PRINT_SHEET_SIZE := {"screen": Vector2(2048, 1024), "detail": Vector2(512, 512)}
+const PRINT_CELLS_PATH := "res://assets/models/promenade_interior_cells.json"
+static var _print_cells: Dictionary = {}
+
+
+## Named cells of a sheet: name -> [x, y, w, h] in pixels.
+static func print_cells(sheet: String) -> Dictionary:
+	if _print_cells.is_empty():
+		var f := FileAccess.open(PRINT_CELLS_PATH, FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				_print_cells = parsed
+	return _print_cells.get(sheet, {})
+
+
+## A cell's rectangle in UV space (0..1), or the whole sheet if the name is unknown.
+static func print_uv(sheet: String, cell: String) -> Rect2:
+	var r: Variant = print_cells(sheet).get(cell, null)
+	if not r is Array:
+		return Rect2(0, 0, 1, 1)
+	var sz: Vector2 = PRINT_SHEET_SIZE.get(sheet, Vector2(2048, 1024))
+	return Rect2(float(r[0]) / sz.x, float(r[1]) / sz.y, float(r[2]) / sz.x, float(r[3]) / sz.y)
+
+
+## Every paint: the kit's own, then the palette, neon, clear glass and ceiling light.
+static func all_material_ids() -> Array:
+	_palette_def("")
+	var ids: Array = MATERIAL_ORDER.duplicate()
+	for k: String in PALETTE.keys():
+		ids.append("pr_" + k)
+	for k: String in NEON.keys():
+		ids.append("neon_" + k)
+	ids.append_array(["pr_glass", "pr_ceiling_light"])
+	return ids
+
+
 static func get_material_def(mat_id: String) -> Dictionary:
-	return MATERIALS.get(mat_id, MATERIALS["hull_white"])
+	if MATERIALS.has(mat_id):
+		return MATERIALS[mat_id]
+	var p := _palette_def(mat_id)
+	return p if not p.is_empty() else MATERIALS["hull_white"]
 
 
-static func get_material(mat_id: String) -> ShaderMaterial:
+static func get_material(mat_id: String) -> ShaderMaterial:  # pr_glass is the see-through canopy glass shader
 	if _mat_cache.has(mat_id):
 		return _mat_cache[mat_id] as ShaderMaterial
+	if mat_id == "pr_glass":
+		# Clear glass, as the authored promenade draws its glass in the game (see-through, fresnel edges)
+		var gl := ShaderMaterial.new()
+		gl.shader = preload("res://shaders/ship_canopy_glass.gdshader")
+		gl.set_shader_parameter("tint_color", Color(0.30, 0.66, 0.88))
+		gl.set_shader_parameter("base_alpha", 0.10)
+		gl.set_shader_parameter("fresnel_alpha", 0.36)
+		gl.set_shader_parameter("glint_strength", 0.40)
+		_mat_cache[mat_id] = gl
+		return gl
+	if mat_id.begins_with("print_"):
+		var sheet := mat_id.trim_prefix("print_")
+		var tex := load(String(PRINT_SHEETS.get(sheet, PRINT_SHEETS["screen"]))) as Texture2D
+		var pm: ShaderMaterial
+		if sheet == "screen":   # screens and signs glow from their own pixels, like PR_Screen in the promenade
+			pm = PS2MaterialLib.make_material(Color(0.55, 0.55, 0.55), tex, Vector2.ONE, Color.WHITE, 1.0, Color(0.20, 0.28, 0.56), false, 1.0)
+		else:
+			pm = PS2MaterialLib.make_material(Color.WHITE, tex)
+		_mat_cache[mat_id] = pm
+		return pm
 	var d := get_material_def(mat_id)
 	var base: Color = d["color"]
 	var seam: Color = d["seam"]
@@ -492,8 +748,9 @@ static func _make_lcars_texture(bg: Color, amber: Color, blue: Color) -> ImageTe
 ## Build or retrieve a cached mesh for (shape, size_cells, cell_m) centered on the brick's local bounding box.
 ## Local bounds are [-half, +half] where half = Vector3(size_cells) * cell_m * 0.5.
 ## UVs are normalized in cell units so panel seams scale proportionally across 0.5 m, 2.5 m, and 25 m grids.
-static func get_shape_mesh(shape: String, size_cells: Vector3i, cell_m: float = CELL_M) -> ArrayMesh:
-	var key := "%s|%d,%d,%d|%.3f" % [shape, size_cells.x, size_cells.y, size_cells.z, cell_m]
+static func get_shape_mesh(shape: String, size_cells: Vector3i, cell_m: float = CELL_M, thick: int = 1,
+		a_from: float = 0.0, a_to: float = 90.0) -> ArrayMesh:
+	var key := "%s|%d,%d,%d|%.3f|%d|%.2f|%.2f" % [shape, size_cells.x, size_cells.y, size_cells.z, cell_m, thick, a_from, a_to]
 	if _mesh_cache.has(key):
 		return _mesh_cache[key] as ArrayMesh
 	var ext := Vector3(size_cells) * cell_m
@@ -516,6 +773,10 @@ static func get_shape_mesh(shape: String, size_cells: Vector3i, cell_m: float = 
 			mesh = _build_cylinder_mesh(ext, uv_scale)
 		"diag":
 			mesh = _build_diag_mesh(ext, cell_m, uv_scale)
+		"bevel":
+			mesh = _build_bevel_mesh(ext, minf(0.06, minf(cell_m * 0.15, minf(ext.x, minf(ext.y, ext.z)) * 0.2)), uv_scale)
+		"arc":
+			mesh = _build_arc_mesh(ext, float(maxi(1, thick)) * cell_m, uv_scale, deg_to_rad(a_from), deg_to_rad(a_to))
 		_:
 			mesh = _build_box_mesh(ext, Vector3.ZERO, uv_scale)
 	_mesh_cache[key] = mesh
@@ -691,6 +952,293 @@ static func _build_diag_mesh(ext: Vector3, a_m: float, uv_scale: float = 1.0) ->
 	return st.commit()
 
 
+## Adds a planar polygon (convex, listed in order) turned to face away from the origin, or toward `want` if given.
+static func _add_poly_facing(st: SurfaceTool, pts: Array, want: Vector3, uv_scale: float) -> void:
+	var a: Vector3 = pts[0]
+	var n := ((pts[1] as Vector3) - a).cross((pts[2] as Vector3) - a)
+	if n.length_squared() < 1e-12 and pts.size() > 3:
+		n = ((pts[2] as Vector3) - a).cross((pts[3] as Vector3) - a)
+	var p := pts.duplicate()
+	if n.dot(want) < 0.0:
+		p.reverse()
+	for i in range(1, p.size() - 1):
+		_add_tri(st, p[0], p[i], p[i + 1], uv_scale)
+
+
+## A box with chamfered edges `c` wide: six inset faces, twelve edge strips, eight corner triangles.
+static func _build_bevel_mesh(ext: Vector3, c: float, uv_scale: float = 1.0) -> ArrayMesh:
+	var h := ext * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# p(sx, sy, sz, k): the corner (sx, sy, sz) pulled in by c on every axis but k
+	var p := func(sx: float, sy: float, sz: float, k: int) -> Vector3:
+		var v := Vector3(sx * (h.x - c), sy * (h.y - c), sz * (h.z - c))
+		v[k] = [sx, sy, sz][k] * h[k]
+		return v
+	for k in 3:
+		var a1 := (k + 1) % 3
+		var a2 := (k + 2) % 3
+		for s: float in [-1.0, 1.0]:
+			var face: Array = []
+			for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var sv := Vector3.ZERO
+				sv[k] = s
+				sv[a1] = q.x
+				sv[a2] = q.y
+				face.append(p.call(sv.x, sv.y, sv.z, k))
+			var want := Vector3.ZERO
+			want[k] = s
+			_add_poly_facing(st, face, want, uv_scale)
+	# Edge strips: along axis e, between the faces of the other two axes
+	for e in 3:
+		var b1 := (e + 1) % 3
+		var b2 := (e + 2) % 3
+		for s1: float in [-1.0, 1.0]:
+			for s2: float in [-1.0, 1.0]:
+				var quad: Array = []
+				for se: float in [-1.0, 1.0]:
+					var sv := Vector3.ZERO
+					sv[e] = se
+					sv[b1] = s1
+					sv[b2] = s2
+					quad.append(p.call(sv.x, sv.y, sv.z, b1))
+				for se: float in [1.0, -1.0]:
+					var sv2 := Vector3.ZERO
+					sv2[e] = se
+					sv2[b1] = s1
+					sv2[b2] = s2
+					quad.append(p.call(sv2.x, sv2.y, sv2.z, b2))
+				var want2 := Vector3.ZERO
+				want2[b1] = s1
+				want2[b2] = s2
+				_add_poly_facing(st, quad, want2, uv_scale)
+	# Corner triangles
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				_add_poly_facing(st, [p.call(sx, sy, sz, 0), p.call(sx, sy, sz, 1), p.call(sx, sy, sz, 2)], Vector3(sx, sy, sz), uv_scale)
+	return st.commit()
+
+
+## Quarter-circle wall in plan, centre at the box's (-X, -Z) corner, from (+X, -Z) round to (-X, +Z): outer radius
+## the box (elliptical if it is not square), `t` metres thick, full height. Thick enough, it is a quarter disc.
+static func _build_arc_mesh(ext: Vector3, t: float, uv_scale: float = 1.0, ang0: float = 0.0, ang1: float = PI * 0.5) -> ArrayMesh:
+	var h := ext * 0.5
+	var rx := ext.x
+	var rz := ext.z
+	var ix := maxf(0.0, rx - t)
+	var iz := maxf(0.0, rz - t)
+	var c := Vector3(-h.x, 0.0, -h.z)
+	var sweep := clampf(ang1 - ang0, 0.001, PI * 0.5)
+	var n := clampi(ceili(maxf(rx, rz) * 3.0 * sweep / (PI * 0.5)), 2, 48)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pt := func(r_x: float, r_z: float, a: float, y: float) -> Vector3:
+		return Vector3(c.x + r_x * cos(a), y, c.z + r_z * sin(a))
+	for i in n:
+		var a0 := ang0 + sweep * float(i) / float(n)
+		var a1 := ang0 + sweep * float(i + 1) / float(n)
+		var am := (a0 + a1) * 0.5
+		var o0b: Vector3 = pt.call(rx, rz, a0, -h.y)
+		var o1b: Vector3 = pt.call(rx, rz, a1, -h.y)
+		var o0t: Vector3 = pt.call(rx, rz, a0, h.y)
+		var o1t: Vector3 = pt.call(rx, rz, a1, h.y)
+		var i0b: Vector3 = pt.call(ix, iz, a0, -h.y)
+		var i1b: Vector3 = pt.call(ix, iz, a1, -h.y)
+		var i0t: Vector3 = pt.call(ix, iz, a0, h.y)
+		var i1t: Vector3 = pt.call(ix, iz, a1, h.y)
+		var radial := Vector3(cos(am), 0.0, sin(am))
+		_add_poly_facing(st, [o0t, o1t, i1t, i0t], Vector3.UP, uv_scale)
+		_add_poly_facing(st, [o0b, o1b, i1b, i0b], Vector3.DOWN, uv_scale)
+		_add_poly_facing(st, [o0b, o1b, o1t, o0t], radial, uv_scale)
+		if ix > 0.001 or iz > 0.001:
+			_add_poly_facing(st, [i0b, i1b, i1t, i0t], -radial, uv_scale)
+	# End caps, facing back along the curve at the start and on along it at the end
+	var e0 := ang0
+	var e1 := ang0 + sweep
+	_add_poly_facing(st, [pt.call(rx, rz, e0, -h.y), pt.call(ix, iz, e0, -h.y), pt.call(ix, iz, e0, h.y), pt.call(rx, rz, e0, h.y)], Vector3(sin(e0), 0.0, -cos(e0)), uv_scale)
+	_add_poly_facing(st, [pt.call(rx, rz, e1, -h.y), pt.call(ix, iz, e1, -h.y), pt.call(ix, iz, e1, h.y), pt.call(rx, rz, e1, h.y)], Vector3(-sin(e1), 0.0, cos(e1)), uv_scale)
+	return st.commit()
+
+
+## The cells a brick really takes up, as boxes [lo, hi) relative to its origin (rotated grid axes). Most shapes fill
+## their whole box; diagonal and curved walls take only the cells whose centres fall inside them, so the space they
+## curve round stays free. Rows of cells are merged into runs.
+static func occupancy_boxes(part: Dictionary, size: Vector3i, rot_y: int, tilt_x: int, props: Dictionary, cell_m: float) -> Array:
+	var yaw := float(props.get("yaw", 0.0))
+	var span := span_of(size, rot_y, tilt_x, yaw)
+	var shape := String(part.get("shape", "cube"))
+	if not is_zero_approx(yaw):
+		# A turned brick takes the cells whose centres fall inside it (so thin turned walls stay thin). Each row of
+		# cells is one interval, found from the two pairs of edges (not cell by cell).
+		var binv := brick_basis(rot_y, tilt_x, yaw).inverse()
+		var hb := Vector3(rotated_size(size, rot_y, tilt_x)) * 0.5 if tilt_x % 2 == 0 else Vector3(size) * 0.5
+		hb = Vector3(size) * 0.5
+		var turned: Array = []
+		var cx := float(span.x) * 0.5
+		var cz := float(span.z) * 0.5
+		# q = binv * (dx, 0, dz): q.x = ax*dx + bx*dz, q.z = az*dx + bz*dz (y is unaffected by a yaw)
+		var ax := binv.x.x
+		var bx := binv.z.x
+		var az := binv.x.z
+		var bz := binv.z.z
+		for z in span.z:
+			var dz := float(z) + 0.5 - cz
+			var lo := -INF
+			var hi := INF
+			for pair: Array in [[ax, bx, hb.x + 0.01], [az, bz, hb.z + 0.01]]:
+				var a: float = pair[0]
+				var bb: float = pair[1] * dz
+				var lim: float = pair[2]
+				if absf(a) < 1e-9:
+					if absf(bb) > lim:
+						lo = INF
+					continue
+				var e0 := (-lim - bb) / a
+				var e1 := (lim - bb) / a
+				lo = maxf(lo, minf(e0, e1))
+				hi = minf(hi, maxf(e0, e1))
+			if hi < lo:
+				continue
+			# cells x whose centre (x + 0.5 - cx) lies in [lo, hi]
+			var x0 := clampi(ceili(lo + cx - 0.5), 0, span.x)
+			var x1 := clampi(floori(hi + cx - 0.5) + 1, 0, span.x)
+			if x1 > x0:
+				turned.append([Vector3i(x0, 0, z), Vector3i(x1, span.y, z + 1)])
+		return turned if not turned.is_empty() else [[Vector3i.ZERO, span]]
+	if shape == "cylinder" and size.x * size.z > 4 and (tilt_x % 2) == 0:
+		# A round pillar takes the cells inside its circle (its square's corners stay free).
+		var cyl: Array = []
+		for z in span.z:
+			var start := -1
+			for x in span.x + 1:
+				var inside := false
+				if x < span.x:
+					var u := (float(x) + 0.5) / float(span.x) * 2.0 - 1.0
+					var w := (float(z) + 0.5) / float(span.z) * 2.0 - 1.0
+					inside = u * u + w * w <= 1.0
+				if inside and start < 0:
+					start = x
+				elif not inside and start >= 0:
+					cyl.append([Vector3i(start, 0, z), Vector3i(x, span.y, z + 1)])
+					start = -1
+		return cyl if not cyl.is_empty() else [[Vector3i.ZERO, span]]
+	if shape != "diag" and shape != "arc":
+		return [[Vector3i.ZERO, span]]
+	if shape == "arc":
+		return _arc_rows(size, rot_y, tilt_x, props, span)
+	var ang_from := deg_to_rad(float(props.get("from", 0.0)))
+	var ang_to := deg_to_rad(float(props.get("to", 90.0)))
+	var inv := orientation_basis(rot_y, tilt_x).transposed()
+	var ext := Vector3(size)          # in cells, unrotated
+	var h := ext * 0.5
+	var thick := float(maxi(1, int(props.get("thick", 1)))) if shape == "arc" else 1.0
+	var out: Array = []
+	for z in span.z:
+		var run_start := -1
+		for x in span.x + 1:
+			var inside := false
+			if x < span.x:
+				var cc := Vector3(float(x) + 0.5, float(span.y) * 0.5, float(z) + 0.5) - Vector3(span) * 0.5
+				var q := inv * cc     # unrotated local, in cells, centred
+				if shape == "diag":
+					# distance from the corner-to-corner line, compared with half the band's width
+					var dir := Vector2(ext.x, ext.z).normalized()
+					var rel := Vector2(q.x + h.x, q.z + h.z)
+					var off := absf(rel.x * dir.y - rel.y * dir.x)
+					inside = off <= 0.5 * 1.4143
+				else:
+					var rx := ext.x
+					var rz := ext.z
+					var px := (q.x + h.x)
+					var pz := (q.z + h.z)
+					var d_out := sqrt(pow(px / rx, 2.0) + pow(pz / rz, 2.0))
+					var d_in := sqrt(pow(px / maxf(rx - thick, 0.001), 2.0) + pow(pz / maxf(rz - thick, 0.001), 2.0)) if rx > thick and rz > thick else 2.0
+					var ang := atan2(pz / rz, px / rx)
+					inside = d_out < 1.0 and (d_in >= 1.0 or rx <= thick or rz <= thick) \
+						and ang >= ang_from - 0.0001 and ang <= ang_to + 0.0001
+			if inside and run_start < 0:
+				run_start = x
+			elif not inside and run_start >= 0:
+				out.append([Vector3i(run_start, 0, z), Vector3i(x, span.y, z + 1)])
+				run_start = -1
+	if out.is_empty():
+		out.append([Vector3i.ZERO, Vector3i.ONE])
+	return out
+
+
+## A curved wall's cells, worked out a row at a time from the circle (not cell by cell): rows run along the wall's own
+## X in its unrotated frame, then each row box is turned into the grid's axes.
+static func _arc_rows(size: Vector3i, rot_y: int, tilt_x: int, props: Dictionary, span: Vector3i) -> Array:
+	var rx := float(size.x)
+	var rz := float(size.z)
+	var thick := float(maxi(1, int(props.get("thick", 1))))
+	var ix := maxf(0.0, rx - thick)
+	var iz := maxf(0.0, rz - thick)
+	var t_from := tan(deg_to_rad(clampf(float(props.get("from", 0.0)), 0.0, 90.0)))
+	var a_to := clampf(float(props.get("to", 90.0)), 0.0, 90.0)
+	var t_to := tan(deg_to_rad(a_to))
+	var b := orientation_basis(rot_y, tilt_x)
+	var half := Vector3(size) * 0.5
+	var half_span := Vector3(span) * 0.5
+	var out: Array = []
+	for zi in size.z:
+		var pz := float(zi) + 0.5
+		if pz >= rz:
+			break
+		var xo := rx * sqrt(maxf(0.0, 1.0 - pow(pz / rz, 2.0)))
+		var xi := ix * sqrt(maxf(0.0, 1.0 - pow(pz / iz, 2.0))) if iz > 0.0 and pz < iz else 0.0
+		var lo := xi
+		var hi := xo
+		# angle limits: from <= atan2(pz/rz, px/rx) <= to
+		if a_to < 89.999:
+			lo = maxf(lo, rx * (pz / rz) / maxf(t_to, 1e-6))
+		if t_from > 1e-6:
+			hi = minf(hi, rx * (pz / rz) / t_from)
+		var x0 := ceili(lo - 0.5)
+		var x1 := ceili(hi - 0.5)
+		x0 = clampi(x0, 0, size.x)
+		x1 = clampi(x1, 0, size.x)
+		if x1 <= x0:
+			continue
+		# Row box in the unrotated frame (cells, centred), turned into grid axes
+		var p0 := Vector3(float(x0), 0.0, float(zi)) - half
+		var p1 := Vector3(float(x1), float(size.y), float(zi + 1)) - half
+		var c0 := b * p0 + half_span
+		var c1 := b * p1 + half_span
+		var lo_i := Vector3i(roundi(minf(c0.x, c1.x)), roundi(minf(c0.y, c1.y)), roundi(minf(c0.z, c1.z)))
+		var hi_i := Vector3i(roundi(maxf(c0.x, c1.x)), roundi(maxf(c0.y, c1.y)), roundi(maxf(c0.z, c1.z)))
+		out.append([lo_i, hi_i])
+	if out.is_empty():
+		out.append([Vector3i.ZERO, Vector3i.ONE])
+	return out
+
+
+## Collision for a curved wall: one box per stretch of the curve, lying along it (a few dozen at most, not one per
+## row of cells). [[Transform3D relative to the brick's centre (unrotated frame), Vector3 size]].
+static func arc_collision_boxes(size: Vector3i, cell_m: float, props: Dictionary) -> Array:
+	var ext := Vector3(size) * cell_m
+	var ro := (ext.x + ext.z) * 0.5
+	var t := float(maxi(1, int(props.get("thick", 1)))) * cell_m
+	var ri := maxf(0.0, ro - t)
+	var a0 := deg_to_rad(clampf(float(props.get("from", 0.0)), 0.0, 90.0))
+	var a1 := deg_to_rad(clampf(float(props.get("to", 90.0)), 0.0, 90.0))
+	var sweep := maxf(a1 - a0, 0.001)
+	var n := clampi(ceili(ro * 0.8 * sweep / (PI * 0.5)), 1, 24)
+	var c := Vector3(-ext.x * 0.5, 0.0, -ext.z * 0.5)
+	var out: Array = []
+	for i in n:
+		var am := a0 + sweep * (float(i) + 0.5) / float(n)
+		var d := sweep / float(n)
+		var radial := Vector3(cos(am), 0.0, sin(am))
+		var tangent := Vector3(-sin(am), 0.0, cos(am))
+		var rm := (ri + ro) * 0.5
+		var centre := c + Vector3(radial.x * rm * ext.x / ro / 1.0, 0.0, radial.z * rm * ext.z / ro)
+		var basis := Basis(radial, Vector3.UP, tangent)
+		out.append([Transform3D(basis, centre), Vector3(maxf(ro - ri, cell_m), ext.y, 2.0 * ro * sin(d * 0.5) + cell_m)])
+	return out
+
+
 static func _build_cylinder_mesh(ext: Vector3, uv_scale: float = 1.0) -> ArrayMesh:
 	var segs := 16
 	var rx := ext.x * 0.5
@@ -711,6 +1259,28 @@ static func _build_cylinder_mesh(ext: Vector3, uv_scale: float = 1.0) -> ArrayMe
 		_add_tri(st, top_c, t1, t0, uv_scale)
 		_add_tri(st, bot_c, b0, b1, uv_scale)
 	return st.commit()
+
+
+## A brick's full turn: a free yaw (degrees, about +Y) on top of its quarter turns. Free yaw lets props, signs and
+## facets follow a curve; the brick still sits on a grid cell origin.
+static func brick_basis(rot_y: int, tilt_x: int, yaw_deg: float = 0.0) -> Basis:
+	if is_zero_approx(yaw_deg):
+		return orientation_basis(rot_y, tilt_x)
+	return Basis(Vector3.UP, deg_to_rad(yaw_deg)) * orientation_basis(rot_y, tilt_x)
+
+
+## The cells a brick spans: its quarter-turned size, or with a free yaw the box round the turned brick.
+static func span_of(base_size: Vector3i, rot_y: int, tilt_x: int, yaw_deg: float = 0.0) -> Vector3i:
+	if is_zero_approx(yaw_deg):
+		return rotated_size(base_size, rot_y, tilt_x)
+	var b := brick_basis(rot_y, tilt_x, yaw_deg)
+	var v := Vector3(base_size)
+	var r := Vector3(
+		absf(b.x.x) * v.x + absf(b.y.x) * v.y + absf(b.z.x) * v.z,
+		absf(b.x.y) * v.x + absf(b.y.y) * v.y + absf(b.z.y) * v.z,
+		absf(b.x.z) * v.x + absf(b.y.z) * v.y + absf(b.z.z) * v.z
+	)
+	return Vector3i(maxi(1, ceili(r.x - 0.01)), maxi(1, ceili(r.y - 0.01)), maxi(1, ceili(r.z - 0.01)))
 
 
 ## Compute the rotated cell footprint (positive Vector3i extents) for yaw (0..3) and tilt (0..3).

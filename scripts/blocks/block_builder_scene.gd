@@ -723,7 +723,7 @@ func _cycle_part(step: int) -> void:
 
 
 func _cycle_mat(step: int) -> void:
-	var n := BlockKit.MATERIAL_ORDER.size()
+	var n := BlockKit.all_material_ids().size()
 	_mat_idx = ((_mat_idx + step) % n + n) % n
 	Sfx.ui("select")
 	_refresh_hud()
@@ -736,7 +736,7 @@ func _current_part_id() -> String:
 
 
 func _current_mat_id() -> String:
-	return BlockKit.MATERIAL_ORDER[_mat_idx]
+	return String(BlockKit.all_material_ids()[_mat_idx])
 
 
 func _refresh_hud() -> void:
@@ -1063,6 +1063,11 @@ static func _prop_choices(role: String, key: String) -> Array:
 			return BlockKit.TERMINAL_SERVICES
 		"who":
 			return BlockKit.SPAWN_WHO
+		"sheet":
+			return BlockKit.PRINT_SHEETS.keys()
+		"cell":
+			# The current sheet's cells; after changing the sheet, apply and press P again for its list.
+			return []
 	return []
 
 
@@ -1074,8 +1079,10 @@ func _open_props_dialog() -> void:
 	var rec: Dictionary = _hover_grid.bricks[_hover_brick_id]
 	var part := BlockKit.get_part(String(rec["part"]))
 	var role := BlockKit.function_role(part)
+	if bool(part.get("print", false)):
+		role = "print"
 	var props: Dictionary = rec.get("props", {})
-	if role == "" or props.is_empty():
+	if props.is_empty():
 		_toast("%s HAS NO SETTINGS" % String(part.get("label", "THIS BLOCK")))
 		return
 	_close_dialogs()
@@ -1093,6 +1100,9 @@ func _open_props_dialog() -> void:
 		lbl.custom_minimum_size = Vector2(90, 0)
 		row.add_child(lbl)
 		var choices := _prop_choices(role, key)
+		if key == "cell":
+			choices = BlockKit.print_cells(String(props.get("sheet", "screen"))).keys()
+			choices.sort()
 		if choices.is_empty():
 			var le := LineEdit.new()
 			le.text = String(props[key])

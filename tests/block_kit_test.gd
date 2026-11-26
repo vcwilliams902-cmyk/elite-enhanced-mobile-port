@@ -15,6 +15,8 @@ extends SceneTree
 ## - Design files (.2kbp): save, list, load, slugs, designs placed as one piece on other grids (baked geometry,
 ##   collision, stats, turns), missing designs kept as placeholders, nesting and self-reference, the stock props
 ## - Blocks that do things: lights, signs, seats, terminals, sliding doors, spawns; settings saved; carried by designs
+## - The promenade look: palette and neon paints, bevelled panels, curved walls (footprint, angle range, thickness),
+##   print panels from the authored sheets, authored prop modules (footprint, seats, game materials), free yaw
 ## - Stats & Sol material costs (alloy, silicate, crystal) tally across root + sub-grids
 ## Run: godot --headless --path <project> --script res://tests/block_kit_test.gd
 
@@ -41,6 +43,7 @@ func _run() -> void:
 	_test_drag_math()
 	_test_designs()
 	_test_functions()
+	_test_promenade_look()
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(failures)
 
@@ -764,9 +767,11 @@ func _test_designs() -> void:
 		var prs := pg.render_stats()
 		print("  INFO  Promenade Bay: %d pieces, loads and meshes in %.0f ms, %s, %d lights" % [pg.bricks.size(), load_ms, str(prs), pg.function_points("light").size()])
 		_check("Promenade Bay loads every piece", pg.bricks.size() == (prom_d["grid"]["bricks"] as Array).size(), "%d of %d" % [pg.bricks.size(), (prom_d["grid"]["bricks"] as Array).size()])
-		_check("Promenade Bay has its shops: 30 terminals, 28 doors, a player spawn", pg.function_points("terminal").size() == 30 \
-			and pg.function_points("door").size() == 28 and pg.function_points("spawn").filter(func(f: Dictionary) -> bool: return String((f["props"] as Dictionary)["who"]) == "player").size() == 1)
+		_check("Promenade Bay has its shops: 16 terminals, 16 doors, seats, a player spawn", pg.function_points("terminal").size() == 16 \
+			and pg.function_points("door").size() == 16 and pg.function_points("seat").size() >= 60 \
+			and pg.function_points("spawn").filter(func(f: Dictionary) -> bool: return String((f["props"] as Dictionary)["who"]) == "player").size() == 1)
 		_check("Promenade Bay loads in under 3 s", load_ms < 3000.0, "%.0f ms" % load_ms)
+		_check("Promenade Bay collision stays under 6000 boxes", int(prs["boxes"]) < 6000, str(prs["boxes"]))
 		pg.queue_free()
 	var all_bake := true
 	for it: Dictionary in stock:
@@ -901,3 +906,85 @@ func _test_functions() -> void:
 	_check("removing a placed design removes its working blocks", _fn_count(host, "light") == 1)
 	for n in [g, g2, game, host, opener]:
 		(n as Node).queue_free()
+
+
+func _test_promenade_look() -> void:
+	# Paints from the promenade palette: flat colour, no seams; neon glows.
+	var cream := BlockKit.get_material_def("pr_cream_lt")
+	_check("palette paint pr_cream_lt is flat cream", String(cream.get("pattern", "")) == "solid" and (cream["color"] as Color).is_equal_approx(Color("ece4d2")))
+	_check("neon paints glow", float(BlockKit.get_material_def("neon_cyan").get("emission_energy", 0.0)) > 1.0)
+	_check("all paints include the palette", BlockKit.all_material_ids().has("pr_navy") and BlockKit.all_material_ids().has("neon_pink"))
+	_check("palette paint builds a material", BlockKit.get_material("pr_teal") != null)
+
+	# Bevelled panel: chamfered box (6 faces + 12 strips + 8 corners = 44 tris).
+	var bev := BlockKit.get_shape_mesh("bevel", Vector3i(4, 4, 4), 0.5)
+	var bev_tris: int = (bev.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	_check("bevelled panel has 44 triangles", bev_tris == 44, str(bev_tris))
+	var outward := true
+	var arr := bev.surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in range(0, vs.size(), 3):
+		var n := (vs[i + 1] - vs[i]).cross(vs[i + 2] - vs[i])
+		var c := (vs[i] + vs[i + 1] + vs[i + 2]) / 3.0
+		outward = outward and n.dot(c) > 0.0
+	_check("bevelled panel faces all point outward", outward)
+
+	# Curved wall: a ring of four quarters leaves its middle free; thickness and angle ranges change its cells.
+	var g := BlockGrid.new()
+	g.cell_m = 0.1
+	root.add_child(g)
+	var ring_ids := []
+	for q: Array in [[Vector3i(0, 0, 0), 0], [Vector3i(-80, 0, 0), 3], [Vector3i(-80, 0, -80), 2], [Vector3i(0, 0, -80), 1]]:
+		ring_ids.append(g.place_brick(q[0], "arc_wall", "pr_glass", q[1], 0, true, Vector3i(80, 10, 80)))
+	_check("four curved quarters make a ring", not ring_ids.has(-1), str(ring_ids))
+	_check("the ring's middle is free", g.can_place(Vector3i(-5, 0, -5), "brick_1x1", 0, 0, Vector3i(10, 10, 10)))
+	_check("a brick on the ring is blocked", not g.can_place(Vector3i(79, 0, 0), "brick_1x1"))
+	_check("just inside the ring is free", g.can_place(Vector3i(70, 0, 0), "brick_1x1"))
+	_check("ring's corner cells are free (it curves away)", g.can_place(Vector3i(75, 0, 75), "brick_1x1"))
+	var r0: int = ring_ids[0]
+	_check("thicken a quarter to a quarter disc", g.set_brick_props(r0, {"thick": 80}) and not g.can_place(Vector3i(10, 0, 10), "brick_1x1"))
+	_check("narrow its angle to leave an opening", g.set_brick_props(r0, {"thick": 2, "from": 20.0, "to": 70.0}) and g.can_place(Vector3i(79, 0, 2), "brick_1x1") and not g.can_place(Vector3i(55, 0, 55), "brick_1x1"))
+	g.flush()
+	_check("curved walls mesh", int(g.render_stats()["tris"]) > 100)
+
+	# Free yaw: a sign panel turned 30 degrees takes up its turned box and is drawn turned.
+	var yid := g.place_brick(Vector3i(200, 0, 0), "brick_1x1", "pr_navy", 0, 0, true, Vector3i(40, 10, 2), {"yaw": 30.0})
+	_check("yawed brick placed", yid > 0)
+	_check("yawed brick spans its turned box", yid > 0 and g.bricks[yid]["span"] == Vector3i(36, 10, 22), str(g.bricks[yid]["span"] if yid > 0 else ""))
+	_check("yawed brick is drawn turned", yid > 0 and is_equal_approx(g.brick_local_transform(yid).basis.get_euler().y, deg_to_rad(30.0)))
+	_check("yaw survives save and load", yid > 0 and is_equal_approx(float((g.to_dict()["bricks"] as Array).filter(func(e: Dictionary) -> bool: return e.has("props") and (e["props"] as Dictionary).has("yaw"))[0]["props"]["yaw"]), 30.0))
+
+	# Print panel: its front shows a cell of the sign sheet.
+	_check("print cells load from the promenade sheets", BlockKit.print_cells("screen").has("sign_berth0") and BlockKit.print_cells("detail").has("locker"))
+	var uv := BlockKit.print_uv("screen", "sign_berth0")
+	_check("Berth 0 sign cell maps to its UV rect", uv.position.is_equal_approx(Vector2(0.5, 0.3125)) and uv.size.is_equal_approx(Vector2(0.25, 0.0625)), str(uv))
+	var pid := g.place_brick(Vector3i(300, 0, 0), "print_panel", "pr_black", 0, 0, true, Vector3i(40, 5, 1), {"sheet": "screen", "cell": "sign_berth0"})
+	g.flush()
+	_check("print panel placed with its cell", pid > 0 and String((g.bricks[pid]["props"] as Dictionary)["cell"]) == "sign_berth0")
+	_check("print sheet material exists", BlockKit.get_material("print_screen") != null)
+
+	# Authored prop modules: grid-snapped footprint, seats, the game's promenade materials.
+	var stool := BlockKit.get_part("prop_stool")
+	_check("bar stool is a 4x8x4 prop on the 0.1 m grid", BlockKit.part_cells(stool, 0.1) == Vector3i(4, 8, 4), str(BlockKit.part_cells(stool, 0.1)))
+	var palm := BlockKit.get_part("prop_palm")
+	_check("a palm only takes its trunk's cells", BlockKit.part_cells(palm, 0.5) == Vector3i(2, 13, 2), str(BlockKit.part_cells(palm, 0.5)))
+	var h := BlockGrid.new()
+	h.cell_m = 0.1
+	root.add_child(h)
+	var sid := h.place_brick(Vector3i(0, 0, 0), "prop_cafe_set")
+	_check("cafe set placed", sid > 0)
+	_check("cafe set has four seats", h.function_points("seat").size() == 4, str(h.function_points("seat").size()))
+	var model: Node = h.module_node(sid).get_node_or_null("Model") if sid > 0 else null
+	var remapped := 0
+	if model != null:
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			for si in (mi as MeshInstance3D).mesh.get_surface_count():
+				if (mi as MeshInstance3D).get_surface_override_material(si) is ShaderMaterial:
+					remapped += 1
+	_check("prop uses the game's promenade materials", remapped > 0, "%d surfaces" % remapped)
+	var turned := h.place_brick(Vector3i(40, 0, 0), "prop_palm_planter", "", 0, 0, true, Vector3i.ZERO, {"yaw": 25.0})
+	_check("props can take a free yaw too", turned > 0 and is_equal_approx(h.brick_local_transform(turned).basis.get_euler().y, deg_to_rad(25.0)))
+	h.remove_brick(sid)
+	_check("removing a prop removes its seats", h.function_points("seat").is_empty())
+	g.queue_free()
+	h.queue_free()

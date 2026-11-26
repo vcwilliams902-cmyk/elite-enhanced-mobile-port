@@ -66,6 +66,9 @@ var _cc: int = 16
 var _chunks: Dictionary = {}
 var _dirty: Dictionary = {}
 var _flush_queued: bool = false
+## While a saved design is loading: no overlap checks (it was valid when saved) and no neighbour bookkeeping (every
+## chunk is built once at the end).
+var _bulk_loading: bool = false
 
 static var _arrays_cache: Dictionary = {}
 static var _box_shape_cache: Dictionary = {}
@@ -88,12 +91,42 @@ func chunk_cells() -> int:
 
 
 ## Check whether the brick's rotated footprint is free. `size` (unrotated cells) stretches the brick; ZERO = default.
-func can_place(origin: Vector3i, part_id: String, rot_y: int = 0, tilt_x: int = 0, size: Vector3i = Vector3i.ZERO) -> bool:
+func can_place(origin: Vector3i, part_id: String, rot_y: int = 0, tilt_x: int = 0, size: Vector3i = Vector3i.ZERO,
+		props: Dictionary = {}) -> bool:
 	var part := BlockKit.get_part(part_id)
 	var kind := 0
 	if BlockKit.is_module(part):
 		kind = 2 if bool(part.get("hollow", false)) else 1
-	return box_free(origin, part_span(part_id, rot_y, tilt_x, size), kind)
+		for mb: Array in _occ_boxes(part, BlockKit.part_cells(part, cell_m), rot_y, tilt_x, props, origin):
+			if not box_free(mb[0] as Vector3i, (mb[1] as Vector3i) - (mb[0] as Vector3i), kind):
+				return false
+		return true
+	for bx: Array in _occ_boxes(part, BlockKit.brick_size(part, size, cell_m), rot_y, tilt_x, props, origin):
+		if not box_free(bx[0] as Vector3i, (bx[1] as Vector3i) - (bx[0] as Vector3i), 0):
+			return false
+	return true
+
+
+## The cell boxes a brick takes up, absolute: [[lo, hi], ...] (one box unless it is a diagonal or curved wall).
+func _occ_boxes(part: Dictionary, base: Vector3i, ry: int, tx: int, props: Dictionary, origin: Vector3i) -> Array:
+	var out: Array = []
+	for b: Array in BlockKit.occupancy_boxes(part, base, ry, tx, BlockKit.merged_props(part, props), cell_m):
+		out.append([origin + (b[0] as Vector3i), origin + (b[1] as Vector3i)])
+	return out
+
+
+## Whether a brick's own cells overlap [lo, hi).
+func _rec_overlaps(r: Dictionary, lo: Vector3i, hi: Vector3i) -> bool:
+	var o: Vector3i = r["origin"]
+	if not _boxes_overlap(lo, hi, o, o + (r["span"] as Vector3i)):
+		return false
+	var bx: Array = r.get("boxes", [])
+	if bx.size() <= 1:
+		return true
+	for b: Array in bx:
+		if _boxes_overlap(lo, hi, b[0] as Vector3i, b[1] as Vector3i):
+			return true
+	return false
 
 
 ## Rotated footprint in cells of a part on this grid (modules depend on cell_m; bricks on `size`).
@@ -110,7 +143,7 @@ func box_free(origin: Vector3i, span: Vector3i, kind: int = 0) -> bool:
 		var m: Dictionary = bricks[mid]
 		if kind == 0 and bool(BlockKit.get_part(String(m["part"])).get("hollow", false)):
 			continue
-		if _boxes_overlap(origin, hi, m["origin"] as Vector3i, (m["origin"] as Vector3i) + (m["span"] as Vector3i)):
+		if _rec_overlaps(m, origin, hi):
 			return false
 	if kind == 2:
 		return true
@@ -147,8 +180,7 @@ func bricks_in_box(lo: Vector3i, hi: Vector3i) -> Array:
 					if seen.has(id):
 						continue
 					seen[id] = true
-					var r: Dictionary = bricks[id]
-					if _boxes_overlap(lo, hi, r["origin"] as Vector3i, (r["origin"] as Vector3i) + (r["span"] as Vector3i)):
+					if _rec_overlaps(bricks[id], lo, hi):
 						out.append(id)
 	return out
 
@@ -166,8 +198,7 @@ func _big_in_box(lo: Vector3i, hi: Vector3i, out: Array) -> void:
 				for id: int in bucket.keys():
 					if out.has(id):
 						continue
-					var r: Dictionary = bricks[id]
-					if _boxes_overlap(lo, hi, r["origin"] as Vector3i, (r["origin"] as Vector3i) + (r["span"] as Vector3i)):
+					if _rec_overlaps(bricks[id], lo, hi):
 						out.append(id)
 
 
@@ -189,24 +220,32 @@ func _bucket_insert(rec: Dictionary, add: bool) -> void:
 	var o: Vector3i = rec["origin"]
 	var sp: Vector3i = rec["span"]
 	var id: int = rec["id"]
-	var big := sp.x * sp.y * sp.z > SMALL_CELLS
-	if not big:
-		for x in range(o.x, o.x + sp.x):
-			for y in range(o.y, o.y + sp.y):
-				for z in range(o.z, o.z + sp.z):
-					if add:
-						_cells[Vector3i(x, y, z)] = id
-					else:
-						_cells.erase(Vector3i(x, y, z))
-	var b0 := _bucket_of(o)
-	var b1 := _bucket_of(o + sp - Vector3i.ONE)
-	for bx in range(b0.x, b1.x + 1):
-		for by in range(b0.y, b1.y + 1):
-			for bz in range(b0.z, b1.z + 1):
-				var key := Vector3i(bx, by, bz)
-				_bucket_set(_buckets, key, id, add)
-				if big:
-					_bucket_set(_big_buckets, key, id, add)
+	var boxes: Array = rec.get("boxes", [[o, o + sp]])
+	var vol := 0
+	for b: Array in boxes:
+		var d := (b[1] as Vector3i) - (b[0] as Vector3i)
+		vol += d.x * d.y * d.z
+	var big := vol > SMALL_CELLS
+	for b: Array in boxes:
+		var lo: Vector3i = b[0]
+		var hi: Vector3i = b[1]
+		if not big:
+			for x in range(lo.x, hi.x):
+				for y in range(lo.y, hi.y):
+					for z in range(lo.z, hi.z):
+						if add:
+							_cells[Vector3i(x, y, z)] = id
+						else:
+							_cells.erase(Vector3i(x, y, z))
+		var b0 := _bucket_of(lo)
+		var b1 := _bucket_of(hi - Vector3i.ONE)
+		for bx in range(b0.x, b1.x + 1):
+			for by in range(b0.y, b1.y + 1):
+				for bz in range(b0.z, b1.z + 1):
+					var key := Vector3i(bx, by, bz)
+					_bucket_set(_buckets, key, id, add)
+					if big:
+						_bucket_set(_big_buckets, key, id, add)
 
 
 static func _bucket_set(map: Dictionary, key: Vector3i, id: int, add: bool) -> void:
@@ -230,18 +269,20 @@ func place_brick(
 	rot_y: int = 0,
 	tilt_x: int = 0,
 	spawn_rotor_hub: bool = true,
-	size: Vector3i = Vector3i.ZERO
+	size: Vector3i = Vector3i.ZERO,
+	props: Dictionary = {}
 ) -> int:
 	if bricks.is_empty():
 		_cc = chunk_cells_for(cell_m)
-	if not can_place(origin, part_id, rot_y, tilt_x, size):
+	if not _bulk_loading and not can_place(origin, part_id, rot_y, tilt_x, size, props):
 		return -1
 	var part := BlockKit.get_part(part_id)
 	var resolved_mat := mat_id if mat_id != "" else String(part.get("mat", ""))
 	var ry := ((rot_y % 4) + 4) % 4
 	var tx := ((tilt_x % 4) + 4) % 4
 	var base := BlockKit.brick_size(part, size, cell_m)
-	var span := BlockKit.rotated_size(base, ry, tx)
+	var yaw := float(props.get("yaw", 0.0))
+	var span := BlockKit.span_of(base, ry, tx, yaw)
 	var id := _next_id
 	_next_id += 1
 	var ck := _bucket_of(origin)
@@ -253,7 +294,10 @@ func place_brick(
 		}
 		bricks[id] = mrec
 		_modules[id] = true
+		mrec["props"] = {"yaw": yaw} if not is_zero_approx(yaw) else {}
+		mrec["boxes"] = _occ_boxes(part, base, ry, tx, mrec["props"], origin)
 		mrec["module"] = _build_module_node(id, part)
+		_build_module_seats(id, part)
 		grid_changed.emit()
 		return id
 
@@ -272,10 +316,11 @@ func place_brick(
 		"span": span,
 		"chunk": ck,
 		"subgrid": subgrid,
-		"occ": String(part.get("shape", "cube")) == "cube" and BlockKit.function_role(part) == "" \
+		"occ": String(part.get("shape", "cube")) == "cube" and BlockKit.function_role(part) == "" and is_zero_approx(yaw) \
 			and float(BlockKit.get_material_def(resolved_mat).get("glass", 0.0)) <= 0.0,
-		"props": BlockKit.merged_props(part, {}),
+		"props": BlockKit.merged_props(part, props),
 	}
+	rec["boxes"] = _occ_boxes(part, base, ry, tx, props, origin)
 	bricks[id] = rec
 	_bucket_insert(rec, true)
 	if not _chunks.has(ck):
@@ -297,11 +342,13 @@ func resize_brick(brick_id: int, new_origin: Vector3i, new_size: Vector3i) -> bo
 	if not BlockKit.is_stretchable(part):
 		return false
 	var base := BlockKit.brick_size(part, new_size, cell_m)
-	var span := BlockKit.rotated_size(base, int(rec["rot_y"]), int(rec["tilt_x"]))
-	var others := bricks_in_box(new_origin, new_origin + span)
-	others.erase(brick_id)
-	if not others.is_empty() or not box_free_of_modules(new_origin, span):
-		return false
+	var span := BlockKit.span_of(base, int(rec["rot_y"]), int(rec["tilt_x"]), float((rec.get("props", {}) as Dictionary).get("yaw", 0.0)))
+	var new_boxes := _occ_boxes(part, base, int(rec["rot_y"]), int(rec["tilt_x"]), rec.get("props", {}), new_origin)
+	for b: Array in new_boxes:
+		var others := bricks_in_box(b[0] as Vector3i, b[1] as Vector3i)
+		others.erase(brick_id)
+		if not others.is_empty() or not box_free_of_modules(b[0] as Vector3i, (b[1] as Vector3i) - (b[0] as Vector3i)):
+			return false
 	_mark_dirty_around(rec)
 	_bucket_insert(rec, false)
 	var old_ck: Vector3i = rec["chunk"]
@@ -309,6 +356,7 @@ func resize_brick(brick_id: int, new_origin: Vector3i, new_size: Vector3i) -> bo
 	rec["origin"] = new_origin
 	rec["size"] = base
 	rec["span"] = span
+	rec["boxes"] = new_boxes
 	var ck := _bucket_of(new_origin)
 	rec["chunk"] = ck
 	if not _chunks.has(ck):
@@ -342,6 +390,7 @@ func remove_brick(brick_id: int) -> bool:
 		var mnode: Node = rec.get("module", null)
 		if mnode != null and is_instance_valid(mnode):
 			mnode.queue_free()
+		_free_fn(brick_id)
 		_modules.erase(brick_id)
 		bricks.erase(brick_id)
 		grid_changed.emit()
@@ -394,7 +443,7 @@ func clear_all() -> void:
 func brick_local_transform(brick_id: int) -> Transform3D:
 	var rec: Dictionary = bricks[brick_id]
 	return Transform3D(
-		BlockKit.orientation_basis(int(rec["rot_y"]), int(rec["tilt_x"])),
+		BlockKit.brick_basis(int(rec["rot_y"]), int(rec["tilt_x"]), float((rec.get("props", {}) as Dictionary).get("yaw", 0.0))),
 		brick_center_local(rec["origin"] as Vector3i, rec["span"] as Vector3i, cell_m)
 	)
 
@@ -415,8 +464,7 @@ func brick_id_at_hit(hit_world_pos: Vector3, hit_world_normal: Vector3) -> int:
 ## The module whose footprint holds `cell`, or -1.
 func module_at_cell(cell: Vector3i) -> int:
 	for mid: int in _modules.keys():
-		var m: Dictionary = bricks[mid]
-		if _boxes_overlap(cell, cell + Vector3i.ONE, m["origin"] as Vector3i, (m["origin"] as Vector3i) + (m["span"] as Vector3i)):
+		if _rec_overlaps(bricks[mid], cell, cell + Vector3i.ONE):
 			return mid
 	return -1
 
@@ -488,6 +536,8 @@ func _build_module_node(id: int, part: Dictionary) -> Node3D:
 			if model != null:
 				model.name = "Model"
 				model.transform = module_model_transform(part)
+				if String(part.get("remap", "")) == "promenade":
+					BlockKit.remap_promenade(model)
 				root.add_child(model)
 	# Pick body on the build-ray layer only. Solid modules get a box over the footprint; hollow ones get the model's
 	# own surface (builder only), so rays reach bricks inside the box and new bricks snap against the real hull.
@@ -526,14 +576,41 @@ func _add_model_surface(body: StaticBody3D, node: Node, xf: Transform3D) -> bool
 
 
 ## Change a brick's settings (sign text, light colour, terminal service...). Unknown keys are kept as given.
-func set_brick_props(brick_id: int, props: Dictionary) -> void:
+func set_brick_props(brick_id: int, props: Dictionary) -> bool:
 	if not bricks.has(brick_id) or _modules.has(brick_id):
-		return
+		return false
 	var rec: Dictionary = bricks[brick_id]
-	rec["props"] = BlockKit.merged_props(BlockKit.get_part(String(rec["part"])), props)
+	var part := BlockKit.get_part(String(rec["part"]))
+	var merged := BlockKit.merged_props(part, props)
+	if (rec["props"] as Dictionary).has("yaw") or merged.has("yaw"):
+		merged["yaw"] = (rec["props"] as Dictionary).get("yaw", 0.0)   # a free yaw is fixed once placed (its span depends on it)
+		if is_zero_approx(float(merged["yaw"])):
+			merged.erase("yaw")
+	var old_p: Dictionary = rec["props"]
+	var arc_changed := String(part.get("shape", "")) == "arc" and (int(merged.get("thick", 1)) != int(old_p.get("thick", 1)) \
+		or not is_equal_approx(float(merged.get("from", 0.0)), float(old_p.get("from", 0.0))) \
+		or not is_equal_approx(float(merged.get("to", 90.0)), float(old_p.get("to", 90.0))))
+	if arc_changed:
+		# A thicker or thinner curved wall takes up different cells: check, then move it in the buckets.
+		var nb := _occ_boxes(part, rec["size"] as Vector3i, int(rec["rot_y"]), int(rec["tilt_x"]), merged, rec["origin"] as Vector3i)
+		for b: Array in nb:
+			var others := bricks_in_box(b[0] as Vector3i, b[1] as Vector3i)
+			others.erase(brick_id)
+			if not others.is_empty():
+				return false
+		_bucket_insert(rec, false)
+		rec["boxes"] = nb
+		_bucket_insert(rec, true)
+		_mark_dirty_around(rec)
+	rec["props"] = merged
 	_free_fn(brick_id)
 	_build_fn(brick_id)
+	_dirty[rec["chunk"]] = true
+	if not _flush_queued:
+		_flush_queued = true
+		call_deferred("flush")
 	grid_changed.emit()
+	return true
 
 
 ## Where the blocks that do things are, for game code: [{"id", "role", "props", "transform" (grid-local)}].
@@ -555,6 +632,25 @@ func function_points(role: String = "") -> Array:
 				xf.origin = c.transform * (n.get_meta("fn_closed") as Vector3)
 			out.append({"id": id, "role": r, "props": n.get_meta("fn_props"), "transform": xf})
 	return out
+
+
+## Sitting spots of a prop module (chairs, stools, the cafe set), as seat markers like the seat block's.
+func _build_module_seats(id: int, part: Dictionary) -> void:
+	var seats: Array = part.get("seats", [])
+	if seats.is_empty():
+		return
+	var c := Node3D.new()
+	c.name = "Fn_%d" % id
+	c.transform = brick_local_transform(id)
+	add_child(c)
+	_fn_nodes[id] = c
+	var mxf := module_model_transform(part)
+	for sp: Vector3 in seats:
+		var m := Marker3D.new()
+		m.position = mxf * sp
+		m.set_meta("fn_role", "seat")
+		m.set_meta("fn_props", {})
+		c.add_child(m)
 
 
 ## The node that holds a brick's function nodes (null for plain bricks).
@@ -722,9 +818,14 @@ func bake(xf: Transform3D = Transform3D.IDENTITY) -> Dictionary:
 			if frole == "door" or frole == "spawn":
 				continue
 		var ext := Vector3(rec["size"] as Vector3i) * cell_m
+		if shape == "arc":
+			for ab: Array in BlockKit.arc_collision_boxes(rec["size"] as Vector3i, cell_m, rec.get("props", {})):
+				boxes.append([bxf * (ab[0] as Transform3D), ab[1]])
+			continue
 		if shape == "diag":
-			for db: Array in diag_boxes(ext, cell_m):
-				boxes.append([bxf * (db[0] as Transform3D), db[1]])
+			for db: Array in rec.get("boxes", []):
+				boxes.append([xf * Transform3D(Basis.IDENTITY, (Vector3(db[0] as Vector3i) + Vector3(db[1] as Vector3i)) * 0.5 * cell_m),
+					Vector3((db[1] as Vector3i) - (db[0] as Vector3i)) * cell_m])
 			continue
 		if shape == "plate":
 			boxes.append([bxf * Transform3D(Basis.IDENTITY, Vector3(0.0, -ext.y * 0.25, 0.0)), Vector3(ext.x, ext.y * 0.5, ext.z)])
@@ -752,20 +853,6 @@ static func _append_surfaces(src: Dictionary, xf: Transform3D, dst: Dictionary) 
 		d[0] = dv
 		d[1] = dn
 		d[2] = du
-
-
-## Collision for a diagonal wall of size `ext`: a stair of small boxes along the diagonal (a box over the whole
-## square would block the open side). [[Transform3D, Vector3 size]] in the brick's own frame.
-static func diag_boxes(ext: Vector3, c_m: float) -> Array:
-	var out: Array = []
-	var n := maxi(1, roundi(maxf(ext.x, ext.z) / maxf(c_m, 0.01)))
-	var step := Vector3(ext.x / n, 0.0, ext.z / n)
-	var size := Vector3(maxf(step.x, c_m * 0.7), ext.y, maxf(step.z, c_m * 0.7))
-	for i in n:
-		var t := (float(i) + 0.5) / float(n)
-		var p := Vector3(lerpf(-ext.x * 0.5, ext.x * 0.5, t), 0.0, lerpf(-ext.z * 0.5, ext.z * 0.5, t))
-		out.append([Transform3D(Basis.IDENTITY, p), size])
-	return out
 
 
 ## Rebuild every dirty chunk now (normally happens deferred, once per frame).
@@ -800,6 +887,8 @@ func render_stats() -> Dictionary:
 
 func _mark_dirty_around(rec: Dictionary) -> void:
 	_dirty[rec["chunk"]] = true
+	if _bulk_loading:
+		return
 	# Bricks touching this one change their hidden faces, so their chunks rebuild too.
 	var o: Vector3i = rec["origin"]
 	for nid: int in bricks_in_box(o - Vector3i.ONE, o + (rec["span"] as Vector3i) + Vector3i.ONE):
@@ -884,11 +973,11 @@ static func _rects_cover(rects: Array, x0: int, x1: int, y0: int, y1: int) -> bo
 	return true
 
 
-static func _shape_arrays(shape: String, size: Vector3i, c_m: float) -> Array:
-	var key := "%s|%d,%d,%d|%.3f" % [shape, size.x, size.y, size.z, c_m]
+static func _shape_arrays(shape: String, size: Vector3i, c_m: float, thick: int = 1, a_from: float = 0.0, a_to: float = 90.0) -> Array:
+	var key := "%s|%d,%d,%d|%.3f|%d|%.2f|%.2f" % [shape, size.x, size.y, size.z, c_m, thick, a_from, a_to]
 	if _arrays_cache.has(key):
 		return _arrays_cache[key]
-	var mesh := BlockKit.get_shape_mesh(shape, size, c_m)
+	var mesh := BlockKit.get_shape_mesh(shape, size, c_m, thick, a_from, a_to)
 	var arr := mesh.surface_get_arrays(0)
 	_arrays_cache[key] = arr
 	return arr
@@ -975,7 +1064,12 @@ func _append_brick_geometry(id: int, surfaces: Dictionary) -> int:
 		var bk := DesignLibrary.baked(String(part["design_ref"]))
 		_append_surfaces(bk["surfaces"] as Dictionary, xf, surfaces)
 		return int(bk["tris"])
-	var added := _append_arrays(_shape_arrays(shape, rec["size"] as Vector3i, cell_m), xf, String(rec["mat"]), surfaces, o, sp)
+	var bp: Dictionary = rec.get("props", {})
+	var arrays := _shape_arrays(shape, rec["size"] as Vector3i, cell_m, int(bp.get("thick", 1)),
+		float(bp.get("from", 0.0)), float(bp.get("to", 90.0)))
+	var added := _append_arrays(arrays, xf, String(rec["mat"]), surfaces, o, sp)
+	if bool(part.get("print", false)):
+		added += _append_print(rec, xf, surfaces)
 
 	# Small functional accents (turret barrel, rotor hub), merged into the glow surface.
 	var role := String(part.get("role", ""))
@@ -987,6 +1081,40 @@ func _append_brick_geometry(id: int, surfaces: Dictionary) -> int:
 		var local := Transform3D(Basis.from_scale(Vector3(0.55, 0.22, 0.55)), Vector3(0.0, cell_m * 0.55, 0.0))
 		added += _append_arrays(_shape_arrays("cylinder", Vector3i(1, 1, 1), cell_m), xf * local, "glow_blue", surfaces)
 	return added
+
+
+## A print panel's picture: one quad just in front of its +Z face, UV-mapped to the chosen cell of its sheet.
+func _append_print(rec: Dictionary, xf: Transform3D, surfaces: Dictionary) -> int:
+	var props: Dictionary = rec.get("props", {})
+	var sheet := String(props.get("sheet", "screen"))
+	var uv := BlockKit.print_uv(sheet, String(props.get("cell", "")))
+	var h := Vector3(rec["size"] as Vector3i) * cell_m * 0.5
+	var z := h.z + 0.003
+	var mat := "print_" + sheet
+	if not surfaces.has(mat):
+		surfaces[mat] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array()]
+	var d: Array = surfaces[mat]
+	var dv: PackedVector3Array = d[0]
+	var dn: PackedVector3Array = d[1]
+	var du: PackedVector2Array = d[2]
+	var tl := Vector3(-h.x, h.y, z)
+	var tr := Vector3(h.x, h.y, z)
+	var br := Vector3(h.x, -h.y, z)
+	var bl := Vector3(-h.x, -h.y, z)
+	var uv_tl := uv.position
+	var uv_tr := Vector2(uv.end.x, uv.position.y)
+	var uv_br := uv.end
+	var uv_bl := Vector2(uv.position.x, uv.end.y)
+	var n := (xf.basis * Vector3.BACK).normalized()
+	for tri: Array in [[bl, br, tr, uv_bl, uv_br, uv_tr], [bl, tr, tl, uv_bl, uv_tr, uv_tl]]:
+		for k in 3:
+			dv.append(xf * (tri[k] as Vector3))
+			dn.append(n)
+			du.append(tri[k + 3] as Vector2)
+	d[0] = dv
+	d[1] = dn
+	d[2] = du
+	return 2
 
 
 ## Transform source triangles into chunk space. When `sp` is given, triangles lying flat on the brick's
@@ -1070,16 +1198,24 @@ func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
 				_add_box(body, bxf * (box[0] as Transform3D), box[1] as Vector3)
 				boxes += 1
 			continue
-		if shape == "cube" and sp.x * sp.y * sp.z <= MERGE_MAX_CELLS:
+		var yawed := not is_zero_approx(float((rec.get("props", {}) as Dictionary).get("yaw", 0.0)))
+		if shape == "cube" and sp.x * sp.y * sp.z <= MERGE_MAX_CELLS and not yawed:
 			for x in range(o.x, o.x + sp.x):
 				for y in range(o.y, o.y + sp.y):
 					for z in range(o.z, o.z + sp.z):
 						solid[Vector3i(x, y, z)] = true
 			continue
 		var ext := Vector3(rec["size"] as Vector3i) * cell_m
-		if shape == "diag":
-			for b: Array in diag_boxes(ext, cell_m):
-				_add_box(body, brick_local_transform(id) * (b[0] as Transform3D), b[1] as Vector3)
+		if shape == "arc" and not yawed:
+			var bxf := brick_local_transform(id)
+			for ab: Array in BlockKit.arc_collision_boxes(rec["size"] as Vector3i, cell_m, rec.get("props", {})):
+				_add_box(body, bxf * (ab[0] as Transform3D), ab[1] as Vector3)
+				boxes += 1
+			continue
+		if shape == "diag" and not yawed:
+			for b: Array in rec.get("boxes", []):
+				_add_box(body, Transform3D(Basis.IDENTITY, (Vector3(b[0] as Vector3i) + Vector3(b[1] as Vector3i)) * 0.5 * cell_m),
+					Vector3((b[1] as Vector3i) - (b[0] as Vector3i)) * cell_m)
 				boxes += 1
 			continue
 		var local := Transform3D.IDENTITY
@@ -1297,6 +1433,7 @@ func from_dict(data: Dictionary) -> void:
 	clear_all()
 	grid_name = String(data.get("name", grid_name))
 	spin_rpm = float(data.get("spin_rpm", spin_rpm))
+	_bulk_loading = true
 	for item_v in data.get("bricks", []):
 		if not (item_v is Dictionary):
 			continue
@@ -1317,7 +1454,8 @@ func from_dict(data: Dictionary) -> void:
 			int(item.get("rot_y", 0)),
 			int(item.get("tilt_x", 0)),
 			not has_sub,
-			size
+			size,
+			item.get("props", {}) if item.get("props", null) is Dictionary else {}
 		)
 		if id > 0 and item.get("props", null) is Dictionary:
 			set_brick_props(id, item["props"] as Dictionary)
@@ -1325,6 +1463,10 @@ func from_dict(data: Dictionary) -> void:
 			var sub: BlockGrid = bricks[id].get("subgrid", null)
 			if sub != null:
 				sub.from_dict(item["subgrid"] as Dictionary)
+	_bulk_loading = false
+	if not _flush_queued:
+		_flush_queued = true
+		call_deferred("flush")
 
 
 func _attach_rotor_subgrid(
