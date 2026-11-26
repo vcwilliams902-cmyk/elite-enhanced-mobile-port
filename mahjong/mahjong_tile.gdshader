@@ -17,6 +17,15 @@ uniform float shadow_floor : hint_range(0.0, 1.0) = 0.26;
 uniform float sun_strength : hint_range(0.0, 2.0) = 0.92;
 uniform float cylinder_radial_light : hint_range(0.0, 1.0) = 0.25;
 
+// Readability. The faces are near-white ivory, so the lounge's sun plus the table lamp drove
+// them past 1.0 and the filmic tonemap flattened the pale pips into the background.
+// face_light_cap: the summed direct light a face can take (1.0 = ivory renders just at white).
+// ink_depth: gamma on the atlas colour; ivory barely moves, the coloured ink gets deeper.
+// face_tone: overall albedo of the face, a touch under white so ambient never clips it either.
+uniform float face_light_cap : hint_range(0.3, 2.0) = 1.0;
+uniform float ink_depth : hint_range(1.0, 3.0) = 1.7;
+uniform float face_tone : hint_range(0.5, 1.0) = 0.95;
+
 varying vec2 v_cell;
 varying float v_glow;
 varying vec3 v_local_normal;
@@ -30,7 +39,7 @@ void vertex() {
 void fragment() {
 	// keep a hair inside the cell so filtering never reaches the neighbour
 	vec2 uv = v_cell + clamp(UV, vec2(0.004), vec2(0.996)) * cell_size;
-	vec3 c = texture(atlas, uv).rgb * COLOR.rgb;
+	vec3 c = pow(texture(atlas, uv).rgb, vec3(ink_depth)) * COLOR.rgb * face_tone;
 	ALBEDO = mix(c, c * highlight_color.rgb, v_glow * 0.45);
 	EMISSION = highlight_color.rgb * v_glow * 0.22;
 	ROUGHNESS = 1.0;
@@ -44,5 +53,7 @@ void light() {
 	float direct = dir_band * ATTENUATION;
 	float lit_factor = clamp(direct + sky_fill * cylinder_radial_light * (1.0 - direct), 0.0, 1.0);
 	vec3 shaded = mix(shadow_tint * shadow_floor, vec3(1.0), lit_factor);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * shaded * sun_strength;
+	// light() runs once per light and adds up, so clamping the running sum caps all of them
+	// together; the shadow side keeps its cobalt tint, only the glare is taken off the top.
+	DIFFUSE_LIGHT = min(DIFFUSE_LIGHT + LIGHT_COLOR / PI * shaded * sun_strength, vec3(face_light_cap));
 }

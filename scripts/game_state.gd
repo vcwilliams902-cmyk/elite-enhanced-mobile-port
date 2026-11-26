@@ -12,6 +12,7 @@ var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
 var jump_target_id: String = ""  # starmap id of the chosen destination, from the system map
 var jump_target_name: String = ""
 var current_system: String = "Sol"  # starmap name of the system the ship is in (see StarSystems)
+var plotted_route: Array[String] = []  # ordered star names from current_system to final destination
 var kills: int = 0  # hostile ships destroyed
 var market_day: int = 0  # moves on every jump; prices drift with it (see Economy)
 var pending_flight: Dictionary = {}  # a saved place in space, for SpacePlayground to put the ship back at
@@ -118,3 +119,26 @@ func apply_hull_damage(amount: int) -> void:
 		rem -= absorbed
 	if rem > 0:
 		hull_hp = maxi(5, hull_hp - rem)
+
+
+## The next jump-gate destination along plotted_route from current_system, or "".
+func next_route_hop() -> String:
+	if plotted_route.size() < 2:
+		return ""
+	var idx := plotted_route.find(current_system)
+	if idx < 0 or idx >= plotted_route.size() - 1:
+		return ""
+	return plotted_route[idx + 1]
+
+
+## Trim completed hops once the ship arrives in current_system; clears route on final arrival.
+func advance_route() -> void:
+	var idx := plotted_route.find(current_system)
+	if idx < 0:
+		plotted_route.clear()
+		return
+	if idx >= plotted_route.size() - 1:
+		plotted_route.clear()
+		return
+	if idx > 0:
+		plotted_route = plotted_route.slice(idx)

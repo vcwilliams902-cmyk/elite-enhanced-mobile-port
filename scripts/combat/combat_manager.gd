@@ -105,9 +105,10 @@ func _ship_vel_sol() -> Vector3:
 
 
 ## A hostile appears at an offset from the ship, given in the ship's own frame (-Z is ahead).
-func spawn_saucer(offset_ship: Vector3, seed_value: int = 0) -> Saucer:
+func spawn_saucer(offset_ship: Vector3, seed_value: int = 0, archetype_id: String = "saucer") -> Saucer:
 	var s := Saucer.new()
-	s.name = "Saucer%d" % hostiles.size()
+	s.configure(archetype_id)
+	s.name = "%s%d" % [archetype_id.to_pascal_case(), hostiles.size()]
 	if seed_value != 0:
 		s.seed_rng(seed_value)
 	var rel_world := ship.global_transform.basis * offset_ship
@@ -126,8 +127,9 @@ func spawn_saucer(offset_ship: Vector3, seed_value: int = 0) -> Saucer:
 ## The ship's arrival gate stands behind it. Something is waiting a little way ahead.
 func spawn_arrival_patrol() -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0
-	spawn_saucer(Vector3(side * 500.0, 150.0, -ARRIVAL_PATROL_M))
-	host.call("_show_toast", "HOSTILE SAUCER AHEAD — [R] LOCK · [X] PHASERS · [G] COMBAT ASSIST", 5.0, "warn")
+	var arch := ShipArchetypes.pick_hostile_for_system(GameState.current_system)
+	var s := spawn_saucer(Vector3(side * 500.0, 150.0, -ARRIVAL_PATROL_M), 0, arch)
+	host.call("_show_toast", "HOSTILE %s AHEAD — [R] LOCK · [X] PHASERS · [G] COMBAT ASSIST" % s.label, 5.0, "warn")
 
 
 func clear() -> void:

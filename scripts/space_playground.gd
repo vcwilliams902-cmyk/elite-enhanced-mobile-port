@@ -101,6 +101,11 @@ var _sun_state: int = SunRules.Heat.SAFE
 var _sun_burn_acc: float = 0.0
 var _toast_timer: float = 0.0
 var _ship_log_open: bool = false
+var _has_station: bool = true
+var _station_host_name: String = "Earth"
+var _galaxy_map_layer: CanvasLayer = null
+var _galaxy_map: GalaxyMap = null
+var _galaxy_map_open: bool = false
 
 # Shibuya x Pseudo-LCARS Flight HUD Controls
 var _reticle: ShibuyaLcarsUI.FlightReticleOverlay
@@ -489,7 +494,7 @@ func _update_region(delta: float, snap: bool = false) -> void:
 	var show_habitat := region != StationFlightVolume.Region.SPACE or near_slot
 	promenade.visible = show_habitat
 	promenade.process_mode = Node.PROCESS_MODE_INHERIT if show_habitat else Node.PROCESS_MODE_DISABLED
-	station_ext.drum_exterior.visible = not habitat_region
+	station_ext.set_exterior_visible(not habitat_region)
 	station_ext.counterweight_ring.visible = not habitat_region
 
 	# Nobody can walk here unless the ship is on its pad, and the ship's own hull matters only then too
@@ -664,9 +669,40 @@ func _build_solar_system() -> void:
 	_gates.build(StarSystems.HOME, _stars)
 
 
-## The ship is in Sol, where the station is.
+## The ship is in Sol.
 func _in_home() -> bool:
 	return String(_solar.system.get("name", StarSystems.HOME)) == StarSystems.HOME
+
+
+## The body the current system's station orbits (Earth in Sol, primary planet elsewhere, or the star if planetless).
+func _station_host_body() -> Dictionary:
+	if _in_home():
+		return _solar.body("Earth")
+	if _station_host_name != "":
+		var b := _solar.body(_station_host_name)
+		if not b.is_empty():
+			return b
+	return _solar.bodies[0] if not _solar.bodies.is_empty() else {}
+
+
+## Host body center in system coordinates (64-bit Vec3D).
+func _station_host_sol_pos() -> Vec3D:
+	if _in_home():
+		return OrbitFrame.earth_sol_pos()
+	var b := _station_host_body()
+	if b.has("pos"):
+		return b["pos"] as Vec3D
+	return Vec3D.new()
+
+
+## Offset from the station to its host body's center, in sector frame.
+func _station_host_sector_pos() -> Vector3:
+	if _in_home():
+		return OrbitFrame.earth_sector_pos()
+	var b := _station_host_body()
+	var r := float(b.get("r", 1.0e5))
+	var alt: float = float(b.get("r", 1.0e5)) * 2.4 if bool(b.get("star", false)) else OrbitFrame.ALTITUDE_M
+	return Vector3(0.0, -(r + alt), 0.0)
 
 
 ## Watch for the ship passing through a gate's vortex, and jump when it does.
@@ -748,7 +784,14 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 	_add_body_waypoints()
 	active_wp_idx = _station_wp_count  # the system's star
 	var home := dest == StarSystems.HOME
-	if not home:
+	var meta: Dictionary = def.get("meta", {})
+	_has_station = home or bool(meta.get("inhabited", false))
+	_station_host_name = "Earth" if home else String(def.get("station_host", ""))
+	if _has_station:
+		GameState.station_name = String(meta.get("station_name", "Lave Orbital" if home else "%s Station" % String(def["label"])))
+		station_ext.set_archetype("ONEILL" if home else String(meta.get("station_type", "ONEILL")))
+	else:
+		GameState.station_name = ""
 		sector_root.visible = false
 		sector_root.transform = Transform3D(Basis(Vector3.BACK, _sector_angle), AWAY_STATION)
 		_sector_s = 1.0
@@ -773,8 +816,19 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 	ship.linear_velocity = dir_w * ARRIVE_SPEED
 	ship.angular_vel_local = Vector3.ZERO
 	_locate_ship()
+	GameState.advance_route()
+	var next_hop := GameState.next_route_hop()
+	if next_hop != "":
+		_target_gate_to(next_hop)
 	var where := "HOME TO SOL" if home else "ARRIVED IN %s" % String(def["label"]).to_upper()
-	_show_toast("%s — [B] TARGETS · THE GATE BACK IS BEHIND YOU" % where, 5.0, "chime")
+	var extra := ""
+	if next_hop != "":
+		extra = " · ROUTE NEXT: %s" % StarSystems.system_label(next_hop).to_upper()
+	elif _has_station and not home:
+		extra = " · BASE: %s ([T] DOCK · [M] MAP)" % GameState.station_name.to_upper()
+	else:
+		extra = " — [B] TARGETS · [M] GALAXY MAP"
+	_show_toast("%s%s" % [where, extra], 5.5, "chime")
 	if not restoring:
 		if dest != StarSystems.HOME:
 			combat.spawn_arrival_patrol()
@@ -803,8 +857,8 @@ func _step_orbit(delta: float) -> void:
 	if turn <= 0.0:
 		return
 	if not _far:
-		var earth := sector_root.position + Basis(Vector3.BACK, _sector_angle) * OrbitFrame.earth_sector_pos()
-		sector_root.position = earth + Basis(Vector3.BACK, turn) * (sector_root.position - earth)
+		var host := sector_root.position + Basis(Vector3.BACK, _sector_angle) * _station_host_sector_pos()
+		sector_root.position = host + Basis(Vector3.BACK, turn) * (sector_root.position - host)
 	_sector_angle = wrapf(_sector_angle + turn, -PI, PI)
 
 
@@ -814,8 +868,8 @@ func _locate_ship() -> void:
 	_sol_to_world = Basis(Vector3.BACK, _sky_angle()) * OrbitFrame.sol_to_inertial()
 	var turn := Basis(Vector3.BACK, _sector_angle)
 	if not _far:
-		var earth := sector_root.position + turn * OrbitFrame.earth_sector_pos()
-		_ship_sol = OrbitFrame.earth_sol_pos().plus(_sol_to_world.transposed() * -earth)
+		var host := sector_root.position + turn * _station_host_sector_pos()
+		_ship_sol = _station_host_sol_pos().plus(_sol_to_world.transposed() * -host)
 	_solar.locate(_ship_sol, _sol_to_world)
 	_sun_dir = (_solar.bodies[0]["rel"] as Vector3).normalized()
 	_gates.locate(_ship_sol, _sol_to_world)
@@ -824,21 +878,26 @@ func _locate_ship() -> void:
 		ship.body_gap_m = minf(ship.body_gap_m, float(e["dist"]) - float(e["r"]))
 	if not _far:
 		return
-	if not _in_home():
+	if not _has_station:
 		sector_root.visible = false
 		return
-	var earth_body := _solar.body("Earth")
-	var station_rel := (earth_body["rel"] as Vector3) - turn * OrbitFrame.earth_sector_pos()
+	var host_body := _station_host_body()
+	if host_body.is_empty():
+		sector_root.visible = false
+		return
+	var station_rel := (host_body["rel"] as Vector3) - turn * _station_host_sector_pos()
 	var dist := station_rel.length()
 	sector_root.visible = dist < STATION_DRAW_M
 	_sector_s = _earth_group_scale(dist) if sector_root.visible else 1.0
 	sector_root.transform = Transform3D(turn.scaled(Vector3.ONE * _sector_s), station_rel * _sector_s)
 
 
-## The station is drawn at the same scale as Earth, so the two stay right with each other.
+## The station is drawn at the same scale as its host body, so the two stay right with each other.
 func _earth_group_scale(station_dist: float) -> float:
-	var e := _solar.body("Earth")
-	return SolarSystem.render_scale(maxf(SolarSystem.visible_extent(e["dist"], e["r"], false), station_dist + STATION_REACH_M))
+	var e := _station_host_body()
+	if e.is_empty():
+		return SolarSystem.render_scale(station_dist + STATION_REACH_M)
+	return SolarSystem.render_scale(maxf(SolarSystem.visible_extent(e["dist"], e["r"], bool(e.get("star", false))), station_dist + STATION_REACH_M))
 
 
 ## Move the ship, and hand its place over between the sector and the Sol frame.
@@ -850,7 +909,7 @@ func _move_ship(step: Vector3) -> void:
 
 
 func _update_far() -> void:
-	if not _in_home():
+	if not _has_station:
 		return
 	var dist := _station_rel().length()
 	if not _far and dist > OrbitFrame.FAR_M:
@@ -906,7 +965,7 @@ func _cruise_obstacles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for e: Dictionary in _solar.bodies:
 		out.append({"pos": e["rel"], "r": float(e["r"]) * (SolarBodies.WARN_R if e["star"] else 1.15)})
-	if not _in_home():
+	if not _has_station:
 		return out
 	var axis := Basis(Vector3.BACK, _sector_angle) * Vector3.BACK
 	for z: float in [-14000.0, -7000.0, 0.0, 7000.0, 14000.0]:
@@ -1001,7 +1060,7 @@ func _add_body_waypoints() -> void:
 
 ## Step to the next target of one kind: station points, or bodies.
 func _cycle_target(bodies: bool) -> void:
-	if not bodies and not _in_home():
+	if not bodies and not _has_station:
 		_show_toast("NO STATION IN %s — [B] FOR PLANETS AND GATES" % String(_solar.system["label"]).to_upper(), 3.0, "warn")
 		return
 	for i in range(1, waypoints.size() + 1):
@@ -1068,12 +1127,12 @@ func _build_waypoint_buoys() -> void:
 
 func _build_orbital_traffic() -> void:
 	var specs := [
-		{"glb": "res://assets/models/vehicles/shuttle.glb", "orbit_r": 4650.0, "z": 5200.0, "ang": 0.2, "speed": 0.032, "dir": 1.0, "scale": 2.4},
-		{"glb": "res://assets/models/vehicles/shuttle.glb", "orbit_r": 4850.0, "z": -3800.0, "ang": 2.3, "speed": 0.028, "dir": -1.0, "scale": 2.4},
-		{"glb": "res://assets/models/vehicles/skimmer.glb", "orbit_r": 4520.0, "z": 11800.0, "ang": 4.1, "speed": 0.045, "dir": 1.0, "scale": 2.8},
-		{"glb": "res://assets/models/vehicles/speeder.glb", "orbit_r": 6850.0, "z": 400.0, "ang": 1.2, "speed": 0.036, "dir": -1.0, "scale": 2.8},
-		{"glb": "res://assets/models/vehicles/van.glb", "orbit_r": 460.0, "z": 17650.0, "ang": 0.8, "speed": 0.14, "dir": 1.0, "scale": 2.4},
-		{"glb": "res://assets/models/vehicles/shuttle.glb", "orbit_r": 540.0, "z": 18200.0, "ang": 3.8, "speed": 0.11, "dir": -1.0, "scale": 2.2},
+		{"glb": "res://assets/models/ships/ship_terran_cutter.glb", "orbit_r": 4650.0, "z": 5200.0, "ang": 0.2, "speed": 0.032, "dir": 1.0, "scale": 1.4, "keep_mats": true},
+		{"glb": "res://assets/models/ships/ship_freeport_freighter.glb", "orbit_r": 4950.0, "z": -3800.0, "ang": 2.3, "speed": 0.018, "dir": -1.0, "scale": 1.4, "keep_mats": true},
+		{"glb": "res://assets/models/ships/ship_erani_courier.glb", "orbit_r": 4520.0, "z": 11800.0, "ang": 4.1, "speed": 0.045, "dir": 1.0, "scale": 1.4, "keep_mats": true},
+		{"glb": "res://assets/models/ships/ship_freeport_freighter.glb", "orbit_r": 6850.0, "z": 400.0, "ang": 1.2, "speed": 0.022, "dir": -1.0, "scale": 1.5, "keep_mats": true},
+		{"glb": "res://assets/models/ships/ship_terran_cutter.glb", "orbit_r": 460.0, "z": 17650.0, "ang": 0.8, "speed": 0.14, "dir": 1.0, "scale": 1.0, "keep_mats": true},
+		{"glb": "res://assets/models/ships/ship_erani_courier.glb", "orbit_r": 540.0, "z": 18200.0, "ang": 3.8, "speed": 0.11, "dir": -1.0, "scale": 1.0, "keep_mats": true},
 	]
 	var st_tint := Color(0.18, 0.26, 0.54)
 	var hull_mat := PS2MaterialLib.make_material(Color(0.92, 0.94, 0.96), null, Vector2.ONE, Color(0.28, 0.88, 1.0), 0.35, st_tint)
@@ -1086,7 +1145,8 @@ func _build_orbital_traffic() -> void:
 		if packed != null:
 			var model := packed.instantiate() as Node3D
 			model.scale = Vector3.ONE * float(sp["scale"])
-			_tint_traffic_node(model, hull_mat)
+			if not bool(sp.get("keep_mats", false)):
+				_tint_traffic_node(model, hull_mat)
 			holder.add_child(model)
 		sector_root.add_child(holder)
 		_traffic_ships.append({
@@ -1528,8 +1588,63 @@ func _interior_deck_label() -> String:
 	return "IN-FLIGHT // FLOOR 5: BRIDGE"
 
 
+func _target_gate_to(dest_star: String) -> bool:
+	var gi := _gates.gate_to(dest_star)
+	if gi < 0:
+		return false
+	for i in waypoints.size():
+		var wp: Dictionary = waypoints[i]
+		if wp.has("gate") and int(wp["gate"]) == gi:
+			active_wp_idx = i
+			return true
+	return false
+
+
+func _open_galaxy_map() -> void:
+	if _galaxy_map_open:
+		return
+	_galaxy_map_open = true
+	if _galaxy_map_layer == null:
+		_galaxy_map_layer = CanvasLayer.new()
+		_galaxy_map_layer.name = "GalaxyMapLayer"
+		_galaxy_map_layer.layer = 95
+		add_child(_galaxy_map_layer)
+		_galaxy_map = GalaxyMap.new()
+		_galaxy_map.overlay_mode = true
+		_galaxy_map.closed.connect(_close_galaxy_map)
+		_galaxy_map.route_targeted.connect(_on_galaxy_route_targeted)
+		_galaxy_map_layer.add_child(_galaxy_map)
+	_galaxy_map.visible = true
+	_galaxy_map.refresh_from_state()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sfx.ui("select")
+
+
+func _close_galaxy_map() -> void:
+	if not _galaxy_map_open:
+		return
+	_galaxy_map_open = false
+	if _galaxy_map != null:
+		_galaxy_map.visible = false
+	Sfx.ui("select")
+
+
+func _on_galaxy_route_targeted(next_hop: String) -> void:
+	if _target_gate_to(next_hop):
+		_show_toast("ROUTE LOCKED: GATE %s — PRESS [O] TO CRUISE" % StarSystems.system_label(next_hop).to_upper(), 4.0, "select")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if _galaxy_map_open:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_M:
+			_close_galaxy_map()
+			get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_M and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
+		_open_galaxy_map()
+		get_viewport().set_input_as_handled()
 		return
 	if _zone_kind != Zone.FLIGHT:
 		return  # on foot: the promenade and the ship handle their own keys
@@ -1564,8 +1679,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G:
 			combat.toggle_assist()
 		KEY_F6:
-			combat.spawn_saucer(Vector3(260.0, 90.0, -1800.0))
-			_show_toast("HOSTILE SAUCER SPAWNED (TEST)", 2.0, "warn")
+			var ufo_id: String = ShipArchetypes.UFO_IDS[combat.hostiles.size() % ShipArchetypes.UFO_IDS.size()]
+			var spawned := combat.spawn_saucer(Vector3(260.0, 90.0, -1800.0), 0, ufo_id)
+			_show_toast("HOSTILE %s SPAWNED (TEST)" % spawned.label, 2.0, "warn")
 
 
 func _physics_process(delta: float) -> void:
@@ -1709,13 +1825,19 @@ func _update_flight_hud() -> void:
 
 	# Top-Left
 	_lbl_sector.text = _sector_label()
-	if _in_home():
+	if _has_station:
 		_lbl_dist_pill.text = ShibuyaLcarsUI.format_dist(st_dist)
 	else:
 		_lbl_dist_pill.text = "%.2f LY" % StarSystems.distance_ly(_stars, String(_solar.system["name"]), StarSystems.HOME)
 	_lbl_creds.text = "%s CR" % ShibuyaLcarsUI.format_int(GameState.credits)
 	_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
-	_lbl_route.text = "COURSE: %s" % GameState.selected_star.to_upper()
+	var next_hop := GameState.next_route_hop()
+	if next_hop != "":
+		var rem_hops := GameState.plotted_route.size() - 1
+		var dest_lbl := StarSystems.system_label(GameState.plotted_route[-1]).to_upper()
+		_lbl_route.text = "ROUTE (%d): NEXT %s -> %s  [M]" % [rem_hops, StarSystems.system_label(next_hop).to_upper(), dest_lbl]
+	else:
+		_lbl_route.text = "COURSE: %s  [M] MAP" % GameState.selected_star.to_upper()
 
 	# Top-Center Target Pill & Crazy Taxi Guide Arrow
 	var badge_sb := _badge_panel.get_theme_stylebox("panel") as StyleBoxFlat
@@ -1855,7 +1977,7 @@ func _update_scanner(inv_ship: Basis) -> void:
 		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ShibuyaLcarsUI.format_dist(at.length())]
 		var col := ShibuyaLcarsUI.COL_EMERALD if dock else ShibuyaLcarsUI.COL_CYAN_LIGHT
 		add.call(at, "pad" if dock else "nav", ShibuyaLcarsUI.COL_YELLOW if active else col, active, tag)
-	if ship.region == StationFlightVolume.Region.SPACE and _in_home():
+	if ship.region == StationFlightVolume.Region.SPACE and _has_station:
 		add.call(_station_rel(), "station", ShibuyaLcarsUI.COL_PEACH)
 	for tr in _traffic_ships:
 		var node := tr["node"] as Node3D

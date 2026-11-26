@@ -8,6 +8,11 @@ extends Node3D
 ## ships fly in through the slot (StationPort) and land on the pad inside.
 
 const HULL_SCENE := preload("res://assets/models/b5_oneill.glb")
+const ALT_SCENE_PATHS := {
+	"CORIOLIS": "res://assets/models/stations/station_coriolis.glb",
+	"RING": "res://assets/models/stations/station_ring.glb",
+	"OUTPOST": "res://assets/models/stations/station_outpost.glb",
+}
 const WINDOW_SHADER := preload("res://shaders/station_exterior_windows.gdshader")
 const PLATING_SHADER := preload("res://shaders/station_hull_plating.gdshader")
 
@@ -15,6 +20,7 @@ const PLATING_SHADER := preload("res://shaders/station_hull_plating.gdshader")
 @export var rpm: float = 0.5
 @export var spin_enabled: bool = true
 
+var archetype: String = "ONEILL"
 var spinning_drum: Node3D
 var counterweight_ring: Node3D
 var docking_hub: Node3D
@@ -24,10 +30,58 @@ var drum_angle: float = 0.0
 
 var _sun_dir := Vector3(0.42, 0.64, -0.58).normalized()
 var _window_mats: Array[ShaderMaterial] = []
+var _alt_exteriors: Dictionary = {}
 
 
 func _ready() -> void:
 	_build_station()
+
+
+## Swap the visible orbital exterior mesh for a system's station archetype ("ONEILL", "CORIOLIS", "RING", "OUTPOST").
+func set_archetype(type_id: String) -> void:
+	var key := type_id.to_upper()
+	if not ALT_SCENE_PATHS.has(key):
+		key = "ONEILL"
+	archetype = key
+	var is_oneill := key == "ONEILL"
+	if drum_exterior != null:
+		drum_exterior.visible = is_oneill
+	if counterweight_ring != null:
+		counterweight_ring.visible = is_oneill
+	for k in _alt_exteriors.keys():
+		var node := _alt_exteriors[k] as Node3D
+		if node != null:
+			node.visible = (String(k) == key)
+	if not is_oneill and not _alt_exteriors.has(key):
+		var packed := load(String(ALT_SCENE_PATHS[key])) as PackedScene
+		if packed != null and spinning_drum != null:
+			var inst := packed.instantiate() as Node3D
+			inst.name = "AltExterior_%s" % key
+			inst.scale = Vector3.ONE * station_scale
+			spinning_drum.add_child(inst)
+			_alt_exteriors[key] = inst
+	match key:
+		"OUTPOST":
+			rpm = 0.0
+		"CORIOLIS":
+			rpm = 0.65
+		"RING":
+			rpm = 0.45
+		_:
+			rpm = 0.5
+
+
+## Show or hide whichever station exterior archetype is currently active (hidden when deep inside the habitat).
+func set_exterior_visible(show: bool) -> void:
+	var is_oneill := archetype == "ONEILL"
+	if drum_exterior != null:
+		drum_exterior.visible = show and is_oneill
+	if counterweight_ring != null:
+		counterweight_ring.visible = show and is_oneill
+	for k in _alt_exteriors.keys():
+		var node := _alt_exteriors[k] as Node3D
+		if node != null:
+			node.visible = show and (String(k) == archetype)
 
 
 func set_sun_direction(dir: Vector3) -> void:

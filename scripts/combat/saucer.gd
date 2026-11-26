@@ -33,7 +33,15 @@ const MUZZLE_R := Vector3(2.4, -0.15, -15.5)
 var sol := Vec3D.new()
 var vel := Vector3.ZERO
 var facing := Basis.IDENTITY    # orientation in the system frame
+var archetype_id := "saucer"
+var max_hp := MAX_HP
 var hp := MAX_HP
+var hit_radius := RADIUS_M
+var cruise_speed := CRUISE
+var strafe_speed := STRAFE_SPEED
+var flee_speed := FLEE_SPEED
+var muzzle_l := MUZZLE_L
+var muzzle_r := MUZZLE_R
 var state: StringName = &"approach"
 var label := "SAUCER"
 var bounty := 120
@@ -58,8 +66,27 @@ func _init() -> void:
 	_rng.randomize()
 
 
+func configure(id: String) -> void:
+	archetype_id = id
+	var def := ShipArchetypes.get_def(id)
+	label = String(def["label"])
+	max_hp = float(def["hp"])
+	hp = max_hp
+	hit_radius = float(def["radius_m"])
+	cruise_speed = float(def["cruise"])
+	strafe_speed = float(def["strafe"])
+	flee_speed = float(def["flee"])
+	bounty = int(def["bounty"])
+	muzzle_l = def["muzzle_l"] as Vector3
+	muzzle_r = def["muzzle_r"] as Vector3
+
+
 func _ready() -> void:
-	_model = MODEL.instantiate() as Node3D
+	var def := ShipArchetypes.get_def(archetype_id)
+	var scene: PackedScene = MODEL if archetype_id == "saucer" else (load(String(def["model"])) as PackedScene)
+	if scene == null:
+		scene = MODEL
+	_model = scene.instantiate() as Node3D
 	add_child(_model)
 	_rim = _model.find_child("Saucer_Rim", true, false) as Node3D
 	_orbit_dir = 1.0 if _rng.randf() < 0.5 else -1.0
@@ -115,7 +142,7 @@ func seed_rng(s: int) -> void:
 
 ## Hit points left, 0 to 1.
 func health_ratio() -> float:
-	return clampf(hp / MAX_HP, 0.0, 1.0)
+	return clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
 
 
 func damage(amount: float) -> void:
@@ -125,7 +152,7 @@ func damage(amount: float) -> void:
 	if hp <= 0.0:
 		hp = 0.0
 		destroyed.emit()
-	elif hp < MAX_HP * 0.25 and state != &"flee":
+	elif hp < max_hp * 0.25 and state != &"flee":
 		_set_state(&"flee")
 
 
@@ -143,7 +170,7 @@ func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
 	var to_target := rel / maxf(dist, 0.001)
 	var up := Vector3.UP
 	var want := Vector3.ZERO
-	var speed := CRUISE
+	var speed := cruise_speed
 
 	match state:
 		&"approach":
@@ -163,23 +190,23 @@ func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
 				_set_state(&"approach")
 		&"strafe":
 			# straight at where the target will be, shooting
-			var lead := target_sol.minus(sol) + target_vel * clampf(dist / STRAFE_SPEED, 0.0, 3.0)
+			var lead := target_sol.minus(sol) + target_vel * clampf(dist / strafe_speed, 0.0, 3.0)
 			want = lead.normalized()
-			speed = STRAFE_SPEED
+			speed = strafe_speed
 			if dist < STRAFE_END_M or _state_t > 9.0:
 				_set_state(&"break")
 		&"break":
 			# peel off sideways and up, away from the target
 			var side := to_target.cross(up).normalized() * _orbit_dir
 			want = (-to_target * 0.6 + side * 0.7 + up * 0.5).normalized()
-			speed = STRAFE_SPEED
+			speed = strafe_speed
 			if _state_t > 3.0:
 				_orbit_dir = -_orbit_dir if _rng.randf() < 0.5 else _orbit_dir
 				_next_strafe = _rng.randf_range(6.0, 10.0)
 				_set_state(&"circle")
 		&"flee":
 			want = (-to_target + up * 0.3).normalized()
-			speed = FLEE_SPEED
+			speed = flee_speed
 
 	vel = vel.move_toward(want * speed, ACCEL * delta)
 	sol.add(vel * delta)
@@ -214,7 +241,7 @@ func _fire_control(delta: float, dist: float, to_target: Vector3, target_sol: Ve
 	_burst_left -= 1
 	if _burst_left <= 0:
 		_burst_gap = _rng.randf_range(1.0, 2.2)
-	var muzzle_local := MUZZLE_R if _side else MUZZLE_L
+	var muzzle_local := muzzle_r if _side else muzzle_l
 	_side = not _side
 	var from := sol.plus(facing * muzzle_local)
 	var lead := target_sol.minus(from) + target_vel * (dist / BOLT_SPEED)

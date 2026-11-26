@@ -25,6 +25,7 @@ var pitch: float = 0.0
 
 func _ready() -> void:
 	yaw = rotation.y
+	add_to_group("door_opener")
 	_add_contact_shadow()
 
 

@@ -393,6 +393,12 @@ func _lay_wall(wall: Dictionary) -> void:
 	var present: Array = wall.get("present", [])
 	var faceup: Dictionary = wall.get("faceup", {})
 	var down := Basis(Vector3.BACK, PI)
+	# With tile_scale the walls outgrow the model's square, so they would cross at the corners.
+	# Lay them as a pinwheel instead: each wall slides tl/2 along -X, and its centre line moves
+	# out to half its length, so one end stops at the next wall's inner edge and the other runs
+	# past the previous wall's outer edge.
+	var half_len := stacks * tw / 2.0
+	var out := maxf(0.0, half_len + 0.0005 - float(layout.get("wall_z", 0.30)))
 	for s in present.size():
 		if not present[s]:
 			continue
@@ -400,7 +406,7 @@ func _lay_wall(wall: Dictionary) -> void:
 		var k := (s % (stacks * 2)) / 2
 		var lvl := s % 2
 		var mk := _marker(_rel(side), "WALL").transform
-		var pos := Vector3(((stacks - 1) / 2.0 - k) * tw, tt * (lvl + 0.5), 0.0)
+		var pos := Vector3(((stacks - 1) / 2.0 - k) * tw - tl / 2.0, tt * (lvl + 0.5), out)
 		var code: String = faceup.get(s, faceup.get(str(s), ""))
 		_put(code if code != "" else "back", mk * Transform3D(Basis() if code != "" else down, pos))
 

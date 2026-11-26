@@ -16,7 +16,7 @@ func _rules() -> void:
 	var gates := JumpGates.new()
 	root.add_child(gates)
 	gates.build(StarSystems.HOME)
-	_check("two gates", gates.gates.size() == 2, str(gates.gates.size()))
+	_check("Sol has jump gates", gates.gates.size() >= 2, str(gates.gates.size()))
 	var stars := StarmapData.load_stars()
 	var neptune := SolarBodies.orbit_m(SolarBodies.find("Neptune"))
 	for g: Dictionary in gates.gates:
@@ -72,11 +72,12 @@ func _rules() -> void:
 			if not bool(body.get("star", false)):
 				_check("%s has a texture" % body["name"], ResourceLoader.exists(SolarBodies.TEX_DIR + str(body["tex"])))
 	gates.rebuild("Wolf 359", stars)
-	_check("Wolf 359 has one gate, to Sol", gates.gates.size() == 1 and gates.gate_to("Sol") == 0 and gates.gates[0]["label"] == "SOL")
+	var sol_gi := gates.gate_to("Sol")
+	_check("Wolf 359 has a gate to Sol", sol_gi >= 0 and gates.gates[sol_gi]["label"] == "SOL")
 	var home_dir := JumpGates.sol_direction(-(StarSystems.find_star(stars, "Wolf 359")["pos"] as Vector3))
-	var wp := gates.gates[0]["pos"] as Vec3D
+	var wp := gates.gates[sol_gi]["pos"] as Vec3D
 	_check("and it lies towards Sol", Vector3(wp.x, wp.y, wp.z).normalized().angle_to(home_dir) < 0.001)
-	var arr := gates.arrival(0)
+	var arr := gates.arrival(sol_gi)
 	_check("arrivals come out in front of it, heading in", (arr["pos"] as Vec3D).minus(wp).dot(arr["dir"]) > 1000.0 and (arr["dir"] as Vector3).dot(-home_dir) > 0.99)
 	gates.queue_free()
 
@@ -90,7 +91,7 @@ func _flight() -> void:
 	for wp: Dictionary in pg.waypoints:
 		if wp.has("gate"):
 			names.append(String(wp["short"]))
-	_check("gates are nav targets", names == ["GATE WOLF 359", "GATE ALPHA CENTAURI"], str(names))
+	_check("gates are nav targets", names.has("GATE WOLF 359") and names.has("GATE ALPHA CENTAURI"), str(names))
 
 	# Out to the Wolf 359 gate on the cruise autopilot
 	pg._set_ship_logical_pos(Vector3(4800.0, 1900.0, 20800.0))
@@ -141,7 +142,7 @@ func _flight() -> void:
 	_check("came out in front of the gate home", local.z > 1000.0 and Vector2(local.x, local.y).length() < 100.0, str(local))
 	_check("heading in, away from it", ship.linear_velocity.dot(-(pg._gates.gates[back]["rel"] as Vector3)) > 0.0)
 	_check("facing the way it is going", (-ship.global_transform.basis.z).dot(ship.linear_velocity.normalized()) > 0.99)
-	_check("no station out here", not pg.sector_root.visible and pg._station_rel().length() > 1.0e11)
+	_check("Wolf 359 has its own Outpost base", pg._has_station and pg.station_ext.archetype == "OUTPOST", pg.station_ext.archetype)
 	_check("the sector label says where", pg._sector_label() == "WOLF 359 // SOL GATE", pg._sector_label())
 	var targets: Array[String] = []
 	for wp2: Dictionary in pg.waypoints:
@@ -150,7 +151,7 @@ func _flight() -> void:
 	_check("targets are this system's", targets[0] == "WOLF 359" and targets.has("GATE SOL") and not targets.has("EARTH"), str(targets))
 	var before: int = pg.active_wp_idx
 	pg._cycle_target(false)
-	_check("no station to target", pg.active_wp_idx == before)
+	_check("can target Wolf 359's station", pg.active_wp_idx != before)
 	await _wait(60)
 	_check("nothing is near enough to burn", int(root.get_node("GameState").get("hull_hp")) > 0)
 

@@ -72,6 +72,7 @@ var _bulk_loading: bool = false
 
 static var _arrays_cache: Dictionary = {}
 static var _box_shape_cache: Dictionary = {}
+static var _slope_shape_cache: Dictionary = {}
 
 
 func _process(delta: float) -> void:
@@ -993,6 +994,24 @@ static func _box_shape(size: Vector3) -> BoxShape3D:
 	return b
 
 
+static func _slope_shape(size: Vector3) -> ConvexPolygonShape3D:
+	var key := "%.3f,%.3f,%.3f" % [size.x, size.y, size.z]
+	if _slope_shape_cache.has(key):
+		return _slope_shape_cache[key]
+	var h := size * 0.5
+	var s := ConvexPolygonShape3D.new()
+	s.points = PackedVector3Array([
+		Vector3(-h.x, -h.y, -h.z),
+		Vector3( h.x, -h.y, -h.z),
+		Vector3(-h.x, -h.y,  h.z),
+		Vector3( h.x, -h.y,  h.z),
+		Vector3(-h.x,  h.y, -h.z),
+		Vector3( h.x,  h.y, -h.z),
+	])
+	_slope_shape_cache[key] = s
+	return s
+
+
 func _rebuild_chunk(ck: Vector3i) -> void:
 	if not _chunks.has(ck):
 		return
@@ -1217,6 +1236,13 @@ func _build_chunk_collision(ids: Dictionary, body: StaticBody3D) -> int:
 				_add_box(body, Transform3D(Basis.IDENTITY, (Vector3(b[0] as Vector3i) + Vector3(b[1] as Vector3i)) * 0.5 * cell_m),
 					Vector3((b[1] as Vector3i) - (b[0] as Vector3i)) * cell_m)
 				boxes += 1
+			continue
+		if shape == "slope" or shape == "stairs":
+			var col := CollisionShape3D.new()
+			col.shape = _slope_shape(ext)
+			col.transform = brick_local_transform(id)
+			body.add_child(col)
+			boxes += 1
 			continue
 		var local := Transform3D.IDENTITY
 		var size := ext

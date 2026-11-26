@@ -170,6 +170,10 @@ const PARTS := {
 		"label": "SLOPE 2x1", "category": "HULL", "shape": "slope",
 		"size": Vector3i(2, 1, 1), "mat": "hull_red", "mass": 1.2,
 	},
+	"stairs_1x1": {
+		"label": "STAIRS", "category": "INTERIOR", "shape": "stairs",
+		"size": Vector3i(1, 1, 2), "mat": "pr_walnut", "mass": 0.9,
+	},
 	"corner_1x1": {
 		"label": "CORNER 1x1", "category": "HULL", "shape": "corner",
 		"size": Vector3i(1, 1, 1), "mat": "hull_white", "mass": 0.4,
@@ -281,7 +285,7 @@ const PARTS := {
 
 const PART_ORDER := [
 	"brick_1x1", "brick_2x1", "plate_2x2", "beam_4x1",
-	"slope_1x1", "slope_2x1", "corner_1x1", "inv_corner_1x1", "truss_2x1",
+	"slope_1x1", "slope_2x1", "stairs_1x1", "corner_1x1", "inv_corner_1x1", "truss_2x1",
 	"wall_2x4", "lcars_console", "window_2x2", "pillar_1x2",
 	"thruster", "turret_mount", "docking_pad", "rotor", "wall_diag", "panel", "arc_wall", "print_panel",
 	"light_panel", "sign_panel", "seat", "terminal", "door", "spawn",
@@ -577,12 +581,13 @@ static func part_cells(part: Dictionary, cell_m: float) -> Vector3i:
 const PALETTE := {
 	"cream_lt": "ece4d2", "cream": "cec0a4", "terrazzo": "e2dbcc", "terrazzo_dk": "c4baaa", "sand": "e8d4ac",
 	"white": "d6dce0", "wall": "bec7cf", "steel": "808c9a", "steel_lt": "acb6c2", "graphite": "343e4e",
-	"black": "161b25", "navy": "243e68", "solar": "1e3056", "teal": "266c92", "teal_lt": "3e94ba",
-	"lounge_floor": "225c7c", "pool": "34a8d0", "sky": "76bae8", "mint": "92d2ba", "salmon": "ec927c",
-	"peach": "f6c29c", "coral": "e6685c", "pink": "ec70a4", "lilac": "b8a8dc", "plum": "462c54",
+	"black": "161b25", "navy": "243e68", "ceil": "465264", "solar": "1e3056", "teal": "266c92", "teal_lt": "3e94ba",
+	"lounge_floor": "225c7c", "pool": "34a8d0", "pool_dk": "1c70a0", "sky": "76bae8", "mint": "92d2ba", "green": "3e7848",
+	"salmon": "ec927c", "peach": "f6c29c", "coral": "e6685c", "pink": "ec70a4", "lilac": "b8a8dc", "plum": "462c54",
 	"plum_lt": "704a74", "burgundy": "74242e", "red": "b0302a", "orange": "de7028", "mustard": "c49438",
-	"sun": "f4cc5c", "brass": "be9650", "black2": "222936", "walnut": "804e2c", "walnut_dk": "40281b", "trunk": "947250",
-	"leaf": "488e4e", "palm": "3e8a58",
+	"sun": "f4cc5c", "brass": "be9650", "tan": "ac9676", "sheet": "ced4d8", "blanket": "2c6084", "olive": "687054",
+	"black2": "222936", "walnut": "804e2c", "walnut_dk": "40281b", "trunk": "947250",
+	"leaf": "488e4e", "palm": "3e8a58", "palm_dk": "266042",
 }
 const NEON := {"cyan": "4fe0ff", "pink": "ff6fb0", "warm": "ffe2b0", "amber": "ffaa40", "white": "f2f6ff"}
 
@@ -593,8 +598,14 @@ static func _palette_def(mat_id: String) -> Dictionary:
 	if _palette_defs.is_empty():
 		for k: String in PALETTE.keys():
 			var c := Color(String(PALETTE[k]))
+			var pat := "wood" if k == "walnut" or k == "walnut_dk" else "solid"
+			if k in ["terrazzo", "terrazzo_dk"]:
+				pat = "terrazzo"
+			elif k == "lounge_floor":
+				pat = "pile"
+			var sheen := 0.14 if pat == "wood" else (0.32 if k in ["pool", "pool_dk", "solar", "brass"] else 0.0)
 			_palette_defs["pr_" + k] = {"label": k.to_upper().replace("_", " "), "color": c, "seam": c, "rivet": c,
-				"pattern": "solid", "resource": "alloy", "cost_per_cell": 1}
+				"pattern": pat, "gloss": sheen, "resource": "alloy", "cost_per_cell": 1}
 		for k: String in NEON.keys():
 			var n := Color(String(NEON[k]))
 			_palette_defs["neon_" + k] = {"label": "NEON " + k.to_upper(), "color": n, "seam": n, "rivet": n,
@@ -695,6 +706,10 @@ static func get_material(mat_id: String) -> ShaderMaterial:  # pr_glass is the s
 			tex = PS2MaterialLib.make_crate_texture(base, seam, 128)
 		"lcars":
 			tex = _make_lcars_texture(base, seam, rivet)
+		"wood":
+			tex = PS2TextureGen.make_tng_wood_grain_texture(base, base.darkened(0.42), base.lightened(0.24), 128)
+		"terrazzo", "pile":
+			tex = _make_floor_texture(base, pattern == "terrazzo")
 		_:
 			tex = null
 	var mat := PS2MaterialLib.make_material(
@@ -706,7 +721,7 @@ static func get_material(mat_id: String) -> ShaderMaterial:  # pr_glass is the s
 		Color(0.20, 0.28, 0.56),
 		false,
 		0.75 if pattern == "lcars" else 0.0,
-		float(d.get("glass", 0.0)),
+		maxf(float(d.get("glass", 0.0)), float(d.get("gloss", 0.0))),
 		false,
 		false
 	)
@@ -721,6 +736,35 @@ static func make_ghost_material(valid: bool) -> StandardMaterial3D:
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_color = Color(0.28, 0.92, 0.58, 0.42) if valid else Color(0.98, 0.26, 0.26, 0.48)
 	return m
+
+
+## Seamless floor finish with no seam lines: terrazzo (warm base, scattered pastel and dark chips) or a soft
+## carpet pile (tonal loop noise). Pixel noise only, so it tiles without a visible repeat.
+static func _make_floor_texture(base: Color, chips: bool) -> ImageTexture:
+	var sz := 128
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var chip_cols := [Color("ec927c"), Color("92d2ba"), Color("76bae8"), Color("8a8478"), Color("f4cc5c"), Color("fbf6ec")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7741 if chips else 7742
+	for y in sz:
+		for x in sz:
+			var n := rng.randf() - 0.5
+			var c := base.lightened(n * 0.05) if n > 0.0 else base.darkened(-n * 0.05)
+			if not chips:
+				c = c.darkened(0.03 * float((x + y) & 1))
+			img.set_pixel(x, y, c)
+	if chips:
+		for i in 190:
+			var cx := rng.randi_range(0, sz - 1)
+			var cy := rng.randi_range(0, sz - 1)
+			var r := rng.randi_range(0, 1)
+			var col: Color = chip_cols[rng.randi_range(0, chip_cols.size() - 1)]
+			col = base.lerp(col, 0.4)
+			for dy in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					img.set_pixel(posmod(cx + dx, sz), posmod(cy + dy, sz), col)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 static func _make_lcars_texture(bg: Color, amber: Color, blue: Color) -> ImageTexture:
@@ -763,6 +807,8 @@ static func get_shape_mesh(shape: String, size_cells: Vector3i, cell_m: float = 
 			mesh = _build_box_mesh(Vector3(ext.x, ext.y * 0.5, ext.z), Vector3(0.0, -ext.y * 0.25, 0.0), uv_scale)
 		"slope":
 			mesh = _build_slope_mesh(ext, uv_scale)
+		"stairs":
+			mesh = _build_stairs_mesh(ext, uv_scale)
 		"corner":
 			mesh = _build_corner_mesh(ext, uv_scale)
 		"inv_corner":
@@ -845,6 +891,33 @@ static func _build_slope_mesh(ext: Vector3, uv_scale: float = 1.0) -> ArrayMesh:
 	_add_quad(st, b01, b11, t10, t00, uv_scale)     # sloped face (+Y/+Z)
 	_add_tri(st, b00, b01, t00, uv_scale)           # left (-X)
 	_add_tri(st, b11, b10, t10, uv_scale)           # right (+X)
+	return st.commit()
+
+
+## Stepped stair flight: rises from +Z (bottom) to -Z (top), matching slope orientation.
+static func _build_stairs_mesh(ext: Vector3, uv_scale: float = 1.0) -> ArrayMesh:
+	var h := ext * 0.5
+	var n := clampi(roundi(ext.y / 0.22), 2, 32)
+	var step_h := ext.y / float(n)
+	var step_d := ext.z / float(n)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n:
+		var y0 := -h.y + float(i) * step_h
+		var y1 := -h.y + float(i + 1) * step_h
+		var zf := h.z - float(i) * step_d
+		var zb := h.z - float(i + 1) * step_d
+		# Riser (+Z)
+		_add_quad(st, Vector3(-h.x, y0, zf), Vector3(h.x, y0, zf), Vector3(h.x, y1, zf), Vector3(-h.x, y1, zf), uv_scale)
+		# Tread (+Y)
+		_add_quad(st, Vector3(-h.x, y1, zf), Vector3(h.x, y1, zf), Vector3(h.x, y1, zb), Vector3(-h.x, y1, zb), uv_scale)
+		# Right side (+X)
+		_add_quad(st, Vector3(h.x, -h.y, zf), Vector3(h.x, -h.y, zb), Vector3(h.x, y1, zb), Vector3(h.x, y1, zf), uv_scale)
+		# Left side (-X)
+		_add_quad(st, Vector3(-h.x, -h.y, zb), Vector3(-h.x, -h.y, zf), Vector3(-h.x, y1, zf), Vector3(-h.x, y1, zb), uv_scale)
+	# Back (-Z) and bottom (-Y)
+	_add_quad(st, Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), uv_scale)
+	_add_quad(st, Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z), uv_scale)
 	return st.commit()
 
 

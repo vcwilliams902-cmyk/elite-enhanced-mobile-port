@@ -7,6 +7,10 @@ extends RefCounted
 
 const KIT_PATH := "res://assets/models/promenade_kit.glb"
 const USE_KIT := true  # false brings back the old procedural hub
+## The block-kit promenade (tools/make_promenade_design.gd -> res://data/blueprints/promenade_bay.2kbp).
+## Replaces the authored GLB interior when enabled; falls back to INTERIOR_PATH if missing.
+const BLOCK_PROMENADE_REF := "stock/promenade_bay"
+const USE_BLOCK_PROMENADE := true  # false brings back the authored GLB promenade (INTERIOR_PATH)
 ## The enclosed promenade (tools/build_promenade_interior_v2_blender.py): lounge, shop ring, galleries,
 ## café concourse, Berth A-1 hall and control tower. The kit is built to match it (SPEC "enclosed").
 const INTERIOR_PATH := "res://assets/models/promenade_interior.glb"
@@ -81,8 +85,10 @@ static func build(
 	kit.name = "PromenadeCollision"
 	root.add_child(kit)
 
-	var interior := _add_interior(root, PromenadeHubGen._resolve_palette(seed_val, palette), far_end)
-	_dress(root, seed_val, gangway, interior)
+	var interior_mode := _add_interior(root, PromenadeHubGen._resolve_palette(seed_val, palette), far_end)
+	var interior := interior_mode != ""
+	var is_block := interior_mode == "block"
+	_dress(root, seed_val, gangway, interior, is_block)
 
 	var y := PromenadeHubGen.DECK_Y
 	var stations: Array[Dictionary] = [
@@ -128,15 +134,17 @@ static func _ring(r: float, a_deg: float, y: float) -> Vector3:
 	return Vector3(sin(a) * r, y, cos(a) * r)
 
 
-## Loads the enclosed promenade, gives it the game's materials and visibility tiers. Its *-colonly
-## meshes come in as static bodies. Returns false when the model is missing (open plaza then).
-static func _add_interior(root: Node3D, pal: Dictionary, far_end: float) -> bool:
+## Loads the enclosed promenade (block-kit design when USE_BLOCK_PROMENADE is set, otherwise the authored GLB),
+## giving it the game's materials and visibility tiers. Returns "block", "glb", or "" when missing (open plaza).
+static func _add_interior(root: Node3D, pal: Dictionary, far_end: float) -> String:
+	if USE_BLOCK_PROMENADE and _add_block_interior(root, far_end):
+		return "block"
 	if not ResourceLoader.exists(INTERIOR_PATH):
 		push_warning("Promenade interior not available: %s" % INTERIOR_PATH)
-		return false
+		return ""
 	var scene := load(INTERIOR_PATH) as PackedScene
 	if scene == null:
-		return false
+		return ""
 	var inner := scene.instantiate() as Node3D
 	inner.name = "PromenadeInterior"
 	var st_tint: Color = pal["shadow_tint"]
@@ -182,6 +190,42 @@ static func _add_interior(root: Node3D, pal: Dictionary, far_end: float) -> bool
 			mi.visibility_range_end = far_end
 			mi.visibility_range_end_margin = LOD_MARGIN_M
 	root.add_child(inner)
+	return "glb"
+
+
+## Loads the block-kit promenade design (stock/promenade_bay) into a BlockGrid and flushes it synchronously
+## so its collision bodies are ready when ONeillStation collects walk bodies.
+static func _add_block_interior(root: Node3D, far_end: float) -> bool:
+	var design := DesignLibrary.load_ref(BLOCK_PROMENADE_REF)
+	if design.is_empty() or not (design.get("grid", null) is Dictionary):
+		push_warning("Block promenade design not available: %s" % BLOCK_PROMENADE_REF)
+		return false
+	var grid := BlockGrid.new()
+	grid.name = "PromenadeInterior"
+	grid.show_markers = false
+	# Floor top in the design is y = 0; sit 1.2 cm over the kit's plaza deck (matching the authored GLB's FL).
+	grid.position = Vector3(0.0, PromenadeHubGen.DECK_Y + 0.012, 0.0)
+	grid.from_dict(design["grid"] as Dictionary)
+	grid.flush()
+	for child in grid.get_children():
+		var cname := String(child.name)
+		if cname.begins_with("Module_"):
+			for n in child.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = DETAIL_END_M
+				mi.visibility_range_end_margin = LOD_MARGIN_M
+		elif cname.begins_with("Chunk_"):
+			var mi := child.get_node_or_null("Mesh") as MeshInstance3D
+			if mi != null:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif cname.begins_with("Fn_"):
+			for n in child.find_children("*", "MeshInstance3D", true, false):
+				var mi := n as MeshInstance3D
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = far_end
+				mi.visibility_range_end_margin = LOD_MARGIN_M
+	root.add_child(grid)
 	return true
 
 
@@ -238,10 +282,10 @@ static func _xform_to(node: Node3D, top: Node3D) -> Transform3D:
 
 
 ## Everything the GLB does not carry: glows, blob shadows, parked craft, lights, labels and people.
-static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway, interior := false) -> void:
+static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway, interior := false, is_block := false) -> void:
 	var y := PromenadeHubGen.DECK_Y
 	if interior:
-		_dress_interior(root, seed_val, gangway)
+		_dress_interior(root, seed_val, gangway, is_block)
 		return
 	var warm := Color(1.0, 0.90, 0.62, 0.80)
 	var halos: Array[Dictionary] = []
@@ -277,28 +321,32 @@ static func _dress(root: Node3D, seed_val: int, gangway: BoardingGangway, interi
 
 ## Dressing for the enclosed promenade: its signs and lights are in the model, so only the pad craft,
 ## a beacon halo on the tower, a few fill lights and the people are added here.
-static func _dress_interior(root: Node3D, seed_val: int, gangway: BoardingGangway) -> void:
+static func _dress_interior(root: Node3D, seed_val: int, gangway: BoardingGangway, is_block := false) -> void:
 	var y := PromenadeHubGen.DECK_Y
 	var sh_xf: Array[Transform3D] = []
 	var sh_a: Array[float] = []
 	PromenadeHubGen._spawn_outer_pad_vehicles(root, sh_xf, sh_a)
 	GlowHaloLib.build_blob_shadows(root, "PromenadeBlobShadows", sh_xf, sh_a)
 	var halos: Array[Dictionary] = [
-		{"pos": _ring(24.6, 24.0, y + 28.0), "size": 3.0, "color": Color(1.0, 0.55, 0.16, 0.95), "pulse_speed": 2.2, "phase": 0.4},
+		{"pos": _ring(24.6, 24.0, y + 28.3), "size": 3.0, "color": Color(1.0, 0.55, 0.16, 0.95), "pulse_speed": 2.2, "phase": 0.4},
 		{"pos": Vector3(0.0, y + 10.4, 0.0), "size": 6.0, "color": Color(0.96, 0.44, 0.66, 0.55), "pulse_speed": 0.0, "phase": 0.0},
 	]
 	GlowHaloLib.build_halos(root, "PromenadeHalos", halos)
 	# Eight at most: the mobile renderer lights a mesh with up to eight omni lights.
+	# The block promenade already carries light_panel OmniLights in the lounge, atrium, concourse and every shop.
 	var lights := [
 		{"name": "Light_LoungeHigh", "pos": Vector3(0.0, y + 7.4, 0.0), "col": Color(1.0, 0.86, 0.72), "range": 13.0},
-		{"name": "Light_LoungeBar", "pos": Vector3(0.0, y + 2.8, 0.0), "col": Color(1.0, 0.74, 0.84), "range": 9.0},
-		{"name": "Light_CosmoMart", "pos": _ring(19.8, 207.0, y + 3.0), "col": Color(0.90, 1.0, 0.94), "range": 9.0},
-		{"name": "Light_Outfitter", "pos": _ring(19.8, 117.0, y + 3.0), "col": Color(0.84, 0.95, 1.0), "range": 9.0},
-		{"name": "Light_Drydock", "pos": _ring(19.8, 23.0, y + 3.0), "col": Color(1.0, 0.86, 0.62), "range": 9.0},
 		{"name": "Light_BerthHall", "pos": Vector3(0.0, y + 8.0, 27.0), "col": Color(0.88, 0.96, 1.0), "range": 14.0},
 		{"name": "Light_GangwayMid", "pos": Vector3(0.0, y + 10.2, 37.0), "col": Color(0.75, 0.95, 1.0), "range": 13.0},
 		{"name": "Light_AirlockVestibule", "pos": Vector3(0.0, y + 14.8, 63.5), "col": Color(0.84, 0.96, 1.0), "range": 13.0},
 	]
+	if not is_block:
+		lights.append_array([
+			{"name": "Light_LoungeBar", "pos": Vector3(0.0, y + 2.8, 0.0), "col": Color(1.0, 0.74, 0.84), "range": 9.0},
+			{"name": "Light_CosmoMart", "pos": _ring(19.8, 207.0, y + 3.0), "col": Color(0.90, 1.0, 0.94), "range": 9.0},
+			{"name": "Light_Outfitter", "pos": _ring(19.8, 117.0, y + 3.0), "col": Color(0.84, 0.95, 1.0), "range": 9.0},
+			{"name": "Light_Drydock", "pos": _ring(19.8, 23.0, y + 3.0), "col": Color(1.0, 0.86, 0.62), "range": 9.0},
+		])
 	for ld in lights:
 		var omni := OmniLight3D.new()
 		omni.name = String(ld["name"])
@@ -311,14 +359,14 @@ static func _dress_interior(root: Node3D, seed_val: int, gangway: BoardingGangwa
 	var berth_sign := _add_label(gangway.vestibule(), "AirlockVestibuleSign", "BERTH A-1 // PRESS [E] TO BOARD CORVETTE",
 		Vector3(0.0, 2.42, BoardingGangway.ARM_SECTION + BoardingGangway.VESTIBULE_LEN - 0.28), 32, Color(0.38, 0.98, 0.68))
 	berth_sign.double_sided = false
-	root.add_child(PromenadeNPCs.create(seed_val, true))
+	root.add_child(PromenadeNPCs.create(seed_val, true, is_block))
 
 
 ## Building boxes for ships flying in the habitat (StationFlightVolume city format: u0, u1, z0, z1, top),
 ## for the enclosed promenade: the ring, the Berth A-1 hall and the control tower.
 static func flight_boxes(u_c: float, z_c_m: float, deck_h_m: float, hub_r_m: float) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = []
-	if not ResourceLoader.exists(INTERIOR_PATH):
+	if not USE_BLOCK_PROMENADE and not ResourceLoader.exists(INTERIOR_PATH):
 		return out
 	var t := _ring(24.6, 24.0, 0.0)
 	for b: Array in [[-37.6, 37.6, -37.6, 37.6, 9.9], [-6.8, 6.8, 17.0, 37.0, 16.9], [t.x - 5.3, t.x + 5.3, t.z - 5.3, t.z + 5.3, 28.6]]:

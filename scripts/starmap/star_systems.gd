@@ -7,23 +7,15 @@ extends RefCounted
 
 const HOME := "Sol"
 
-## Gates out of each system, by starmap name. A gate in one system leads to one star; the way back is the other
-## system's own gate. Add a star here (and its way back) to open a new route.
-const GATE_LINKS := {
-	"Sol": ["Wolf 359", "Rigil Kentaurus"],
-	"Wolf 359": ["Sol"],
-	"Rigil Kentaurus": ["Sol"],
-}
-
-## What a system is called, where the catalog name is not what people say.
-const SYSTEM_LABELS := {"Rigil Kentaurus": "Alpha Centauri"}
+## Gates out of each system come from GalaxyNetwork (the connected jump-gate bubble around Sol).
+const SYSTEM_LABELS := GalaxyNetwork.SYSTEM_LABELS
 ## What a star is called on the nav list.
-const STAR_LABELS := {"Rigil Kentaurus": "Alpha Centauri A", "Toliman": "Alpha Centauri B"}
+const STAR_LABELS := GalaxyNetwork.STAR_LABELS
 
 ## Known radii (Sun = 1). Others come from the spectral class.
-const KNOWN_RADIUS := {"Sol": 1.0, "Wolf 359": 0.144, "Rigil Kentaurus": 1.2175, "Toliman": 0.8591}
+const KNOWN_RADIUS := {"Sol": 1.0, "Wolf 359": 0.144, "Rigil Kentaurus": 1.2175, "Toliman": 0.8591, "Sirius": 1.71, "Procyon": 2.05}
 
-## Stars that orbit a system's main star. sep_au is the mean distance (Alpha Centauri B: 11 to 35 AU).
+## Stars that orbit a system's main star with known orbital parameters.
 const COMPANIONS := {
 	"Rigil Kentaurus": [{"star": "Toliman", "sep_au": 23.4, "lon_deg": 210.0, "period_d": 29187.0}],
 }
@@ -32,15 +24,17 @@ const SUN_GLOW := 2.2  # how much brighter than its texture a star is drawn
 
 
 static func system_label(star_name: String) -> String:
-	return String(SYSTEM_LABELS.get(star_name, star_name))
+	return GalaxyNetwork.clean_label(star_name)
 
 
 static func star_label(star_name: String) -> String:
-	return String(STAR_LABELS.get(star_name, star_name))
+	if STAR_LABELS.has(star_name):
+		return String(STAR_LABELS[star_name])
+	return GalaxyNetwork.clean_label(star_name)
 
 
 static func links(star_name: String) -> Array:
-	return GATE_LINKS.get(star_name, [])
+	return GalaxyNetwork.links_for(star_name)
 
 
 static func find_star(stars: Array[Dictionary], star_name: String) -> Dictionary:
@@ -104,9 +98,16 @@ static func star_mass_sun(star: Dictionary) -> float:
 ## SolarBodies format (radius_m and orbit_au, period_d, lon_deg, tilt_deg, tex, kind, glint), plus "star": true for
 ## companion stars.
 static func describe(star_name: String, stars: Array[Dictionary] = [], catalog: Dictionary = {}) -> Dictionary:
+	var meta := GalaxyNetwork.system_info(star_name)
 	if star_name == HOME:
-		return {"name": HOME, "label": "Sol", "star": {"name": "Sun", "radius_m": SolarBodies.SUN_R_M, "tilt_deg": 7.25,
-			"color": Color(2.2, 2.0, 1.7), "glint": Color(1.0, 0.95, 0.8), "spect": "G2V"}, "bodies": SolarBodies.BODIES}
+		return {
+			"name": HOME, "label": "Sol",
+			"star": {"name": "Sun", "radius_m": SolarBodies.SUN_R_M, "tilt_deg": 7.25,
+				"color": Color(2.2, 2.0, 1.7), "glint": Color(1.0, 0.95, 0.8), "spect": "G2V"},
+			"bodies": SolarBodies.BODIES,
+			"meta": meta,
+			"station_host": "Earth",
+		}
 	if stars.is_empty():
 		stars = StarmapData.load_stars()
 	if catalog.is_empty():
@@ -119,19 +120,49 @@ static func describe(star_name: String, stars: Array[Dictionary] = [], catalog: 
 	var main := {"name": star_label(star_name), "radius_m": star_radius_sun(star) * SolarBodies.SUN_R_M,
 		"tilt_deg": 5.0, "color": tint * SUN_GLOW, "glint": tint.lightened(0.4), "spect": String(star["spect"])}
 	var bodies: Array = []
+	var added_companions: Dictionary = {}
 	for c: Dictionary in COMPANIONS.get(star_name, []):
-		var cs := find_star(stars, String(c["star"]))
+		var cname := String(c["star"])
+		var cs := find_star(stars, cname)
 		if cs.is_empty():
 			continue
+		added_companions[cname] = true
 		var ct := star_color(String(cs["spect"]))
-		bodies.append({"name": star_label(String(c["star"])), "star": true, "orbit_au": float(c["sep_au"]),
+		bodies.append({"name": star_label(cname), "star": true, "orbit_au": float(c["sep_au"]),
 			"radius_m": star_radius_sun(cs) * SolarBodies.SUN_R_M, "period_d": float(c["period_d"]),
 			"lon_deg": float(c["lon_deg"]), "tilt_deg": 5.0, "tex": "2k_sun.jpg", "kind": "star",
 			"color": ct * SUN_GLOW, "glint": ct.lightened(0.4)})
+	# Auto-include close binary companions discovered by GalaxyNetwork deduplication.
+	var comp_idx := 0
+	for cs: Dictionary in meta.get("companions", []):
+		var cname := String(cs["name"])
+		if added_companions.has(cname):
+			continue
+		var ct := star_color(String(cs.get("spect", "M")))
+		var h := absi(hash("comp:" + cname))
+		var sep_au := 18.0 + float(comp_idx) * 10.0 + float(h % 14)
+		bodies.append({"name": star_label(cname), "star": true, "orbit_au": sep_au,
+			"radius_m": star_radius_sun(cs) * SolarBodies.SUN_R_M, "period_d": 365.25 * pow(sep_au, 1.5),
+			"lon_deg": float(h % 360), "tilt_deg": 5.0, "tex": "2k_sun.jpg", "kind": "star",
+			"color": ct * SUN_GLOW, "glint": ct.lightened(0.4)})
+		comp_idx += 1
 	var planets := StarSystemGen.planets_for(star, catalog.get(String(star["id"]), []))
+	var station_host := ""
 	for p: Dictionary in planets:
-		bodies.append(planet_body(p, star, star_label(star_name)))
-	return {"name": star_name, "label": system_label(star_name), "star": main, "bodies": bodies}
+		var pb := planet_body(p, star, star_label(star_name))
+		bodies.append(pb)
+		if station_host == "" and String(pb["kind"]) != "gas":
+			station_host = String(pb["name"])
+	if station_host == "":
+		for b: Dictionary in bodies:
+			if not bool(b.get("star", false)):
+				station_host = String(b["name"])
+				break
+	return {
+		"name": star_name, "label": system_label(star_name),
+		"star": main, "bodies": bodies,
+		"meta": meta, "station_host": station_host,
+	}
 
 
 ## A catalog or invented planet as a body to draw. Missing sizes and orbits are filled in from what is known.
