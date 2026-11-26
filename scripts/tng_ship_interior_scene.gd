@@ -11,6 +11,11 @@ extends Node3D
 ## - Deck 5 (Y = 15.2m): Star Trek TNG Command Bridge, Wraparound LCARS Banks, Tactical Arch & Helm
 
 const TNG_GLB_PATH := "res://assets/models/ship_interior_tng.glb"
+## The decks as kit blocks (tools/make_hero_interior_design.gd), same layout as the glb. false brings back the glb.
+const USE_BLOCK_INTERIOR := true
+const BLOCK_INTERIOR_REF := "stock/hero_interior"
+## Renders and tests can ask for the authored glb even when the block interior is on.
+static var force_glb := false
 const DECK_HEIGHT := 3.8
 const SPINE_X := -5.55
 const INTERACT_RADIUS := 3.2
@@ -143,13 +148,24 @@ func _spawn_player_at_deck(deck_num: int) -> void:
 
 func _instantiate_tng_glb() -> void:
 	_glb_root = get_node_or_null("TNG_ShipModel") as Node3D
-	if _glb_root == null and ResourceLoader.exists(TNG_GLB_PATH):
+	var block_design := {}
+	if USE_BLOCK_INTERIOR and not force_glb and not (_glb_root is BlockGrid):
+		block_design = DesignLibrary.load_ref(BLOCK_INTERIOR_REF)
+		if not (block_design.get("grid", null) is Dictionary):
+			push_warning("Block ship interior not available (%s); using the glb" % BLOCK_INTERIOR_REF)
+			block_design = {}
+		elif _glb_root != null:
+			# the scene file carries the glb as TNG_ShipModel; the block decks take its place
+			remove_child(_glb_root)
+			_glb_root.free()
+			_glb_root = null
+	if _glb_root == null and block_design.is_empty() and ResourceLoader.exists(TNG_GLB_PATH):
 		var packed := load(TNG_GLB_PATH) as PackedScene
 		if packed != null:
 			_glb_root = packed.instantiate() as Node3D
 			_glb_root.name = "TNG_ShipModel"
 			add_child(_glb_root)
-	if _glb_root == null:
+	if _glb_root == null and block_design.is_empty():
 		_glb_root = Node3D.new()
 		_glb_root.name = "TNG_ShipModel"
 		add_child(_glb_root)
@@ -220,7 +236,26 @@ func _instantiate_tng_glb() -> void:
 		"SI_Screen": PS2MaterialLib.make_material(Color(0.35, 0.35, 0.35), null, Vector2.ONE, Color.WHITE, 1.05, st_tint, false, 1.0),
 	}
 
+	if not block_design.is_empty():
+		canopy_mat.resource_name = "TNG_Glass"   # ShipWindows turns outer glass into live views by this name
+		_glb_root = _add_block_interior(block_design, {"neon_core": _warp_core_mat, "pr_glass": canopy_mat})
+		return
 	_style_and_collide_recursive(_glb_root, mat_map)
+
+
+## Builds the block-kit decks (with collision) and flushes them now, so the zone is whole before the windows and
+## the player arrive. Reserved paints get the scene's own materials: the pulsing reactor plasma, the window glass.
+func _add_block_interior(design: Dictionary, overrides: Dictionary) -> Node3D:
+	var grid := BlockGrid.new()
+	grid.name = "TNG_ShipModel"
+	grid.show_markers = false
+	grid.material_overrides = overrides
+	grid.from_dict(design["grid"] as Dictionary)
+	grid.flush()
+	for mi in grid.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grid)
+	return grid
 
 
 func _style_and_collide_recursive(node: Node, mat_map: Dictionary) -> void:

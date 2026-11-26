@@ -588,8 +588,21 @@ const PALETTE := {
 	"sun": "f4cc5c", "brass": "be9650", "tan": "ac9676", "sheet": "ced4d8", "blanket": "2c6084", "olive": "687054",
 	"black2": "222936", "walnut": "804e2c", "walnut_dk": "40281b", "trunk": "947250",
 	"leaf": "488e4e", "palm": "3e8a58", "palm_dk": "266042",
+	# ship interior (assets/models/ship_interior_tng_ShipPalette.png, sampled): ribs, wall paints per deck, cases
+	"rib": "96a4b4", "rib_dk": "58667a", "wall2": "a8b4bf", "wall_lo": "8c9aaa", "bluecase": "3c68a0", "rubber": "282c34",
+	"d1_rib": "7c8c9e", "d1_wall": "acb8c2", "d1_wall2": "92a0ae", "d3_rib": "a09a94", "d3_wall": "d4ccbc",
+	"d3_wall2": "c2b49c", "d4_wall2": "bcbeba", "d5_rib": "606e86", "d5_wall": "b6c0cc", "d5_wall2": "96a4b8",
+	"hazard": "e2a82c",
+	# ship floors as the game draws them (TNG_Carpet_Teal / _Crimson / Deck_Grate in tng_ship_interior_scene.gd)
+	"carpet_teal": "1f5670", "carpet_bridge": "22406a", "grate": "8c96a4",
+	# hero hull (HeroShipBuilder HS_* colours)
+	"hs_silver": "dbe0e6", "hs_cobalt": "295cc2", "hs_dark": "333d52", "hs_amber": "eb8a29",
 }
-const NEON := {"cyan": "4fe0ff", "pink": "ff6fb0", "warm": "ffe2b0", "amber": "ffaa40", "white": "f2f6ff"}
+const NEON := {"cyan": "4fe0ff", "pink": "ff6fb0", "warm": "ffe2b0", "amber": "ffaa40", "white": "f2f6ff",
+	"red": "ff4a3c", "green": "5cff8a",
+	# glows the game swaps for its own animated materials (BlockGrid.material_overrides): reactor plasma, main drive
+	# and thruster glow, Alcubierre emitters. In the builder they are plain cyan neon.
+	"core": "48e0ff", "drive": "52dcff", "coil": "48e0fe"}
 
 static var _palette_defs: Dictionary = {}
 
@@ -601,10 +614,22 @@ static func _palette_def(mat_id: String) -> Dictionary:
 			var pat := "wood" if k == "walnut" or k == "walnut_dk" else "solid"
 			if k in ["terrazzo", "terrazzo_dk"]:
 				pat = "terrazzo"
-			elif k == "lounge_floor":
+			elif k == "lounge_floor" or k.begins_with("carpet_"):
 				pat = "pile"
+			elif k == "grate":
+				pat = "grid"
+			elif k in ["hs_silver", "hs_cobalt", "hs_dark"]:
+				pat = "panel"
 			var sheen := 0.14 if pat == "wood" else (0.32 if k in ["pool", "pool_dk", "solar", "brass"] else 0.0)
-			_palette_defs["pr_" + k] = {"label": k.to_upper().replace("_", " "), "color": c, "seam": c, "rivet": c,
+			var seam := c
+			var rivet := c
+			if pat == "panel":   # hull plating: faint seams, like the flat-shaded authored hull
+				seam = c.darkened(0.16)
+				rivet = c.darkened(0.08)
+				sheen = 0.3 if k == "hs_silver" else 0.22
+			elif pat == "grid":
+				seam = c.darkened(0.4)
+			_palette_defs["pr_" + k] = {"label": k.to_upper().replace("_", " "), "color": c, "seam": seam, "rivet": rivet,
 				"pattern": pat, "gloss": sheen, "resource": "alloy", "cost_per_cell": 1}
 		for k: String in NEON.keys():
 			var n := Color(String(NEON[k]))
@@ -620,24 +645,40 @@ static func _palette_def(mat_id: String) -> Dictionary:
 
 
 ## The authored texture sheets print panels show, and their named cells (pixel rects) from the promenade build.
+## "ship_screen" / "ship_detail" are the ship interior's sheets (deck signs, LIFT, reactor and nav screens, lockers).
 const PRINT_SHEETS := {
 	"screen": "res://assets/models/promenade_interior_PromenadeSigns.png",
 	"detail": "res://assets/models/promenade_interior_PromenadeDetail.png",
+	"ship_screen": "res://assets/models/ship_interior_tng_ShipScreens.png",
+	"ship_detail": "res://assets/models/ship_interior_tng_ShipDetail.png",
 }
-const PRINT_SHEET_SIZE := {"screen": Vector2(2048, 1024), "detail": Vector2(512, 512)}
-const PRINT_CELLS_PATH := "res://assets/models/promenade_interior_cells.json"
-static var _print_cells: Dictionary = {}
+const PRINT_SHEET_SIZE := {"screen": Vector2(2048, 1024), "detail": Vector2(512, 512),
+	"ship_screen": Vector2(2048, 1024), "ship_detail": Vector2(512, 512)}
+## sheet -> [cells json, key in it]
+const PRINT_CELLS := {
+	"screen": ["res://assets/models/promenade_interior_cells.json", "screen"],
+	"detail": ["res://assets/models/promenade_interior_cells.json", "detail"],
+	"ship_screen": ["res://assets/models/ship_interior_cells.json", "screen"],
+	"ship_detail": ["res://assets/models/ship_interior_cells.json", "detail"],
+}
+static var _print_cells: Dictionary = {}   # sheet -> cells
+static var _cells_files: Dictionary = {}   # json path -> parsed
 
 
 ## Named cells of a sheet: name -> [x, y, w, h] in pixels.
 static func print_cells(sheet: String) -> Dictionary:
-	if _print_cells.is_empty():
-		var f := FileAccess.open(PRINT_CELLS_PATH, FileAccess.READ)
-		if f != null:
-			var parsed: Variant = JSON.parse_string(f.get_as_text())
-			if parsed is Dictionary:
-				_print_cells = parsed
-	return _print_cells.get(sheet, {})
+	if not _print_cells.has(sheet):
+		var src: Array = PRINT_CELLS.get(sheet, PRINT_CELLS["screen"])
+		var path := String(src[0])
+		if not _cells_files.has(path):
+			_cells_files[path] = {}
+			var f := FileAccess.open(path, FileAccess.READ)
+			if f != null:
+				var parsed: Variant = JSON.parse_string(f.get_as_text())
+				if parsed is Dictionary:
+					_cells_files[path] = parsed
+		_print_cells[sheet] = (_cells_files[path] as Dictionary).get(String(src[1]), {})
+	return _print_cells[sheet]
 
 
 ## A cell's rectangle in UV space (0..1), or the whole sheet if the name is unknown.
@@ -685,7 +726,7 @@ static func get_material(mat_id: String) -> ShaderMaterial:  # pr_glass is the s
 		var sheet := mat_id.trim_prefix("print_")
 		var tex := load(String(PRINT_SHEETS.get(sheet, PRINT_SHEETS["screen"]))) as Texture2D
 		var pm: ShaderMaterial
-		if sheet == "screen":   # screens and signs glow from their own pixels, like PR_Screen in the promenade
+		if sheet.ends_with("screen"):   # screens and signs glow from their own pixels, like PR_Screen / SI_Screen
 			pm = PS2MaterialLib.make_material(Color(0.55, 0.55, 0.55), tex, Vector2.ONE, Color.WHITE, 1.0, Color(0.20, 0.28, 0.56), false, 1.0)
 		else:
 			pm = PS2MaterialLib.make_material(Color.WHITE, tex)

@@ -8,6 +8,14 @@ const SHAFT_X := 0.0
 const SHAFT_Z := 1.6
 const SHAFT_HALF := 0.88
 
+## The hull and drive as kit blocks (tools/make_hero_ship_designs.gd), drawn in hero_ship.glb's own frame in place of
+## its meshes. false brings back the glb hull.
+const USE_BLOCK_HULL := true
+const BLOCK_HULL_REF := "stock/hero_hull"
+const BLOCK_DRIVE_REF := "stock/hero_drive"
+## Renders and tests can ask for the glb hull even when the block hull is on.
+static var force_glb := false
+
 const CUTOUT_HULL_SHADER := preload("res://shaders/ship_hull_cutout.gdshader")
 const CANOPY_GLASS_SHADER := preload("res://shaders/ship_canopy_glass.gdshader")
 
@@ -105,6 +113,8 @@ static func setup_ship(
 	}
 
 	_apply_ship_mats_recursive(ship_inst, mat_map, hull_cutout_mat, spine_cutout_mat, canopy_mat, reactor_mat, drive_glow_mat)
+	if USE_BLOCK_HULL and not force_glb:
+		_add_block_hull(ship_inst, canopy_mat, alcubierre_mat, drive_glow_mat)
 
 	if add_landing_gear:
 		_build_landing_gear(ship_inst, mat_map["HS_Dark_Metal"], mat_map["HS_Hull_Silver"])
@@ -277,6 +287,29 @@ static func _apply_ship_mats_recursive(
 					mi.set_surface_override_material(si, mat_map[mname])
 	for child in node.get_children():
 		_apply_ship_mats_recursive(child, mat_map, hull_cutout_mat, spine_cutout_mat, canopy_mat, reactor_mat, drive_glow_mat)
+
+
+## Hides the glb's meshes and draws the block hull and drive in their place. The glows keep the ship's own pulsing
+## materials (reserved paints neon_drive / neon_coil) and the canopy its glass. The drive grid's name starts with
+## "Alcubierre_" so the ship windows still see the rings and engines, as they did the glb's.
+static func _add_block_hull(ship_inst: Node3D, canopy_mat: Material, alcubierre_mat: Material, drive_glow_mat: Material) -> void:
+	var hull := DesignLibrary.load_ref(BLOCK_HULL_REF)
+	var drive := DesignLibrary.load_ref(BLOCK_DRIVE_REF)
+	if not (hull.get("grid", null) is Dictionary) or not (drive.get("grid", null) is Dictionary):
+		push_warning("Block hero hull not available; using the glb")
+		return
+	for node in ship_inst.find_children("*", "MeshInstance3D", true, false):
+		(node as MeshInstance3D).visible = false
+	for spec: Array in [["BlockHull", hull, {"pr_glass": canopy_mat}],
+			["Alcubierre_BlockDrive", drive, {"neon_drive": drive_glow_mat, "neon_coil": alcubierre_mat}]]:
+		var grid := BlockGrid.new()
+		grid.name = String(spec[0])
+		grid.collision_enabled = false   # the ship keeps its simple collision boxes
+		grid.show_markers = false
+		grid.material_overrides = spec[2]
+		grid.from_dict((spec[1] as Dictionary)["grid"] as Dictionary)
+		grid.flush()
+		ship_inst.add_child(grid)
 
 
 static func _build_landing_gear(ship_inst: Node3D, leg_mat: Material, foot_mat: Material) -> void:

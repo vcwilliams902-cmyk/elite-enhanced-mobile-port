@@ -133,21 +133,38 @@ func _any_pane_in_view(deck: int, eye: Vector3) -> bool:
 
 
 ## Give the outer glass of a mesh its own surface with the window material. Partitions keep theirs.
+## Glass surfaces of a mesh become portal panes (outer windows) or stay glass (partitions). The mesh may hold other
+## surfaces too (block-kit chunks keep every paint in one mesh); those are kept as they are.
 func _split_glass(mi: MeshInstance3D) -> void:
 	if mi.mesh == null:
 		return
+	var glass: Array[int] = []
 	for s in mi.mesh.get_surface_count():
 		var mat := mi.mesh.surface_get_material(s)
-		if mat == null or mat.resource_name != GLASS_MATERIAL:
-			continue
-		var to_zone := _zone.global_transform.affine_inverse() * mi.global_transform
+		if mat != null and mat.resource_name == GLASS_MATERIAL:
+			glass.append(s)
+	if glass.is_empty():
+		return
+	var to_zone := _zone.global_transform.affine_inverse() * mi.global_transform
+	var st_out := SurfaceTool.new()
+	st_out.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_out := 0
+	var rebuilt := ArrayMesh.new()
+	for s in mi.mesh.get_surface_count():
 		var arrays := mi.mesh.surface_get_arrays(s)
+		var mat := mi.get_active_material(s)
+		if not glass.has(s):
+			rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, mat)
+			continue
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var st_out := SurfaceTool.new()
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx.resize(verts.size())
+			for i in verts.size():
+				idx[i] = i
 		var st_in := SurfaceTool.new()
-		st_out.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st_in.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var n_in := 0
 		for t in range(0, idx.size(), 3):
@@ -166,13 +183,17 @@ func _split_glass(mi: MeshInstance3D) -> void:
 				st.set_normal(norms[idx[t + k]])
 				st.add_vertex(verts[idx[t + k]])
 			if outer:
+				n_out += 1
 				var deck := clampi(floori(c.y / DECK_HEIGHT) + 1, 1, 5)
 				if not _panes.has(deck):
 					_panes[deck] = []
 				_panes[deck].append(pane)
 			else:
 				n_in += 1
-		var old_mat := mi.get_active_material(s)
+		if n_in > 0:
+			st_in.commit(rebuilt)
+			rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, mat)
+	if n_out > 0:
 		var window := MeshInstance3D.new()
 		window.name = "Window_" + mi.name
 		window.mesh = st_out.commit()
@@ -180,12 +201,12 @@ func _split_glass(mi: MeshInstance3D) -> void:
 		window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.get_parent().add_child(window)
 		window.transform = mi.transform
-		if n_in == 0:
-			mi.visible = false
-		else:
-			mi.mesh = st_in.commit()
-			mi.material_override = old_mat
-		return
+	if rebuilt.get_surface_count() == 0:
+		mi.visible = false
+	else:
+		mi.mesh = rebuilt   # each surface carries the material that was showing on it
+		for i in rebuilt.get_surface_count():
+			mi.set_surface_override_material(i, null)
 
 
 func _set_room_layer(node: Node) -> void:

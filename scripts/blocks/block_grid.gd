@@ -35,6 +35,9 @@ const SMALL_CELLS := 64
 @export var collision_enabled: bool = true
 ## Draw spawn points (the builder does; in the game they are invisible markers).
 @export var show_markers: bool = true
+## Paint id -> Material drawn instead of the kit's material for that paint (the game puts its own animated
+## materials on reserved paints, e.g. "neon_core" for the reactor). Set before the chunks are built.
+var material_overrides: Dictionary = {}
 var skip_roles: Dictionary = {}
 
 ## Blocks that do things: each gets a node "Fn_<id>" (a light, a sign's text, a sliding door, or markers for seats,
@@ -1045,7 +1048,8 @@ func _rebuild_chunk(ck: Vector3i) -> void:
 		arr[Mesh.ARRAY_NORMAL] = s[1]
 		arr[Mesh.ARRAY_TEX_UV] = s[2]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, BlockKit.get_material(mat_id))
+		var smat: Material = material_overrides.get(mat_id, null)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, smat if smat != null else BlockKit.get_material(mat_id))
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	mi.mesh = mesh
