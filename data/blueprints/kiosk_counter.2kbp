@@ -1,0 +1,90 @@
+{
+	"bounds": {
+		"origin": [
+			-11,
+			0,
+			-5
+		],
+		"size": [
+			22,
+			13,
+			10
+		]
+	},
+	"cell_m": 0.1,
+	"created": "2026-11-26T04:39:09",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					0,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					20,
+					9,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-11,
+					9,
+					-5
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					22,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-5,
+					10,
+					2
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 2,
+				"size": [
+					10,
+					3,
+					2
+				],
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.1,
+		"format": 2,
+		"name": "Kiosk Counter",
+		"spin_rpm": 0.0
+	},
+	"kind": "prop",
+	"modified": "2026-11-26T04:39:09",
+	"name": "Kiosk Counter",
+	"stats": {
+		"bricks": 3,
+		"mass": 1675.0,
+		"materials": {
+			"alloy": 1660,
+			"crystal": 0,
+			"silicate": 120
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}

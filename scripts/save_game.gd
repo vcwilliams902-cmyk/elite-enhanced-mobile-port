@@ -45,6 +45,7 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"jobs_accepted": jobs,
 		"docked": flight.is_empty(),
 		"flight": flight,
+		"ship_blueprint": gs.ship_blueprint.duplicate(true),
 	}
 
 
@@ -67,6 +68,8 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 	var owned: Array = d.get("parts_owned", [])
 	for p in gs.parts:
 		p["owned"] = owned.has(p["name"])
+	var bp: Variant = d.get("ship_blueprint", {})
+	gs.ship_blueprint = (bp as Dictionary).duplicate(true) if bp is Dictionary else {}
 	var jobs: Array = d.get("jobs_accepted", [])
 	for m in gs.missions:
 		m["accepted"] = jobs.has(m["title"])
@@ -89,6 +92,26 @@ static func save_game(gs: Node, flight: Dictionary = {}) -> bool:
 		push_error("save: cannot write %s" % PATH)
 		return false
 	f.store_string(JSON.stringify(snapshot(gs, flight), "\t"))
+	return true
+
+
+## Writes only the ship blueprint into the save, keeping everything else in it as it was (the block builder has no
+## idea where the ship is). With no save yet, writes a fresh docked one.
+static func update_ship_blueprint(gs: Node) -> bool:
+	if not exists():
+		return save_game(gs)
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	var parsed: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
+	f = null
+	if not parsed is Dictionary:
+		return save_game(gs)
+	var d: Dictionary = parsed
+	d["ship_blueprint"] = gs.ship_blueprint.duplicate(true)
+	var w := FileAccess.open(PATH, FileAccess.WRITE)
+	if w == null:
+		push_error("save: cannot write %s" % PATH)
+		return false
+	w.store_string(JSON.stringify(d, "\t"))
 	return true
 
 

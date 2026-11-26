@@ -1,0 +1,239 @@
+{
+	"bounds": {
+		"origin": [
+			-20,
+			0,
+			0
+		],
+		"size": [
+			40,
+			32,
+			4
+		]
+	},
+	"cell_m": 0.1,
+	"created": "2026-11-26T04:39:09",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-20,
+					0,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					4,
+					30,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					16,
+					0,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					4,
+					30,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-16,
+					0,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					12,
+					4,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					4,
+					0,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					12,
+					4,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-16,
+					4,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					12,
+					20,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					4,
+					4,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					12,
+					20,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-4,
+					0,
+					0
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					8,
+					22,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-4,
+					22,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-16,
+					24,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					32,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-12,
+					26,
+					0
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "SHOP"
+				},
+				"rot_y": 0,
+				"size": [
+					24,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-20,
+					30,
+					0
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					40,
+					2,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-3,
+					23,
+					2
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.1,
+		"format": 2,
+		"name": "Shop Front",
+		"spin_rpm": 0.0
+	},
+	"kind": "prop",
+	"modified": "2026-11-26T04:39:09",
+	"name": "Shop Front",
+	"stats": {
+		"bricks": 12,
+		"mass": 1603.5,
+		"materials": {
+			"alloy": 1104,
+			"crystal": 0,
+			"silicate": 972
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}

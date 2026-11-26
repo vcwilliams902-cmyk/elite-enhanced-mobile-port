@@ -15,6 +15,7 @@ var current_system: String = "Sol"  # starmap name of the system the ship is in 
 var kills: int = 0  # hostile ships destroyed
 var market_day: int = 0  # moves on every jump; prices drift with it (see Economy)
 var pending_flight: Dictionary = {}  # a saved place in space, for SpacePlayground to put the ship back at
+var ship_blueprint: Dictionary = {}  # the hero ship as built in the block builder (BlockGrid.to_dict); empty = stock
 
 var cargo: Dictionary = {
 	"Food": 2,

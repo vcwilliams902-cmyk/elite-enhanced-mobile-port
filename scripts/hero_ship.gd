@@ -63,6 +63,11 @@ var _launch_armed: bool = false
 var _auto_launch: bool = false
 var _gear_node: Node3D = null
 var ship_refs: Dictionary = {}
+## The ship as a block blueprint (ShipBlueprint): phaser mounts and thrust come from it. Its core module is the hull
+## drawn above, so only bricks a player adds are drawn by this grid.
+var blueprint_grid: BlockGrid = null
+## Impulse and docking acceleration multiplier from the blueprint's thrust / mass (1.0 for the stock ship).
+var thrust_scale: float = 1.0
 
 var _cam_lag_offset: Vector3 = Vector3.ZERO
 var _cam_lag_roll: float = 0.0
@@ -103,10 +108,28 @@ func _ready() -> void:
 	HeroShipBuilder.sync_from_game_state(ship_refs)
 	_canopy_mat = _find_canopy_material(ship_model)
 	_gear_node = ship_model.get_node_or_null("LandingGear") as Node3D
+	load_blueprint(ShipBlueprint.hero_blueprint())
 	var audio := ShipAudio.new()
 	audio.name = "ShipAudio"
 	add_child(audio)
 	update_cameras()
+
+
+## Fits the ship from a blueprint: rebuilds its block grid, thrust and (via CombatManager) phaser mounts.
+func load_blueprint(data: Dictionary) -> void:
+	if blueprint_grid != null and is_instance_valid(blueprint_grid):
+		remove_child(blueprint_grid)
+		blueprint_grid.free()
+	blueprint_grid = ShipBlueprint.build_grid(data, true)
+	add_child(blueprint_grid)
+	thrust_scale = ShipBlueprint.thrust_scale(blueprint_grid)
+
+
+## Phaser mounts in the ship frame, from the blueprint: [{"name", "pos", "yaw_deg"}].
+func weapon_mounts() -> Array:
+	if blueprint_grid == null:
+		return []
+	return ShipBlueprint.weapon_mounts(blueprint_grid)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -507,7 +530,9 @@ func _step_manual_flight(
 				max_fwd = minf(650.0, cap)
 				fwd_accel = 260.0
 
-	# Standard Docking / Impulse / Pre-Spool Thrust
+	# Standard Docking / Impulse / Pre-Spool Thrust (scaled by the blueprint's thrust / mass)
+	fwd_accel *= thrust_scale
+	strafe_accel *= thrust_scale
 	var accel_vec := Vector3.ZERO
 	if absf(fwd_in) > 0.01:
 		var thrust_mul := 1.0 if fwd_in > 0.0 else 0.72

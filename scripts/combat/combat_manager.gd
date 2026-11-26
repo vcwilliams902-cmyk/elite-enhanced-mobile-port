@@ -63,7 +63,11 @@ func setup(host_node, hero: HeroShip) -> void:
 	host = host_node
 	ship = hero
 	name = "CombatManager"
-	for m: Dictionary in MOUNTS:
+	# Mounts come from the ship's block blueprint; the fixed list is the fallback.
+	var mounts: Array = hero.weapon_mounts() if hero.has_method("weapon_mounts") else []
+	if mounts.is_empty():
+		mounts = MOUNTS
+	for m: Dictionary in mounts:
 		var t := PhaserTurret.new()
 		t.name = String(m["name"])
 		t.position = m["pos"]

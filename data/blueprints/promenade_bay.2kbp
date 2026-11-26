@@ -1,0 +1,9432 @@
+{
+	"bounds": {
+		"origin": [
+			-84,
+			-1,
+			-84
+		],
+		"size": [
+			168,
+			40,
+			168
+		]
+	},
+	"cell_m": 0.5,
+	"created": "2026-11-26T04:53:13",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-84,
+					-1,
+					-84
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					168,
+					1,
+					168
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					0,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-24,
+					0,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-12,
+					0,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					10,
+					0,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					22,
+					0,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					34,
+					0,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					10,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-12,
+					10,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					10,
+					10,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					34,
+					10,
+					-54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					0,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					26,
+					9,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					10,
+					0,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					26,
+					9,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					10,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					72,
+					8,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-27,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-34,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-27,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-31,
+					0,
+					-37
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					5,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-34,
+					6,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "DRYDOCK REPAIR"
+				},
+				"rot_y": 0,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-34,
+					8,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-31,
+					7,
+					-44
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-32,
+					0,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-32,
+					2,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-30,
+					3,
+					-49
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shipyard"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-22,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-15,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-22,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-15,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-19,
+					0,
+					-37
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-22,
+					5,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-22,
+					6,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "PORT CLINIC"
+				},
+				"rot_y": 0,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-22,
+					8,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-19,
+					7,
+					-44
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-20,
+					0,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-20,
+					2,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-18,
+					3,
+					-49
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					19,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					12,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					19,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					15,
+					0,
+					-37
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					5,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					12,
+					6,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "SHIP OUTFITTER"
+				},
+				"rot_y": 0,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					12,
+					8,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					15,
+					7,
+					-44
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					14,
+					0,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					14,
+					2,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					16,
+					3,
+					-49
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shipyard"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					24,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					31,
+					0,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					24,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					31,
+					1,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					27,
+					0,
+					-37
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					24,
+					5,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					24,
+					6,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "green",
+					"text": "SPACE KONBINI"
+				},
+				"rot_y": 0,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					24,
+					8,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					27,
+					7,
+					-44
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					26,
+					0,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					26,
+					2,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					28,
+					3,
+					-49
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					10,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-21,
+					10,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-34,
+					11,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-21,
+					11,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-25,
+					10,
+					-37
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					15,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					22,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-34,
+					16,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "COALITION PORT AUTHORITY"
+				},
+				"rot_y": 0,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-25,
+					17,
+					-44
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-26,
+					10,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-26,
+					12,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-24,
+					13,
+					-49
+				],
+				"part": "terminal",
+				"props": {
+					"service": "missions"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					10,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					25,
+					10,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					12,
+					11,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					25,
+					11,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					21,
+					10,
+					-37
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					15,
+					-37
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					22,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					12,
+					16,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "DCT CUSTOMS"
+				},
+				"rot_y": 0,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					21,
+					17,
+					-44
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					20,
+					10,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					20,
+					12,
+					-49
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					22,
+					13,
+					-49
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-10,
+					7,
+					-37
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "BERTH A-1 BOARDING"
+				},
+				"rot_y": 0,
+				"size": [
+					20,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-10,
+					6,
+					-40
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "cool",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					20,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-34,
+					0,
+					-83
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					30,
+					18,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					4,
+					0,
+					-83
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					30,
+					18,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-4,
+					0,
+					-83
+				],
+				"part": "door",
+				"rot_y": 0,
+				"size": [
+					8,
+					6,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-4,
+					6,
+					-83
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-8,
+					7,
+					-82
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "BERTH A-1 BOARDING"
+				},
+				"rot_y": 0,
+				"size": [
+					16,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-4,
+					7,
+					-83
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					11,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-34,
+					18,
+					-83
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					68,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					34,
+					0,
+					-83
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					34,
+					18,
+					-83
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					41,
+					0,
+					-76
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					41,
+					18,
+					-76
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					48,
+					0,
+					-69
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					18,
+					-69
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					55,
+					0,
+					-62
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					55,
+					18,
+					-62
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					62,
+					0,
+					-55
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					62,
+					18,
+					-55
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					69,
+					0,
+					-48
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					69,
+					18,
+					-48
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					76,
+					0,
+					-41
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					76,
+					18,
+					-41
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					54,
+					0,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					9,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					54,
+					0,
+					10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					9,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					54,
+					10,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					8,
+					72
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-27
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					-27
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					0,
+					-31
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					5,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					6,
+					-34
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "red",
+					"text": "CITY POP RECORDS"
+				},
+				"rot_y": 3,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					36,
+					8,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					7,
+					-31
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					47,
+					0,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					47,
+					2,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					3,
+					-30
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 3,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-15
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					-15
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					0,
+					-19
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					5,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					6,
+					-22
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "ORBITAL OPTICS"
+				},
+				"rot_y": 3,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					36,
+					8,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					7,
+					-19
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					47,
+					0,
+					-20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					47,
+					2,
+					-20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					3,
+					-18
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 3,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					19
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					19
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					0,
+					15
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					5,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					6,
+					12
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "green",
+					"text": "COSMO MART"
+				},
+				"rot_y": 3,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					36,
+					8,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					7,
+					15
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					47,
+					0,
+					14
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					47,
+					2,
+					14
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					3,
+					16
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 3,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					31
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					1,
+					31
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					0,
+					27
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					5,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					6,
+					24
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "PAD 12 COFFEE"
+				},
+				"rot_y": 3,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					36,
+					8,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					7,
+					27
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					47,
+					0,
+					26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					47,
+					2,
+					26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					3,
+					28
+				],
+				"part": "terminal",
+				"props": {
+					"service": "bar"
+				},
+				"rot_y": 3,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					-21
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					11,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					11,
+					-21
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					10,
+					-25
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					15,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					22
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					16,
+					-34
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "JET ORBITAL TRANSIT"
+				},
+				"rot_y": 3,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					17,
+					-25
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					47,
+					10,
+					-26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					47,
+					12,
+					-26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					13,
+					-24
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 3,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					25
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					11,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					36,
+					11,
+					25
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					10,
+					21
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					15,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					22
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					16,
+					12
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "CREW HOSTEL"
+				},
+				"rot_y": 3,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					17,
+					21
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					47,
+					10,
+					20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					47,
+					12,
+					20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					13,
+					22
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 3,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					36,
+					7,
+					-10
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "JET ORBITAL · TRAIN"
+				},
+				"rot_y": 3,
+				"size": [
+					20,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					37,
+					6,
+					-10
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "cool",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					20
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					82,
+					0,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					18,
+					30
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					82,
+					0,
+					4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					18,
+					30
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					82,
+					0,
+					-4
+				],
+				"part": "door",
+				"rot_y": 3,
+				"size": [
+					8,
+					6,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					82,
+					6,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					81,
+					7,
+					-8
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "JET ORBITAL · TRAIN"
+				},
+				"rot_y": 3,
+				"size": [
+					16,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					82,
+					7,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					11,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					82,
+					18,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					68
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					76,
+					0,
+					34
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					76,
+					18,
+					34
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					69,
+					0,
+					41
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					69,
+					18,
+					41
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					62,
+					0,
+					48
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					62,
+					18,
+					48
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					55,
+					0,
+					55
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					55,
+					18,
+					55
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					48,
+					0,
+					62
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					48,
+					18,
+					62
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					41,
+					0,
+					69
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					41,
+					18,
+					69
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					34,
+					0,
+					76
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					34,
+					18,
+					76
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-24,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-12,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					10,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					22,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					34,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-12,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					10,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					34,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					8,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					0,
+					54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					26,
+					9,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					10,
+					0,
+					54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					26,
+					9,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-36,
+					10,
+					54
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					72,
+					8,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-27,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-34,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-27,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-31,
+					0,
+					36
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					5,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-34,
+					6,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "red",
+					"text": "NOODLE BAR 88"
+				},
+				"rot_y": 2,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-34,
+					8,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-31,
+					7,
+					42
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-32,
+					0,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-32,
+					2,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-30,
+					3,
+					48
+				],
+				"part": "terminal",
+				"props": {
+					"service": "bar"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-22,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-15,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-22,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-15,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-19,
+					0,
+					36
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-22,
+					5,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-22,
+					6,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "LAVE BAKERY"
+				},
+				"rot_y": 2,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-22,
+					8,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-19,
+					7,
+					42
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-20,
+					0,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-20,
+					2,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-18,
+					3,
+					48
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					19,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					12,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					19,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					15,
+					0,
+					36
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					5,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					12,
+					6,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "STARLIGHT ARCADE"
+				},
+				"rot_y": 2,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					12,
+					8,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					15,
+					7,
+					42
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					14,
+					0,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					14,
+					2,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					16,
+					3,
+					48
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					24,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					31,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					24,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					31,
+					1,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					3,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					27,
+					0,
+					36
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					24,
+					5,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					24,
+					6,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "HOLO PRINTS"
+				},
+				"rot_y": 2,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					24,
+					8,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					10,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					27,
+					7,
+					42
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					26,
+					0,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					26,
+					2,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					28,
+					3,
+					48
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-21,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-34,
+					11,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-21,
+					11,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-25,
+					10,
+					36
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-34,
+					15,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					22,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-34,
+					16,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "green",
+					"text": "HYDRO GARDEN"
+				},
+				"rot_y": 2,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-25,
+					17,
+					42
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-26,
+					10,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-26,
+					12,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-24,
+					13,
+					48
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					25,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					12,
+					11,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					25,
+					11,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					9,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					21,
+					10,
+					36
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					12,
+					15,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					22,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					12,
+					16,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "red",
+					"text": "HOLO CINEMA"
+				},
+				"rot_y": 2,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					21,
+					17,
+					42
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					20,
+					10,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					20,
+					12,
+					47
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					22,
+					13,
+					48
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-10,
+					7,
+					36
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "PROMENADE BAY"
+				},
+				"rot_y": 2,
+				"size": [
+					20,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-10,
+					6,
+					37
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "cool",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					20,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-34,
+					0,
+					82
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					30,
+					18,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					4,
+					0,
+					82
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					30,
+					18,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-4,
+					0,
+					82
+				],
+				"part": "door",
+				"rot_y": 2,
+				"size": [
+					8,
+					6,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-4,
+					6,
+					82
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-8,
+					7,
+					81
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "PROMENADE BAY"
+				},
+				"rot_y": 2,
+				"size": [
+					16,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-4,
+					7,
+					82
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					11,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-34,
+					18,
+					82
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					68,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-41,
+					0,
+					76
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-41,
+					18,
+					76
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-48,
+					0,
+					69
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-48,
+					18,
+					69
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-55,
+					0,
+					62
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-55,
+					18,
+					62
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-62,
+					0,
+					55
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-62,
+					18,
+					55
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-69,
+					0,
+					48
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-69,
+					18,
+					48
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-76,
+					0,
+					41
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-76,
+					18,
+					41
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-83,
+					0,
+					34
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-83,
+					18,
+					34
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					0,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					0,
+					-24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					0,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					0,
+					10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					0,
+					22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					0,
+					34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					10,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					10,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					10,
+					10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-54,
+					10,
+					34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					18,
+					8,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					0,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					9,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					0,
+					10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					9,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					10,
+					-36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					8,
+					72
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					-27
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					-27
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					0,
+					-31
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					5,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					6,
+					-34
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "CREW TAILOR"
+				},
+				"rot_y": 1,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-37,
+					8,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-44,
+					7,
+					-31
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-49,
+					0,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-49,
+					2,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-49,
+					3,
+					-30
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 1,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					-15
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					-15
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					0,
+					-19
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					5,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					6,
+					-22
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "STAR CHARTS"
+				},
+				"rot_y": 1,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-37,
+					8,
+					-22
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-44,
+					7,
+					-19
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-49,
+					0,
+					-20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-49,
+					2,
+					-20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-49,
+					3,
+					-18
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 1,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					19
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					19
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					0,
+					15
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					5,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					6,
+					12
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "green",
+					"text": "ZERO-G GYM"
+				},
+				"rot_y": 1,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-37,
+					8,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-44,
+					7,
+					15
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-49,
+					0,
+					14
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-49,
+					2,
+					14
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-49,
+					3,
+					16
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 1,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					0,
+					31
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					1,
+					31
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					0,
+					27
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					5,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					6,
+					24
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "green",
+					"text": "FLOWER POD"
+				},
+				"rot_y": 1,
+				"size": [
+					10,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-37,
+					8,
+					24
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-44,
+					7,
+					27
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-49,
+					0,
+					26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-49,
+					2,
+					26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-49,
+					3,
+					28
+				],
+				"part": "terminal",
+				"props": {
+					"service": "shop"
+				},
+				"rot_y": 1,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					10,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					10,
+					-21
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					11,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					11,
+					-21
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					10,
+					-25
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					15,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					22
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					16,
+					-34
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "STARPORT HOTEL"
+				},
+				"rot_y": 1,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-44,
+					17,
+					-25
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-49,
+					10,
+					-26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-49,
+					12,
+					-26
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-49,
+					13,
+					-24
+				],
+				"part": "terminal",
+				"props": {
+					"service": "info"
+				},
+				"rot_y": 1,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					10,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					10,
+					25
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					11,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-37,
+					11,
+					25
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					4,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					10,
+					21
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					4,
+					5,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-37,
+					15,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					22
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					16,
+					12
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "blue",
+					"text": "CREW LOUNGE"
+				},
+				"rot_y": 1,
+				"size": [
+					22,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-44,
+					17,
+					21
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "warm",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-49,
+					10,
+					20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-49,
+					12,
+					20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-49,
+					13,
+					22
+				],
+				"part": "terminal",
+				"props": {
+					"service": "bar"
+				},
+				"rot_y": 1,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-37,
+					7,
+					-10
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "white",
+					"text": "WEST CONCOURSE"
+				},
+				"rot_y": 1,
+				"size": [
+					20,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-40,
+					6,
+					-10
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "cool",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					3,
+					1,
+					20
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-83,
+					0,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					18,
+					30
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-83,
+					0,
+					4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					18,
+					30
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-83,
+					0,
+					-4
+				],
+				"part": "door",
+				"rot_y": 1,
+				"size": [
+					8,
+					6,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-83,
+					6,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-82,
+					7,
+					-8
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "WEST CONCOURSE"
+				},
+				"rot_y": 1,
+				"size": [
+					16,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-83,
+					7,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					11,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-83,
+					18,
+					-34
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					68
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-83,
+					0,
+					-41
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-83,
+					18,
+					-41
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-76,
+					0,
+					-48
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-76,
+					18,
+					-48
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-69,
+					0,
+					-55
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-69,
+					18,
+					-55
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-62,
+					0,
+					-62
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-62,
+					18,
+					-62
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-55,
+					0,
+					-69
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-55,
+					18,
+					-69
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-48,
+					0,
+					-76
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-48,
+					18,
+					-76
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-41,
+					0,
+					-83
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					18,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-41,
+					18,
+					-83
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					0,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					9,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					10,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					8,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					9,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					-55,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					8,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					9,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					8,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					0,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					9,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_beige",
+				"origin": [
+					36,
+					10,
+					36
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					19,
+					8,
+					19
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-55,
+					9,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					110,
+					1,
+					23
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-55,
+					18,
+					-55
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					110,
+					1,
+					23
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-32,
+					10,
+					-33
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					29,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					3,
+					10,
+					-33
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					29,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-32,
+					17,
+					-33
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					64,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					32,
+					9,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					23,
+					1,
+					64
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					32,
+					18,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					23,
+					1,
+					64
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					32,
+					10,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					32,
+					10,
+					6
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					32,
+					17,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					64
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-55,
+					9,
+					32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					110,
+					1,
+					23
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-55,
+					18,
+					32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					110,
+					1,
+					23
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-32,
+					10,
+					32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					29,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					3,
+					10,
+					32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					29,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-32,
+					17,
+					32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					64,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-55,
+					9,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					23,
+					1,
+					64
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-55,
+					18,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					23,
+					1,
+					64
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-33,
+					10,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-33,
+					10,
+					6
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					26
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-33,
+					17,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					64
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-4,
+					0,
+					-10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-4,
+					2,
+					-10
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					9,
+					0,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					9,
+					2,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-4,
+					0,
+					9
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-4,
+					2,
+					9
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					0,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-10,
+					2,
+					-4
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					4,
+					0,
+					-10
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					4,
+					0,
+					4
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					6,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					0,
+					4
+				],
+				"part": "wall_diag",
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					0,
+					-10
+				],
+				"part": "wall_diag",
+				"rot_y": 1,
+				"size": [
+					6,
+					2,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-1,
+					3,
+					-10
+				],
+				"part": "terminal",
+				"props": {
+					"service": "bar"
+				},
+				"rot_y": 2,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-1,
+					3,
+					9
+				],
+				"part": "terminal",
+				"props": {
+					"service": "bar"
+				},
+				"rot_y": 0,
+				"size": [
+					2,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					-3,
+					0,
+					-12
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					2,
+					0,
+					-12
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					-3,
+					0,
+					11
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					2,
+					0,
+					11
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					-12,
+					0,
+					-3
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					-12,
+					0,
+					2
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					11,
+					0,
+					-3
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_carpet",
+				"origin": [
+					11,
+					0,
+					2
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-3,
+					0,
+					-3
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					6,
+					19,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-3,
+					5,
+					-4
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "amber",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					3,
+					5,
+					-3
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "amber",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-3,
+					5,
+					3
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "amber",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-4,
+					5,
+					-3
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "amber",
+					"energy": "low"
+				},
+				"rot_y": 0,
+				"size": [
+					1,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-3,
+					12,
+					-4
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "STARPORT LOUNGE"
+				},
+				"rot_y": 0,
+				"size": [
+					6,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					3,
+					12,
+					-3
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "STARPORT LOUNGE"
+				},
+				"rot_y": 3,
+				"size": [
+					6,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-3,
+					12,
+					3
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "STARPORT LOUNGE"
+				},
+				"rot_y": 2,
+				"size": [
+					6,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-4,
+					12,
+					-3
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "STARPORT LOUNGE"
+				},
+				"rot_y": 1,
+				"size": [
+					6,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-20,
+					9,
+					-20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					40,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-20,
+					10,
+					-13
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					40,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-3,
+					9,
+					-32
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					12
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-20,
+					9,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					40,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-20,
+					10,
+					12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					40,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-3,
+					9,
+					20
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					12
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					12,
+					9,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					24
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					12,
+					10,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					24
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-20,
+					9,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					24
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					-13,
+					10,
+					-12
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					1,
+					2,
+					24
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-19,
+					0,
+					-19
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-19,
+					0,
+					17
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					17,
+					0,
+					-19
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					17,
+					0,
+					17
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					2,
+					9,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-2,
+					8,
+					-18
+				],
+				"part": "light_panel",
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					14,
+					8,
+					-2
+				],
+				"part": "light_panel",
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-2,
+					8,
+					14
+				],
+				"part": "light_panel",
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-18,
+					8,
+					-2
+				],
+				"part": "light_panel",
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					28,
+					0,
+					-6
+				],
+				"part": "slope_1x1",
+				"rot_y": 0,
+				"size": [
+					4,
+					10,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-32,
+					0,
+					-12
+				],
+				"part": "slope_1x1",
+				"rot_y": 2,
+				"size": [
+					4,
+					10,
+					18
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-27,
+					0,
+					-27
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					25,
+					0,
+					-27
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-27,
+					0,
+					25
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					25,
+					0,
+					25
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-16,
+					0,
+					-26
+				],
+				"part": "design:stock/bench",
+				"rot_y": 2,
+				"size": [
+					4,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					12,
+					0,
+					-26
+				],
+				"part": "design:stock/bench",
+				"rot_y": 2,
+				"size": [
+					4,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-16,
+					0,
+					25
+				],
+				"part": "design:stock/bench",
+				"rot_y": 0,
+				"size": [
+					4,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					12,
+					0,
+					25
+				],
+				"part": "design:stock/bench",
+				"rot_y": 0,
+				"size": [
+					4,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-22,
+					0,
+					-22
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					21,
+					0,
+					-22
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-22,
+					0,
+					21
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					21,
+					0,
+					21
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-26,
+					0,
+					-62
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-18,
+					0,
+					-62
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					16,
+					0,
+					-62
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					24,
+					0,
+					-62
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-29,
+					0,
+					-69
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					26,
+					0,
+					-69
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-12,
+					0,
+					-60
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					10,
+					0,
+					-60
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-22,
+					0,
+					-68
+				],
+				"part": "design:stock/kiosk_counter",
+				"rot_y": 0,
+				"size": [
+					5,
+					3,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					60,
+					0,
+					-26
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					60,
+					0,
+					-18
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					60,
+					0,
+					16
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					60,
+					0,
+					24
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					67,
+					0,
+					-29
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					67,
+					0,
+					26
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					58,
+					0,
+					-12
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					58,
+					0,
+					10
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					66,
+					0,
+					-22
+				],
+				"part": "design:stock/kiosk_counter",
+				"rot_y": 3,
+				"size": [
+					5,
+					3,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-26,
+					0,
+					60
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-18,
+					0,
+					60
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					16,
+					0,
+					60
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					24,
+					0,
+					60
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-29,
+					0,
+					67
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					26,
+					0,
+					67
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-12,
+					0,
+					58
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					10,
+					0,
+					58
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-22,
+					0,
+					66
+				],
+				"part": "design:stock/kiosk_counter",
+				"rot_y": 2,
+				"size": [
+					5,
+					3,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-62,
+					0,
+					-26
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-62,
+					0,
+					-18
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-62,
+					0,
+					16
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-62,
+					0,
+					24
+				],
+				"part": "design:stock/cafe_table",
+				"rot_y": 0,
+				"size": [
+					2,
+					2,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-69,
+					0,
+					-29
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-69,
+					0,
+					26
+				],
+				"part": "design:stock/planter",
+				"rot_y": 0,
+				"size": [
+					3,
+					3,
+					3
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-60,
+					0,
+					-12
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-60,
+					0,
+					10
+				],
+				"part": "design:stock/lamp_post",
+				"rot_y": 0,
+				"size": [
+					2,
+					7,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-68,
+					0,
+					-22
+				],
+				"part": "design:stock/kiosk_counter",
+				"rot_y": 1,
+				"size": [
+					5,
+					3,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					41,
+					19,
+					-50
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					9,
+					13,
+					9
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glass_cyan",
+				"origin": [
+					40,
+					32,
+					-51
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					11,
+					5,
+					11
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					40,
+					37,
+					-51
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					11,
+					1,
+					11
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					42,
+					38,
+					-49
+				],
+				"part": "light_panel",
+				"props": {
+					"color": "cool",
+					"energy": "bright"
+				},
+				"rot_y": 0,
+				"size": [
+					7,
+					1,
+					7
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					41,
+					24,
+					-40
+				],
+				"part": "sign_panel",
+				"props": {
+					"color": "amber",
+					"text": "DRYDOCK CONTROL"
+				},
+				"rot_y": 0,
+				"size": [
+					9,
+					2,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					0,
+					0,
+					68
+				],
+				"part": "spawn",
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					-26,
+					0,
+					0
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					26,
+					0,
+					0
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					0,
+					0,
+					-26
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					0,
+					0,
+					26
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					-62,
+					0,
+					-16
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					62,
+					0,
+					16
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					-16,
+					0,
+					62
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_blue",
+				"origin": [
+					16,
+					0,
+					-70
+				],
+				"part": "spawn",
+				"props": {
+					"who": "npc"
+				},
+				"rot_y": 0,
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.5,
+		"format": 2,
+		"name": "Promenade Bay",
+		"spin_rpm": 0.0
+	},
+	"kind": "station",
+	"modified": "2026-11-26T04:55:00",
+	"name": "Promenade Bay",
+	"stats": {
+		"bricks": 566,
+		"mass": 121222.1875,
+		"materials": {
+			"alloy": 113007,
+			"crystal": 18,
+			"silicate": 44968
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}

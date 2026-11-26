@@ -1,0 +1,103 @@
+{
+	"bounds": {
+		"origin": [
+			-3,
+			0,
+			-3
+		],
+		"size": [
+			6,
+			34,
+			6
+		]
+	},
+	"cell_m": 0.1,
+	"created": "2026-11-26T04:39:09",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-2,
+					0,
+					-2
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					4,
+					1,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-1,
+					1,
+					-1
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					2,
+					30,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-3,
+					31,
+					-3
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					6
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "glow_light",
+				"origin": [
+					-2,
+					32,
+					-2
+				],
+				"part": "light_panel",
+				"rot_y": 0,
+				"size": [
+					4,
+					2,
+					4
+				],
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.1,
+		"format": 2,
+		"name": "Lamp Post",
+		"spin_rpm": 0.0
+	},
+	"kind": "prop",
+	"modified": "2026-11-26T04:39:09",
+	"name": "Lamp Post",
+	"stats": {
+		"bricks": 4,
+		"mass": 107.2,
+		"materials": {
+			"alloy": 172,
+			"crystal": 0,
+			"silicate": 32
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}

@@ -1,0 +1,119 @@
+{
+	"bounds": {
+		"origin": [
+			-10,
+			0,
+			-3
+		],
+		"size": [
+			20,
+			10,
+			5
+		]
+	},
+	"cell_m": 0.1,
+	"created": "2026-11-26T04:39:09",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-9,
+					0,
+					-2
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					4,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_slate",
+				"origin": [
+					7,
+					0,
+					-2
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					2,
+					4,
+					4
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					4,
+					-3
+				],
+				"part": "seat",
+				"rot_y": 0,
+				"size": [
+					20,
+					1,
+					5
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					5,
+					-3
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					20,
+					4,
+					1
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "tng_wood",
+				"origin": [
+					-10,
+					9,
+					-3
+				],
+				"part": "slope_1x1",
+				"rot_y": 0,
+				"size": [
+					20,
+					1,
+					1
+				],
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.1,
+		"format": 2,
+		"name": "Bench",
+		"spin_rpm": 0.0
+	},
+	"kind": "prop",
+	"modified": "2026-11-26T04:39:09",
+	"name": "Bench",
+	"stats": {
+		"bricks": 5,
+		"mass": 168.5,
+		"materials": {
+			"alloy": 264,
+			"crystal": 0,
+			"silicate": 0
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}
