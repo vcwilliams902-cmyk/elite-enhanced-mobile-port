@@ -11,6 +11,7 @@ extends SceneTree
 const BUILD_BUDGET_MS := {
 	"stock/hero_hull": 900,
 	"stock/hero_interior": 900,
+	"stock/hero_interior_14deck": 1800,
 	"stock/hero_drive": 200,
 	"stock/promenade_bay": 900,
 }
@@ -45,7 +46,7 @@ func _run() -> void:
 	BlockGrid.mesh_cache_write = false
 
 	for ref: String in BUILD_BUDGET_MS.keys():
-		var collision: bool = ref == "stock/hero_interior" or ref == "stock/promenade_bay"
+		var collision: bool = ref == "stock/hero_interior" or ref == "stock/hero_interior_14deck" or ref == "stock/promenade_bay"
 		var g := _grid(ref, collision, false)
 		var t0 := Time.get_ticks_msec()
 		g.flush()

@@ -33,11 +33,31 @@ var _main_camera: Camera3D
 var _panes: Dictionary = {}      # deck number -> Array of PackedVector3Array (pane corners, zone space)
 var _active := false
 
+var _deck_count: int = 5
+var _deck_height: float = DECK_HEIGHT
+var _deck_hull_y: Array[float] = []
+var _airlock_deck: int = AIRLOCK_DECK
+var _airlock_x: float = AIRLOCK_X
+var _airlock_collar_override: bool = true
+var _all_glass_is_outer: bool = false
+
 
 ## zone: the interior. ship_model: the hull the rooms are in (+Y nose, +Z docking collar).
-func setup(zone: Node3D, ship_model: Node3D, outside_env: Environment, far: float) -> void:
+func setup(zone: Node3D, ship_model: Node3D, outside_env: Environment, far: float, config: Dictionary = {}) -> void:
 	_zone = zone
 	_ship_model = ship_model
+	if not config.is_empty():
+		_deck_count = maxi(1, int(config.get("deck_count", _deck_count)))
+		_deck_height = float(config.get("deck_height", _deck_height))
+		_airlock_deck = int(config.get("airlock_deck", _airlock_deck))
+		_airlock_x = float(config.get("airlock_x", _airlock_x))
+		_airlock_collar_override = bool(config.get("airlock_collar_override", _airlock_collar_override))
+		_all_glass_is_outer = bool(config.get("all_glass_is_outer", _all_glass_is_outer))
+		_deck_hull_y.clear()
+		var hy: Variant = config.get("deck_hull_y", [])
+		if hy is Array:
+			for v in (hy as Array):
+				_deck_hull_y.append(float(v))
 	process_priority = 1000  # after everything that moves the player, the ship or the sector
 
 	_viewport = SubViewport.new()
@@ -93,7 +113,7 @@ func _process(_delta: float) -> void:
 	if not _active or _main_camera == null:
 		return
 	var eye := _zone.global_transform.affine_inverse() * _main_camera.global_transform
-	var deck := clampi(floori((eye.origin.y + 0.05) / DECK_HEIGHT) + 1, 1, 5)
+	var deck := clampi(floori((eye.origin.y + 0.05) / _deck_height) + 1, 1, _deck_count)
 	var draw := _any_pane_in_view(deck, eye.origin)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if draw else SubViewport.UPDATE_DISABLED
 	_material.set_shader_parameter("outside_on", 1.0 if draw else 0.0)
@@ -113,14 +133,15 @@ func _process(_delta: float) -> void:
 func deck_to_world(deck: int) -> Transform3D:
 	var hull := _ship_model.global_transform
 	var basis := hull.basis.orthonormalized()
-	var anchor := Vector3(0.0, HULL_FLOOR_Y + HULL_FLOOR_H * float(deck - 1), 0.0)
-	var room := Transform3D(Basis.IDENTITY, Vector3(0.0, -DECK_HEIGHT * float(deck - 1), 0.0))
-	if deck == AIRLOCK_DECK:
+	var hull_y := _deck_hull_y[deck - 1] if (deck >= 1 and deck <= _deck_hull_y.size()) else (HULL_FLOOR_Y + HULL_FLOOR_H * float(deck - 1))
+	var anchor := Vector3(0.0, hull_y, 0.0)
+	var room := Transform3D(Basis.IDENTITY, Vector3(0.0, -_deck_height * float(deck - 1), 0.0))
+	if _airlock_collar_override and deck == _airlock_deck:
 		# The boarding door is in the starboard wall of the room and at the tail collar of the hull, so this deck's
 		# view is turned to make the door's portholes look down the gangway.
 		anchor.z = COLLAR_Z
 		anchor.y -= COLLAR_STEP
-		room = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) * room.translated(Vector3(-AIRLOCK_X, 0.0, 0.0))
+		room = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) * room.translated(Vector3(-_airlock_x, 0.0, 0.0))
 	return Transform3D(basis, hull * anchor) * room
 
 
@@ -177,14 +198,14 @@ func _split_glass(mi: MeshInstance3D) -> void:
 			pane.append(c)
 			var x := absf(c.x)
 			var z := absf(c.z)
-			var outer := maxf(maxf(x, z), (x + z) * sqrt(0.5)) > OUTER_WALL_M
+			var outer := _all_glass_is_outer or (maxf(maxf(x, z), (x + z) * sqrt(0.5)) > OUTER_WALL_M)
 			var st := st_out if outer else st_in
 			for k in 3:
 				st.set_normal(norms[idx[t + k]])
 				st.add_vertex(verts[idx[t + k]])
 			if outer:
 				n_out += 1
-				var deck := clampi(floori(c.y / DECK_HEIGHT) + 1, 1, 5)
+				var deck := clampi(floori(c.y / _deck_height) + 1, 1, _deck_count)
 				if not _panes.has(deck):
 					_panes[deck] = []
 				_panes[deck].append(pane)

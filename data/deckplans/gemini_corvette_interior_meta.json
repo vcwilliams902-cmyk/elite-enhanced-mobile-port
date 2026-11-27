@@ -1,0 +1,1556 @@
+{
+  "ship_name": "GEMINI-CLASS CORVETTE",
+  "registry": "CS-04",
+  "deck_count": 8,
+  "deck_height_m": 3.75,
+  "default_boarding_deck": 4,
+  "bridge_deck": 8,
+  "turbolift_box": {
+    "x_min_m": -5.75,
+    "x_max_m": -3.25,
+    "z_min_m": -3.75,
+    "z_max_m": -1.25
+  },
+  "main_stairs_box": {
+    "x_min_m": 0.75,
+    "x_max_m": 4.75,
+    "z_min_m": -3.75,
+    "z_max_m": -1.25,
+    "land_w_m": 1.28
+  },
+  "deck_spawns": {
+    "1": [
+      -1.25,
+      0.15,
+      0.15
+    ],
+    "2": [
+      -1.25,
+      3.9,
+      0.15
+    ],
+    "3": [
+      -1.25,
+      7.65,
+      0.15
+    ],
+    "4": [
+      17.05,
+      11.4,
+      0.0
+    ],
+    "5": [
+      -1.25,
+      15.15,
+      0.15
+    ],
+    "6": [
+      -1.25,
+      18.9,
+      0.15
+    ],
+    "7": [
+      -1.25,
+      22.65,
+      0.15
+    ],
+    "8": [
+      -1.25,
+      26.4,
+      0.25
+    ]
+  },
+  "deck_titles": {
+    "1": "DECK 01: MAIN ENGINEERING & WARP CORE",
+    "2": "DECK 02: MAIN CARGO HOLD & CORE MEZZANINE",
+    "3": "DECK 03: MAIN SHUTTLE BAY (2-DECK HIGH)",
+    "4": "DECK 04: SHUTTLE MEZZANINE & BERTH A-1 AIRLOCK",
+    "5": "DECK 05: CREW QUARTERS & RECREATION",
+    "6": "DECK 06: TEN-FORWARD LOUNGE & MESS HALL",
+    "7": "DECK 07: SICKBAY, SCIENCE & CAPTAIN SUITE",
+    "8": "DECK 08: COMMAND BRIDGE"
+  },
+  "deck_hull_y": [
+    -2.8584,
+    -0.6289,
+    1.6003,
+    3.8295,
+    6.0587,
+    8.2882,
+    10.5174,
+    13.85
+  ],
+  "bridge_anchor": {
+    "bridge_deck": 8,
+    "eye": [
+      -1.25,
+      27.61,
+      -2.0
+    ],
+    "stand_pos": [
+      -0.63,
+      26.4,
+      -2.0
+    ],
+    "screen_pos": [
+      -1.25,
+      28.3,
+      -3.82
+    ],
+    "radar_pos": [
+      -1.25,
+      27.3,
+      -3.25
+    ],
+    "starmap_pos": [
+      -1.25,
+      27.27,
+      -3.22
+    ]
+  },
+  "warp_core_pos": [
+    -1.25,
+    3.75,
+    -5.3
+  ],
+  "cargo_crate_origin": [
+    9.5,
+    3.75,
+    -4.43
+  ],
+  "airlock_spawn": [
+    17.05,
+    11.4,
+    0.0
+  ],
+  "stations": [
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 1)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        1.2,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "eng_pool",
+      "label": "ENGINEERING SITUATION TABLE\n[E] Warp Core, Repairs & Outfitting",
+      "pos": [
+        -1.25,
+        1.0,
+        -4.26
+      ],
+      "radius": 2.9
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 2)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        4.95,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "cargo_trade",
+      "label": "CARGO BAY MANIFEST CONSOLE\n[E] Commodities Market & Hold",
+      "pos": [
+        6.31,
+        4.75,
+        -3.9
+      ],
+      "radius": 2.9
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 3)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        8.7,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "shuttle_ops",
+      "label": "SHUTTLE BAY LAUNCH CONTROL\n[E] Deck 3 Flight Deck Status",
+      "pos": [
+        -10.02,
+        8.5,
+        -1.93
+      ],
+      "radius": 2.9
+    },
+    {
+      "id": "airlock_exit",
+      "label": "STARBOARD AIRLOCK // BERTH A-1\n[E] Step Out to Promenade",
+      "pos": [
+        17.7,
+        12.45,
+        0.0
+      ],
+      "radius": 3.4
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 4)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        12.45,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 5)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        16.2,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 6)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        19.95,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "lounge_bbs",
+      "label": "TEN-FORWARD OPS & BBS TERMINAL\n[E] Contracts Board",
+      "pos": [
+        10.36,
+        19.75,
+        -4.36
+      ],
+      "radius": 2.9
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 7)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        23.7,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "capt_codex",
+      "label": "SICKBAY BIOBED & AUTODOC\n[E] Crew Health & Medical Log",
+      "pos": [
+        -7.38,
+        23.5,
+        -4.29
+      ],
+      "radius": 2.8
+    },
+    {
+      "id": "capt_codex",
+      "label": "CAPTAIN'S READY TERMINAL\n[E] Ship's Log & Codex",
+      "pos": [
+        8.41,
+        23.5,
+        -3.66
+      ],
+      "radius": 2.8
+    },
+    {
+      "id": "turbolift",
+      "label": "PORT TURBOLIFT SPINE (DECK 8)\n[E] Select Deck  |  [ / ] Step Deck",
+      "pos": [
+        -4.5,
+        27.45,
+        -0.6
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "captain_chair",
+      "label": "CAPTAIN'S CHAIR\n[E] Take the Helm",
+      "pos": [
+        -1.25,
+        27.3,
+        -2.0
+      ],
+      "radius": 1.65
+    },
+    {
+      "id": "bridge_helm",
+      "label": "BRIDGE CONN & STARMAP CONSOLE\n[E] Plot Jump Route / Launch",
+      "pos": [
+        -1.25,
+        27.3,
+        -3.22
+      ],
+      "radius": 2.6
+    },
+    {
+      "id": "bridge_aft_lcars",
+      "label": "BRIDGE ENGINEERING SUB-SYSTEMS\n[E] Warp Core & Repairs",
+      "pos": [
+        -3.85,
+        27.3,
+        1.65
+      ],
+      "radius": 2.6
+    }
+  ],
+  "sliding_doors": [
+    {
+      "label": "D01_warp_core_0_4",
+      "deck": 1,
+      "room": "WARP CORE CHAMBER",
+      "style": "standard",
+      "pos": [
+        -1.25,
+        0.0,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D01_eps_0_5",
+      "deck": 1,
+      "room": "PROPULSION & EPS BAY",
+      "style": "standard",
+      "pos": [
+        9.0,
+        0.0,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D01_workshop_0_6",
+      "deck": 1,
+      "room": "DAMAGE CONTROL & SHOP",
+      "style": "standard",
+      "pos": [
+        -10.25,
+        0.0,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D02_cargo_0_5",
+      "deck": 2,
+      "room": "MAIN CARGO HOLD",
+      "style": "standard",
+      "pos": [
+        10.0,
+        3.75,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D02_lifesupport_0_6",
+      "deck": 2,
+      "room": "LIFE SUPPORT & FAB BAY",
+      "style": "standard",
+      "pos": [
+        -11.25,
+        3.75,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D02_head_0_7",
+      "deck": 2,
+      "room": "ENG HEAD & DECON",
+      "style": "head",
+      "pos": [
+        -5.0,
+        3.75,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.48,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D02_tactical_0_8",
+      "deck": 2,
+      "room": "CARGO MANIFEST OFFICE",
+      "style": "standard",
+      "pos": [
+        4.25,
+        3.75,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D03_workshop_0_5",
+      "deck": 3,
+      "room": "SHUTTLE MAINT & OPS",
+      "style": "standard",
+      "pos": [
+        -1.25,
+        7.5,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D03_briefing_0_6",
+      "deck": 3,
+      "room": "FLIGHT CREW READY",
+      "style": "standard",
+      "pos": [
+        11.25,
+        7.5,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D03_showers_0_7",
+      "deck": 3,
+      "room": "HANGAR HEAD & SHOWERS",
+      "style": "head",
+      "pos": [
+        -3.5,
+        7.5,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.48,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D03_eva_0_8",
+      "deck": 3,
+      "room": "EVA PRE-BREATHE",
+      "style": "standard",
+      "pos": [
+        6.25,
+        7.5,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D03_shuttle_bay_0_4",
+      "deck": 3,
+      "room": "MAIN SHUTTLE BAY",
+      "style": "standard",
+      "pos": [
+        -7.75,
+        7.5,
+        -0.0
+      ],
+      "rot_y": 1.5708,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D04_Airlock_Exit",
+      "deck": 4,
+      "room": "BERTH A-1 AIRLOCK",
+      "style": "airlock",
+      "pos": [
+        18.78,
+        11.25,
+        0.0
+      ],
+      "rot_y": 1.5708,
+      "width": 2.3,
+      "height": 2.55,
+      "open_radius": 2.8
+    },
+    {
+      "label": "D04_flight_ctrl_0_5",
+      "deck": 4,
+      "room": "FLIGHT CONTROL GALLERY",
+      "style": "standard",
+      "pos": [
+        -1.25,
+        11.25,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D04_airlock_0_6",
+      "deck": 4,
+      "room": "BERTH A-1 AIRLOCK",
+      "style": "standard",
+      "pos": [
+        10.25,
+        11.25,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D04_showers_0_7",
+      "deck": 4,
+      "room": "DECON SHOWERS & HEAD",
+      "style": "head",
+      "pos": [
+        -3.75,
+        11.25,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.48,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D04_armory_0_8",
+      "deck": 4,
+      "room": "AIRLOCK CUSTOMS & SEC",
+      "style": "standard",
+      "pos": [
+        5.75,
+        11.25,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D05_bunk2_0_4",
+      "deck": 5,
+      "room": "CREW SUITE 05-A",
+      "style": "standard",
+      "pos": [
+        -11.25,
+        15.0,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D05_bunk4_0_5",
+      "deck": 5,
+      "room": "CREW SUITE 05-B",
+      "style": "standard",
+      "pos": [
+        -1.25,
+        15.0,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D05_bunk2_0_6",
+      "deck": 5,
+      "room": "CREW SUITE 05-C",
+      "style": "standard",
+      "pos": [
+        10.5,
+        15.0,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D05_showers_0_7",
+      "deck": 5,
+      "room": "CREW HEAD & SHOWERS",
+      "style": "head",
+      "pos": [
+        -5.5,
+        15.0,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.48,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D05_hydroponics_0_8",
+      "deck": 5,
+      "room": "HYDROPONICS & ARMORY",
+      "style": "standard",
+      "pos": [
+        5.25,
+        15.0,
+        1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D06_galley_0_4",
+      "deck": 6,
+      "room": "GALLEY KITCHEN",
+      "style": "standard",
+      "pos": [
+        -11.0,
+        18.75,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D06_lounge_0_5",
+      "deck": 6,
+      "room": "OBSERVATION LOUNGE",
+      "style": "standard",
+      "pos": [
+        -1.25,
+        18.75,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D06_mess_0_6",
+      "deck": 6,
+      "room": "CREW MESS & OPS HALL",
+      "style": "standard",
+      "pos": [
+        9.75,
+        18.75,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D07_sickbay_0_4",
+      "deck": 7,
+      "room": "SICKBAY & MEDICAL",
+      "style": "standard",
+      "pos": [
+        -9.25,
+        22.5,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D07_astrometrics_0_5",
+      "deck": 7,
+      "room": "ASTROMETRICS & LAB",
+      "style": "standard",
+      "pos": [
+        -1.25,
+        22.5,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D07_officer_cabin_0_6",
+      "deck": 7,
+      "room": "CAPTAIN'S READY SUITE",
+      "style": "standard",
+      "pos": [
+        8.5,
+        22.5,
+        -1.25
+      ],
+      "rot_y": 0.0,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    },
+    {
+      "label": "D08_bridge_3_4",
+      "deck": 8,
+      "room": "CONN & HELM BRIDGE",
+      "style": "standard",
+      "pos": [
+        6.75,
+        26.25,
+        -1.5
+      ],
+      "rot_y": 1.5708,
+      "width": 1.85,
+      "height": 2.45,
+      "open_radius": 2.65
+    }
+  ],
+  "trinket_anchors": [
+    {
+      "id": "desk_d5_5",
+      "room": "CREW SUITE 05-B",
+      "deck": 5,
+      "pos": [
+        -2.13,
+        15.85,
+        -6.35
+      ],
+      "rot_y": 0.0
+    },
+    {
+      "id": "desk_d5_4",
+      "room": "CREW SUITE 05-A",
+      "deck": 5,
+      "pos": [
+        -14.61,
+        15.85,
+        -4.68
+      ],
+      "rot_y": 0.0
+    },
+    {
+      "id": "desk_d5_6",
+      "room": "CREW SUITE 05-C",
+      "deck": 5,
+      "pos": [
+        9.05,
+        15.85,
+        -4.68
+      ],
+      "rot_y": 0.0
+    },
+    {
+      "id": "desk_d7_6",
+      "room": "CAPTAIN'S READY SUITE",
+      "deck": 7,
+      "pos": [
+        7.96,
+        23.35,
+        -3.66
+      ],
+      "rot_y": 0.0
+    }
+  ],
+  "lights": [
+    {
+      "deck": 1,
+      "color": "cool",
+      "pos": [
+        -13.58,
+        3.05,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 1,
+      "color": "cool",
+      "pos": [
+        -8.25,
+        3.05,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 1,
+      "color": "cool",
+      "pos": [
+        -2.92,
+        3.05,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 1,
+      "color": "cool",
+      "pos": [
+        2.42,
+        3.05,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 1,
+      "color": "cool",
+      "pos": [
+        7.75,
+        3.05,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 1,
+      "color": "cool",
+      "pos": [
+        13.08,
+        3.05,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 2,
+      "color": "cool",
+      "pos": [
+        -15.25,
+        6.8,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 2,
+      "color": "cool",
+      "pos": [
+        -9.25,
+        6.8,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 2,
+      "color": "cool",
+      "pos": [
+        -3.25,
+        6.8,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 2,
+      "color": "cool",
+      "pos": [
+        2.75,
+        6.8,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 2,
+      "color": "cool",
+      "pos": [
+        8.75,
+        6.8,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 2,
+      "color": "cool",
+      "pos": [
+        14.75,
+        6.8,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 3,
+      "color": "cool",
+      "pos": [
+        -16.08,
+        10.55,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 3,
+      "color": "cool",
+      "pos": [
+        -9.75,
+        10.55,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 3,
+      "color": "cool",
+      "pos": [
+        -3.42,
+        10.55,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 3,
+      "color": "cool",
+      "pos": [
+        2.92,
+        10.55,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 3,
+      "color": "cool",
+      "pos": [
+        9.25,
+        10.55,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 3,
+      "color": "cool",
+      "pos": [
+        15.58,
+        10.55,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 4,
+      "color": "cool",
+      "pos": [
+        -15.67,
+        14.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 4,
+      "color": "cool",
+      "pos": [
+        -9.5,
+        14.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 4,
+      "color": "cool",
+      "pos": [
+        -3.33,
+        14.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 4,
+      "color": "cool",
+      "pos": [
+        2.83,
+        14.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 4,
+      "color": "cool",
+      "pos": [
+        9.0,
+        14.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 4,
+      "color": "cool",
+      "pos": [
+        15.17,
+        14.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 5,
+      "color": "warm",
+      "pos": [
+        -15.25,
+        18.05,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 5,
+      "color": "warm",
+      "pos": [
+        -9.25,
+        18.05,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 5,
+      "color": "warm",
+      "pos": [
+        -3.25,
+        18.05,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 5,
+      "color": "warm",
+      "pos": [
+        2.75,
+        18.05,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 5,
+      "color": "warm",
+      "pos": [
+        8.75,
+        18.05,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 5,
+      "color": "warm",
+      "pos": [
+        14.75,
+        18.05,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 6,
+      "color": "warm",
+      "pos": [
+        -13.58,
+        21.8,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 6,
+      "color": "warm",
+      "pos": [
+        -8.25,
+        21.8,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 6,
+      "color": "warm",
+      "pos": [
+        -2.92,
+        21.8,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 6,
+      "color": "warm",
+      "pos": [
+        2.42,
+        21.8,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 6,
+      "color": "warm",
+      "pos": [
+        7.75,
+        21.8,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 6,
+      "color": "warm",
+      "pos": [
+        13.08,
+        21.8,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 7,
+      "color": "warm",
+      "pos": [
+        -11.92,
+        25.55,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 7,
+      "color": "warm",
+      "pos": [
+        -7.25,
+        25.55,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 7,
+      "color": "warm",
+      "pos": [
+        -2.58,
+        25.55,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 7,
+      "color": "warm",
+      "pos": [
+        2.08,
+        25.55,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 7,
+      "color": "warm",
+      "pos": [
+        6.75,
+        25.55,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 7,
+      "color": "warm",
+      "pos": [
+        11.42,
+        25.55,
+        0.0
+      ],
+      "col": [
+        1.0,
+        0.9,
+        0.78
+      ],
+      "range": 18.0,
+      "energy": 1.35
+    },
+    {
+      "deck": 8,
+      "color": "cool",
+      "pos": [
+        -8.65,
+        29.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 8,
+      "color": "cool",
+      "pos": [
+        -4.45,
+        29.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 8,
+      "color": "cool",
+      "pos": [
+        -0.25,
+        29.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 8,
+      "color": "cool",
+      "pos": [
+        3.95,
+        29.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    },
+    {
+      "deck": 8,
+      "color": "cool",
+      "pos": [
+        8.15,
+        29.3,
+        0.0
+      ],
+      "col": [
+        0.8,
+        0.92,
+        1.0
+      ],
+      "range": 18.0,
+      "energy": 1.28
+    }
+  ],
+  "kit_metrics": {
+    "deck_height_m": 3.75,
+    "slab_h_m": 0.18,
+    "wall_h_m": 3.57,
+    "module_w_m": 2.0,
+    "half_w_m": 1.0,
+    "snap_directions": 16,
+    "snap_step_deg": 22.5,
+    "rib_overlap_m": 0.14
+  },
+  "generated_at_utc": "2026-11-27T20:00:27+00:00"
+}

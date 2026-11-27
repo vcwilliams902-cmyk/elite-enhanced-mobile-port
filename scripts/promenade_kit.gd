@@ -10,7 +10,7 @@ const USE_KIT := true  # false brings back the old procedural hub
 ## The block-kit promenade (tools/make_promenade_design.gd -> res://data/blueprints/promenade_bay.2kbp).
 ## Replaces the authored GLB interior when enabled; falls back to INTERIOR_PATH if missing.
 const BLOCK_PROMENADE_REF := "stock/promenade_bay"
-const USE_BLOCK_PROMENADE := true  # false brings back the authored GLB promenade (INTERIOR_PATH)
+const USE_BLOCK_PROMENADE := false  # false brings back the authored GLB promenade (INTERIOR_PATH)
 ## The enclosed promenade (tools/build_promenade_interior_v2_blender.py): lounge, shop ring, galleries,
 ## café concourse, Berth A-1 hall and control tower. The kit is built to match it (SPEC "enclosed").
 const INTERIOR_PATH := "res://assets/models/promenade_interior.glb"
@@ -190,7 +190,49 @@ static func _add_interior(root: Node3D, pal: Dictionary, far_end: float) -> Stri
 			mi.visibility_range_end = far_end
 			mi.visibility_range_end_margin = LOD_MARGIN_M
 	root.add_child(inner)
+	_add_promenade_sliding_doors(inner)
 	return "glb"
+
+
+## Adds live twin-leaf sliding glass doors at the authored GLB promenade's concourse pad gates and upper gallery
+## doorways, matching tools/build_promenade_interior_v2_blender.py without using BlockGrid.
+static func _add_promenade_sliding_doors(inner: Node3D) -> void:
+	var doors := Node3D.new()
+	doors.name = "SlidingDoors"
+	inner.add_child(doors)
+	var fl := PromenadeHubGen.DECK_Y + 0.012
+	for g in range(1, 12):
+		var a := 30.0 * float(g)
+		doors.add_child(TNGSlidingDoor.create({
+			"label": "ConcGate_%d" % g,
+			"position": _ring(36.8, a, fl),
+			"rotation_y": deg_to_rad(a),
+			"width": 3.36,
+			"height": 2.96,
+			"thickness": 0.14,
+			"style": "glass",
+			"open_radius": 4.2,
+		}))
+	var y_up := PromenadeHubGen.DECK_Y + 4.2
+	for span: Array in [[10.0, 57.0], [98.0, 136.0], [136.0, 172.0], [172.0, 262.0], [262.0, 316.0], [316.0, 350.0]]:
+		var a0 := float(span[0])
+		var a1 := float(span[1])
+		var nbays := maxi(2, int(round(deg_to_rad(a1 - a0) * 19.6 / 3.2)))
+		var door_idx := nbays / 2
+		var mid := a0 + (a1 - a0) * (float(door_idx) + 0.5) / float(nbays)
+		var bay_arc := deg_to_rad((a1 - a0) / float(nbays))
+		var r := 19.6 * cos(bay_arc * 0.5)
+		var bay_w := 2.0 * 19.6 * sin(bay_arc * 0.5)
+		doors.add_child(TNGSlidingDoor.create({
+			"label": "GalleryShop_%d" % int(round(mid)),
+			"position": _ring(r, mid, y_up),
+			"rotation_y": deg_to_rad(mid),
+			"width": minf(2.8, bay_w - 0.26),
+			"height": 2.78,
+			"thickness": 0.12,
+			"style": "glass",
+			"open_radius": 3.2,
+		}))
 
 
 ## Loads the block-kit promenade design (stock/promenade_bay) into a BlockGrid and flushes it synchronously

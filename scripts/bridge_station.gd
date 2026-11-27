@@ -48,9 +48,42 @@ var _shown := false
 var _look := Vector2.ZERO
 var _looking := false
 
+var _eye: Vector3 = EYE
+var _stand_pos: Vector3 = STAND_POS
+var _screen_pos: Vector3 = SCREEN_POS
+var _radar_pos: Vector3 = RADAR_POS
+var _bridge_deck: int = BRIDGE_DECK
+
 
 func _init() -> void:
 	name = "BridgeStation"
+
+
+func configure(anchor: Dictionary) -> void:
+	if anchor.is_empty():
+		return
+	if anchor.has("bridge_deck"):
+		_bridge_deck = int(anchor["bridge_deck"])
+	if anchor.get("eye", null) is Array and (anchor["eye"] as Array).size() >= 3:
+		var a: Array = anchor["eye"]
+		_eye = Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if anchor.get("stand_pos", null) is Array and (anchor["stand_pos"] as Array).size() >= 3:
+		var a: Array = anchor["stand_pos"]
+		_stand_pos = Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if anchor.get("screen_pos", null) is Array and (anchor["screen_pos"] as Array).size() >= 3:
+		var a: Array = anchor["screen_pos"]
+		_screen_pos = Vector3(float(a[0]), float(a[1]), float(a[2]))
+		if _screen != null:
+			_screen.position = _screen_pos
+	if anchor.get("radar_pos", null) is Array and (anchor["radar_pos"] as Array).size() >= 3:
+		var a: Array = anchor["radar_pos"]
+		_radar_pos = Vector3(float(a[0]), float(a[1]), float(a[2]))
+		if radar != null:
+			radar.position = _radar_pos
+
+
+func stand_pos() -> Vector3:
+	return _stand_pos
 
 
 ## Call with this node already in the interior. `starmap` is the hologram that the scanner replaces.
@@ -90,13 +123,13 @@ func setup(cam: Camera3D, ship: HeroShip, windows: ShipWindows, starmap: Node3D,
 	_screen.material_override = _screen_mat
 	_screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_screen.layers = ShipWindows.ROOM_LAYER
-	_screen.position = SCREEN_POS
+	_screen.position = _screen_pos
 	_screen.rotation.x = SCREEN_TILT
 	_screen.visible = false
 	add_child(_screen)
 
 	radar = HoloRadar.new()
-	radar.position = RADAR_POS
+	radar.position = _radar_pos
 	radar.rotation.x = RADAR_TILT
 	radar.visible = false
 	add_child(radar)
@@ -153,7 +186,7 @@ func set_shown(shown: bool) -> void:
 
 
 func seat_transform() -> Transform3D:
-	var eye := EYE
+	var eye := _eye
 	var roll := 0.0
 	if _ship != null:
 		# Flight axes to room axes: x right to left, y up to ahead, nose to up
@@ -235,8 +268,8 @@ func _apply_power() -> void:
 	reticle.position = Vector2.ZERO
 	reticle.size = Vector2(want) / k
 	# Straight up through the ceiling, lower edge toward the windows
-	var up_through := Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), EYE)
-	nose_camera.global_transform = _windows.deck_to_world(BRIDGE_DECK) * up_through
+	var up_through := Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), _eye)
+	nose_camera.global_transform = _windows.deck_to_world(_bridge_deck) * up_through
 	nose_camera.fov = SCREEN_FOV + (_ship.cockpit_cam.fov - HeroShip.BASE_COCKPIT_FOV)
 
 

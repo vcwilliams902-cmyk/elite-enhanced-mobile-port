@@ -11,14 +11,23 @@ extends Node3D
 ## - Deck 5 (Y = 15.2m): Star Trek TNG Command Bridge, Wraparound LCARS Banks, Tactical Arch & Helm
 
 const TNG_GLB_PATH := "res://assets/models/ship_interior_tng.glb"
-## The decks as kit blocks (tools/make_hero_interior_design.gd), same layout as the glb. false brings back the glb.
-const USE_BLOCK_INTERIOR := true
+const TNG_GLB_14DECK_PATH := "res://assets/models/interiors/gemini_corvette_14deck.glb"
+## Smooth pre-block-kit Blender v2 GLB interior by default (procedural 14-deck GLB, 5-deck ship_interior_tng.glb kept as backup).
+const USE_BLOCK_INTERIOR := false
+const USE_14DECK_INTERIOR := true
 const BLOCK_INTERIOR_REF := "stock/hero_interior"
-## Renders and tests can ask for the authored glb even when the block interior is on.
+const BLOCK_INTERIOR_14DECK_REF := "stock/hero_interior_14deck"
+const INTERIOR_META_14DECK_PATH := "res://data/deckplans/gemini_corvette_interior_meta.json"
+## Tests can request the 5-deck backup explicitly via force_5deck.
 static var force_glb := false
+static var force_5deck := false
 const DECK_HEIGHT := 3.8
 const SPINE_X := -5.55
 const INTERACT_RADIUS := 3.2
+
+var _meta: Dictionary = {}
+var _deck_count: int = 5
+var _deck_height: float = DECK_HEIGHT
 
 ## Five-deck ship interior as a zone of SpacePlayground. The host injects the shared walk player and post
 ## layer before this node enters the tree, and calls enter_zone / set_active. Moving between zones is a
@@ -62,13 +71,74 @@ var _terminal_backdrop: ColorRect
 var _terminal_shell: ShibuyaLcarsUI.LcarsTerminalShell
 
 
+static var _cached_meta_static: Dictionary = {}
+
+
+static func _get_static_meta() -> Dictionary:
+	if _cached_meta_static.is_empty() and FileAccess.file_exists(INTERIOR_META_14DECK_PATH):
+		var f := FileAccess.open(INTERIOR_META_14DECK_PATH, FileAccess.READ)
+		if f != null:
+			var parsed: Variant = JSON.parse_string(f.get_as_text())
+			if parsed is Dictionary:
+				_cached_meta_static = parsed as Dictionary
+	return _cached_meta_static
+
+
+static func _meta_int(key: String, fallback: int) -> int:
+	var m := _get_static_meta()
+	return int(m.get(key, fallback)) if not m.is_empty() else fallback
+
+
+static func is_14deck_active() -> bool:
+	return USE_14DECK_INTERIOR and not force_5deck
+
+
+static func set_force_5deck(v: bool) -> void:
+	force_5deck = v
+
+
+static func default_boarding_deck() -> int:
+	return _meta_int("default_boarding_deck", 4) if is_14deck_active() else 2
+
+
+static func bridge_deck() -> int:
+	return _meta_int("bridge_deck", 8) if is_14deck_active() else 5
+
+
+static func _v3(arr: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if arr is Array and (arr as Array).size() >= 3:
+		var a: Array = arr
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return fallback
+
+
+func _load_14deck_meta() -> void:
+	_meta.clear()
+	_deck_count = 5
+	_deck_height = DECK_HEIGHT
+	if not is_14deck_active():
+		return
+	var f := FileAccess.open(INTERIOR_META_14DECK_PATH, FileAccess.READ)
+	if f == null:
+		push_warning("14-deck interior meta not found (%s); falling back to 5-deck" % INTERIOR_META_14DECK_PATH)
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary:
+		_meta = parsed as Dictionary
+		_cached_meta_static = _meta
+		_deck_count = maxi(1, int(_meta.get("deck_count", 8)))
+		_deck_height = float(_meta.get("deck_height_m", 3.75))
+
+
 func _ready() -> void:
 	if get_tree().current_scene == self:
 		# Opened on its own: the ship interior is a zone now, so enter through SpacePlayground.
 		GameState.spawn_in_ship = true
 		get_tree().call_deferred("change_scene_to_file", "res://scenes/SpacePlayground.tscn")
 		return
+	_load_14deck_meta()
 	_instantiate_tng_glb()
+	_build_sliding_doors()
 	_build_side_lift_spine_area()
 	_build_cargo_crates()
 	_build_deck_lighting_and_signs()
@@ -90,7 +160,9 @@ func enter_zone(deck_num: int) -> void:
 	player.cam.make_current()
 	player.set_physics_process(true)
 	_sync_ship_systems()
-	_spawn_player_at_deck(deck_num if deck_num in [1, 2, 3, 4, 5] else 2)
+	var fallback := default_boarding_deck()
+	var d := deck_num if (deck_num >= 1 and deck_num <= _deck_count) else fallback
+	_spawn_player_at_deck(d)
 
 
 ## The host shows one zone at a time. An inactive zone is hidden and stops processing (no input, no HUD).
@@ -122,6 +194,14 @@ func set_thrust_gravity(enabled: bool) -> void:
 func _spawn_player_at_deck(deck_num: int) -> void:
 	player.velocity = Vector3.ZERO
 	player.zero_g_active = false
+	if not _meta.is_empty():
+		var spawns: Dictionary = _meta.get("deck_spawns", {})
+		var key := str(clampi(deck_num, 1, _deck_count))
+		var local_14 := _v3(spawns.get(key, null), Vector3(-0.38, 0.15, 0.38))
+		player.yaw = 0.0
+		player.global_position = to_global(local_14)
+		player.pitch = 0.0
+		return
 	# Deck poses are authored in zone space; the zone itself sits at a fixed offset in the scene.
 	var local_p := Vector3(-1.8, 0.15, -1.2)
 	match deck_num:
@@ -146,19 +226,92 @@ func _spawn_player_at_deck(deck_num: int) -> void:
 	player.pitch = 0.0
 
 
+func _active_block_ref() -> String:
+	return BLOCK_INTERIOR_14DECK_REF if not _meta.is_empty() else BLOCK_INTERIOR_REF
+
+
+func is_player_on_bridge() -> bool:
+	if player == null:
+		return false
+	var y := to_local(player.global_position).y
+	var min_y := float(_deck_count - 1) * _deck_height - 0.6
+	return y > min_y and player.ladder_count == 0
+
+
+func bridge_anchor() -> Dictionary:
+	if not _meta.is_empty():
+		return (_meta.get("bridge_anchor", {}) as Dictionary).duplicate()
+	return {}
+
+
+func windows_config() -> Dictionary:
+	if _meta.is_empty():
+		return {}
+	return {
+		"deck_count": _deck_count,
+		"deck_height": _deck_height,
+		"deck_hull_y": _meta.get("deck_hull_y", []),
+		"airlock_deck": int(_meta.get("default_boarding_deck", 6)),
+		"airlock_collar_override": false,
+		"all_glass_is_outer": true,
+	}
+
+
+func deck_spawns_array() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if not _meta.is_empty():
+		var spawns: Dictionary = _meta.get("deck_spawns", {})
+		for d in range(1, _deck_count + 1):
+			out.append(_v3(spawns.get(str(d), null), Vector3(0.0, float(d - 1) * _deck_height + 0.15, 0.0)))
+	else:
+		out = [Vector3(-1.8, 0.15, -1.2), Vector3(2.8, 3.95, 0.0), Vector3(-1.2, 7.75, 0.2), Vector3(-1.4, 11.55, 0.4), Vector3(0.0, 15.35, 1.35)]
+	return out
+
+
+func turbolift_center() -> Vector2:
+	if not _meta.is_empty() and _meta.get("turbolift_box", null) is Dictionary:
+		var tb: Dictionary = _meta["turbolift_box"]
+		return Vector2(0.5 * (float(tb["x_min_m"]) + float(tb["x_max_m"])), 0.5 * (float(tb["z_min_m"]) + float(tb["z_max_m"])))
+	return Vector2(-5.55, 0.0)
+
+
 func _instantiate_tng_glb() -> void:
 	_glb_root = get_node_or_null("TNG_ShipModel") as Node3D
 	var block_design := {}
+	var ref := _active_block_ref()
 	if USE_BLOCK_INTERIOR and not force_glb and not (_glb_root is BlockGrid):
-		block_design = DesignLibrary.load_ref(BLOCK_INTERIOR_REF)
+		block_design = DesignLibrary.load_ref(ref)
+		if not (block_design.get("grid", null) is Dictionary) and ref != BLOCK_INTERIOR_REF:
+			ref = BLOCK_INTERIOR_REF
+			_meta.clear()
+			_deck_count = 5
+			_deck_height = DECK_HEIGHT
+			block_design = DesignLibrary.load_ref(ref)
 		if not (block_design.get("grid", null) is Dictionary):
-			push_warning("Block ship interior not available (%s); using the glb" % BLOCK_INTERIOR_REF)
+			push_warning("Block ship interior not available (%s); using the glb" % ref)
 			block_design = {}
 		elif _glb_root != null:
 			# the scene file carries the glb as TNG_ShipModel; the block decks take its place
 			remove_child(_glb_root)
 			_glb_root.free()
 			_glb_root = null
+	if block_design.is_empty():
+		var want_14_glb := is_14deck_active() and ResourceLoader.exists(TNG_GLB_14DECK_PATH)
+		if want_14_glb:
+			if _glb_root != null:
+				remove_child(_glb_root)
+				_glb_root.free()
+				_glb_root = null
+			var packed14 := load(TNG_GLB_14DECK_PATH) as PackedScene
+			if packed14 != null:
+				_glb_root = packed14.instantiate() as Node3D
+				_glb_root.name = "TNG_ShipModel"
+				add_child(_glb_root)
+		elif is_14deck_active() and not ResourceLoader.exists(TNG_GLB_14DECK_PATH):
+			push_warning("14-deck GLB not found (%s); falling back to 5-deck backup GLB" % TNG_GLB_14DECK_PATH)
+			_meta.clear()
+			_deck_count = 5
+			_deck_height = DECK_HEIGHT
 	if _glb_root == null and block_design.is_empty() and ResourceLoader.exists(TNG_GLB_PATH):
 		var packed := load(TNG_GLB_PATH) as PackedScene
 		if packed != null:
@@ -203,11 +356,20 @@ func _instantiate_tng_glb() -> void:
 	)
 
 	var canopy_mat := ShaderMaterial.new()
+	canopy_mat.resource_name = "TNG_Glass"
 	canopy_mat.shader = preload("res://shaders/ship_canopy_glass.gdshader")
 	canopy_mat.set_shader_parameter("tint_color", Color(0.18, 0.64, 0.90))
 	canopy_mat.set_shader_parameter("base_alpha", 0.18)
 	canopy_mat.set_shader_parameter("fresnel_alpha", 0.42)
 	canopy_mat.set_shader_parameter("glint_strength", 0.48)
+
+	var part_glass_mat := ShaderMaterial.new()
+	part_glass_mat.resource_name = "TNG_Partition_Glass"
+	part_glass_mat.shader = preload("res://shaders/ship_canopy_glass.gdshader")
+	part_glass_mat.set_shader_parameter("tint_color", Color(0.24, 0.64, 0.82))
+	part_glass_mat.set_shader_parameter("base_alpha", 0.28)
+	part_glass_mat.set_shader_parameter("fresnel_alpha", 0.52)
+	part_glass_mat.set_shader_parameter("glint_strength", 0.40)
 
 	var mat_map := {
 		"TNG_Beige_Rib": PS2MaterialLib.make_material(Color.WHITE, rib_panel_tex, Vector2(1.0, 1.0), Color.BLACK, 0.0, st_tint),
@@ -229,6 +391,7 @@ func _instantiate_tng_glb() -> void:
 		"TNG_LCARS_Pink": PS2MaterialLib.make_material(Color.WHITE, lcars_pink_tex, Vector2.ONE, Color.WHITE, 1.15, st_tint, false, 1.0),
 		"TNG_Warp_Core_Glow": _warp_core_mat,
 		"TNG_Glass": canopy_mat,
+		"TNG_Partition_Glass": part_glass_mat,
 		# v2 atlases: the texture comes from the glb, soft shading from its vertex colours
 		"SI_Paint": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true),
 		"SI_Gloss": PS2MaterialLib.make_material(Color.WHITE, null, Vector2.ONE, Color.BLACK, 0.0, st_tint, true, 0.0, 0.30),
@@ -250,7 +413,7 @@ func _add_block_interior(design: Dictionary, overrides: Dictionary) -> Node3D:
 	grid.name = "TNG_ShipModel"
 	grid.show_markers = false
 	grid.material_overrides = overrides
-	grid.mesh_cache_ref = BLOCK_INTERIOR_REF
+	grid.mesh_cache_ref = _active_block_ref()
 	grid.from_dict(design["grid"] as Dictionary)
 	grid.flush()
 	for mi in grid.find_children("*", "MeshInstance3D", true, false):
@@ -295,17 +458,38 @@ func _style_and_collide_recursive(node: Node, mat_map: Dictionary) -> void:
 		_style_and_collide_recursive(child, mat_map)
 
 
+func _build_sliding_doors() -> void:
+	if _meta.is_empty():
+		return
+	var container := Node3D.new()
+	container.name = "SlidingDoors"
+	add_child(container)
+	for raw_d in _meta.get("sliding_doors", []):
+		if not (raw_d is Dictionary):
+			continue
+		container.add_child(TNGSlidingDoor.create(raw_d as Dictionary))
+
+
 func _build_side_lift_spine_area() -> void:
-	# Port-Side Vertical Turbolift & Ladder Spine at X = -5.55, Z = 0.0, Y = 0.0 .. 19.2
-	var total_h := DECK_HEIGHT * 5.0 + 0.6
+	var total_h := _deck_height * float(_deck_count) + 0.6
+	var lift_center := Vector3(SPINE_X + 0.35, total_h * 0.5, 0.0)
+	var lift_size := Vector3(2.3, total_h, 2.3)
+	if not _meta.is_empty() and _meta.get("turbolift_box", null) is Dictionary:
+		var tb: Dictionary = _meta["turbolift_box"]
+		var x0 := float(tb["x_min_m"])
+		var x1 := float(tb["x_max_m"])
+		var z0 := float(tb["z_min_m"])
+		var z1 := float(tb["z_max_m"])
+		lift_center = Vector3(0.5 * (x0 + x1), total_h * 0.5, 0.5 * (z0 + z1))
+		lift_size = Vector3(maxf(1.8, x1 - x0 - 0.1), total_h, maxf(1.8, z1 - z0 - 0.1))
 	var lift_area := Area3D.new()
 	lift_area.name = "PortSideTurboliftArea"
 	lift_area.collision_layer = 0
 	lift_area.collision_mask = 2
-	lift_area.position = Vector3(SPINE_X + 0.35, total_h * 0.5, 0.0)
+	lift_area.position = lift_center
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.3, total_h, 2.3)
+	box.size = lift_size
 	cs.shape = box
 	lift_area.add_child(cs)
 	lift_area.body_entered.connect(func(body: Node3D) -> void:
@@ -330,6 +514,14 @@ func _build_cargo_crates() -> void:
 		{"item": "Luxuries",  "pos": Vector3(1.9,  3.8 + 0.63, 2.2), "col": Color(0.92, 0.40, 0.68)},
 		{"item": "Artifacts", "pos": Vector3(2.8,  3.8 + 0.63, 2.2), "col": Color(0.68, 0.42, 0.94)},
 	]
+	if not _meta.is_empty():
+		var co := _v3(_meta.get("cargo_crate_origin", null), Vector3(0.25, 11.25, -3.5))
+		var offs := [
+			Vector3(-1.1, 0.58, 0.4), Vector3(0.0, 0.58, 0.4), Vector3(1.1, 0.58, 0.4),
+			Vector3(-1.1, 0.58, 1.5), Vector3(0.0, 0.58, 1.5), Vector3(1.1, 0.58, 1.5),
+		]
+		for i in mini(specs.size(), offs.size()):
+			specs[i]["pos"] = co + offs[i]
 	_cargo_crates.clear()
 	for sp in specs:
 		var mi := MeshInstance3D.new()
@@ -345,6 +537,39 @@ func _build_cargo_crates() -> void:
 
 
 func _build_deck_lighting_and_signs() -> void:
+	if not _meta.is_empty():
+		var wpos := _v3(_meta.get("warp_core_pos", null), Vector3(-1.0, 2.0, -2.0))
+		var core_omni := OmniLight3D.new()
+		core_omni.name = "WarpCoreLight"
+		core_omni.position = wpos
+		core_omni.light_color = Color(0.32, 0.88, 1.0)
+		core_omni.light_energy = 1.65
+		core_omni.omni_range = 13.0
+		core_omni.shadow_enabled = false
+		add_child(core_omni)
+		_warp_light = core_omni
+
+		var idx := 0
+		for raw_l in _meta.get("lights", []):
+			if not (raw_l is Dictionary):
+				continue
+			var ld: Dictionary = raw_l
+			var omni := OmniLight3D.new()
+			omni.name = "DeckLight_%d" % idx
+			omni.position = _v3(ld.get("pos", null), Vector3.ZERO)
+			if ld.get("col", null) is Array and (ld["col"] as Array).size() >= 3:
+				var c_arr: Array = ld["col"]
+				omni.light_color = Color(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
+			else:
+				var is_cool := String(ld.get("color", "warm")) == "cool"
+				omni.light_color = Color(0.80, 0.92, 1.0) if is_cool else Color(1.0, 0.91, 0.80)
+			omni.light_energy = float(ld.get("energy", 1.30))
+			omni.omni_range = float(ld.get("range", 18.0))
+			omni.shadow_enabled = false
+			add_child(omni)
+			idx += 1
+		return
+
 	var deck_lights := [
 		{"name": "WarpCoreLight", "pos": Vector3(0.0, 1.85, 2.4),  "col": Color(0.32, 0.88, 1.0), "energy": 1.65, "range": 11.0},
 		{"name": "EngPoolLight",  "pos": Vector3(0.0, 2.8, -1.3),  "col": Color(1.0, 0.92, 0.82), "energy": 1.15, "range": 10.0},
@@ -374,7 +599,11 @@ func _build_bridge_holo_starmap() -> void:
 
 	_holo_starmap = Node3D.new()
 	_holo_starmap.name = "BridgeHoloStarmap"
-	_holo_starmap.position = Vector3(0.0, 15.2 + 1.32, -1.48)
+	var map_pos := Vector3(0.0, 15.2 + 1.32, -1.48)
+	if not _meta.is_empty():
+		var ba: Dictionary = _meta.get("bridge_anchor", {})
+		map_pos = _v3(ba.get("starmap_pos", null), map_pos)
+	_holo_starmap.position = map_pos
 	add_child(_holo_starmap)
 
 	var ring := MeshInstance3D.new()
@@ -409,8 +638,11 @@ func _build_bridge_holo_starmap() -> void:
 
 
 func _build_interior_halos() -> void:
+	var core_halo_pos := Vector3(0.0, 1.85, 2.5)
+	if not _meta.is_empty():
+		core_halo_pos = _v3(_meta.get("warp_core_pos", null), Vector3(-1.0, 2.5, -2.0))
 	var halos: Array[Dictionary] = [
-		{"pos": Vector3(0.0, 1.85, 2.5), "size": 3.4, "color": Color(0.28, 0.90, 1.0, 0.85), "pulse_speed": 2.4, "phase": 0.0},
+		{"pos": core_halo_pos, "size": 3.4, "color": Color(0.28, 0.90, 1.0, 0.85), "pulse_speed": 2.4, "phase": 0.0},
 	]
 	GlowHaloLib.build_halos(self, "ShipInteriorHalos", halos)
 	# The starmap's glow goes with it when the scanner takes its place
@@ -421,6 +653,21 @@ func _build_interior_halos() -> void:
 
 
 func _register_interactive_consoles() -> void:
+	if not _meta.is_empty():
+		_stations.clear()
+		for raw_s in _meta.get("stations", []):
+			if not (raw_s is Dictionary):
+				continue
+			var sd: Dictionary = raw_s
+			var sid := String(sd.get("id", ""))
+			_stations.append({
+				"id": sid,
+				"label": _airlock_prompt_label() if sid == "airlock_exit" else String(sd.get("label", "")),
+				"pos": _v3(sd.get("pos", null), Vector3.ZERO),
+				"radius": float(sd.get("radius", INTERACT_RADIUS)),
+			})
+		return
+
 	_stations = [
 		{
 			"id": "captain_chair",
@@ -515,6 +762,8 @@ func _sync_ship_systems() -> void:
 
 func _current_deck_number() -> int:
 	var y := to_local(player.global_position).y
+	if not _meta.is_empty():
+		return clampi(floori((y + 0.3) / _deck_height) + 1, 1, _deck_count)
 	if y < 3.2:
 		return 1
 	if y < 7.0:
@@ -528,7 +777,12 @@ func _current_deck_number() -> int:
 
 func _current_location_label() -> String:
 	var mode_tag := "BERTH A-1" if GameState.ship_location_mode == "DOCKED_STATION" else "ORBIT"
-	match _current_deck_number():
+	var d := _current_deck_number()
+	if not _meta.is_empty():
+		var titles: Dictionary = _meta.get("deck_titles", {})
+		var t := String(titles.get(str(d), "DECK %02d" % d))
+		return "%s [%s]" % [t, mode_tag]
+	match d:
 		1:
 			return "DECK 1: MAIN ENGINEERING [%s]" % mode_tag
 		2:
@@ -559,7 +813,7 @@ func _build_hud_ui() -> void:
 		14,
 		5,
 		ShibuyaLcarsUI.COL_CYAN,
-		"NCC-05"
+		"CS-04" if not _meta.is_empty() else "NCC-05"
 	)
 	var loc_row := HBoxContainer.new()
 	loc_row.add_theme_constant_override("separation", 8)
@@ -699,7 +953,8 @@ func _build_hud_ui() -> void:
 	bl_card.offset_left = 18
 	bl_card.offset_bottom = -14
 	var lbl_ctrl := ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_WHITE, true)
-	lbl_ctrl.text = "WASD MOVE · SPACE/C TURBOLIFT · 1-5 DECK JUMP · G ZERO-G · E LCARS CONSOLE · F2 EXIT/ORBIT · F3 VIDEO"
+	var deck_hint := "1-9 / [/] DECKS" if not _meta.is_empty() else "1-5 DECK JUMP"
+	lbl_ctrl.text = "WASD MOVE · SPACE/C TURBOLIFT · %s · G ZERO-G · E LCARS CONSOLE · F2 EXIT/ORBIT · F3 VIDEO" % deck_hint
 	bl_card.add_content(lbl_ctrl)
 	canvas.add_child(bl_card)
 
@@ -925,15 +1180,17 @@ func _refresh_terminal() -> void:
 				list.add_child(row)
 
 		"capt_codex":
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_LAVENDER, "LOG-04")
-			_terminal_shell.title_label.text = "DECK 4 // CAPTAIN'S READY DESK & MEDICAL LOG"
+			var codex_deck := _current_deck_number()
+			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_LAVENDER, "LOG-%02d" % codex_deck)
+			_terminal_shell.title_label.text = "DECK %d // CAPTAIN'S READY DESK & MEDICAL LOG" % codex_deck
 			var installed_names: Array[String] = []
 			for p in GameState.parts:
 				if bool(p["owned"]):
 					installed_names.append(String(p["name"]))
 			var upg_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_CYAN_LIGHT, 2)
 			upg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			upg_lbl.text = "INSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else "Stock 5-Deck Coalition Corvette")
+			var default_hull := "Gemini-Class 14-Deck Vertical Corvette" if not _meta.is_empty() else "Stock 5-Deck Coalition Corvette"
+			upg_lbl.text = "INSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else default_hull)
 			list.add_child(upg_lbl)
 
 			var active_jobs: Array[String] = []
@@ -942,21 +1199,23 @@ func _refresh_terminal() -> void:
 					active_jobs.append("%s (%d Cr)" % [m["title"], m["reward"]])
 			var job_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_YELLOW, 2)
 			job_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			job_lbl.text = "ACTIVE CONTRACTS: %s" % (" | ".join(active_jobs) if not active_jobs.is_empty() else "None — check Deck 3 Subspace BBS")
+			job_lbl.text = "ACTIVE CONTRACTS: %s" % (" | ".join(active_jobs) if not active_jobs.is_empty() else "None — check Ten-Forward Subspace BBS")
 			list.add_child(job_lbl)
 
 			var lore_lbl := ShibuyaLcarsUI.make_stroked_label(13, ShibuyaLcarsUI.COL_WHITE, 2)
 			lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var ship_desc := ("%d-Deck Gemini-Class Vertical Corvette (%s)" % [_deck_count, String(_meta.get("registry", "CS-04"))]) if not _meta.is_empty() else "5-Deck Vertical Cruiser (Starfleet / MCRN Tachi Hybrid)"
 			lore_lbl.text = (
-				"VESSEL CLASS: 5-Deck Vertical Cruiser (Starfleet / MCRN Tachi Hybrid)\n"
-				+ "CREW BIOBED STATUS: All crew vitals nominal (1.0G Artificial Deck Gravity)\n"
+				"VESSEL CLASS: %s\n" % ship_desc
+				+ "CREW BIOBED STATUS: All 28 crew vitals nominal (1.0G Artificial Deck Gravity)\n"
 				+ "CURRENT LOCATION STATE: %s" % loc_state
 			)
 			list.add_child(lore_lbl)
 
 		"bridge_helm":
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_YELLOW, "NAV-05")
-			_terminal_shell.title_label.text = "DECK 5 // COMMAND BRIDGE CONN & COURSE PLOTTER"
+			var bdeck := bridge_deck()
+			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_YELLOW, "NAV-%02d" % bdeck)
+			_terminal_shell.title_label.text = "DECK %d // COMMAND BRIDGE CONN & COURSE PLOTTER" % bdeck
 			var course_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_YELLOW, 2)
 			course_lbl.text = "PLOTTED NAVIGATION COURSE: %s" % GameState.selected_star
 			list.add_child(course_lbl)
@@ -994,25 +1253,52 @@ func _refresh_terminal() -> void:
 		"turbolift":
 			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_PEACH, "LFT-00")
 			_terminal_shell.title_label.text = "PORT TURBOLIFT SPINE // DECK DIRECTORY"
-			var deck_titles := [
-				[1, "DECK 1 // MAIN ENGINEERING & WARP CORE"],
-				[2, "DECK 2 // CARGO HOLD & STARBOARD AIRLOCK"],
-				[3, "DECK 3 // TEN-FORWARD LOUNGE & SUBSPACE BBS"],
-				[4, "DECK 4 // SICKBAY & CAPTAIN'S STATEROOM"],
-				[5, "DECK 5 // COMMAND BRIDGE & HELM CONN"],
-			]
 			var cur_d := _current_deck_number()
-			for dt in deck_titles:
-				var dnum: int = int(dt[0])
-				var dtxt: String = String(dt[1])
-				var btn := Button.new()
-				btn.text = ("[CURRENT] " + dtxt) if dnum == cur_d else dtxt
-				ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_PEACH if dnum == cur_d else ShibuyaLcarsUI.COL_CYAN, dnum == cur_d)
-				btn.pressed.connect(func() -> void:
-					_close_terminal()
-					_spawn_player_at_deck(dnum)
-				)
-				list.add_child(btn)
+			if not _meta.is_empty():
+				var titles: Dictionary = _meta.get("deck_titles", {})
+				var grid_ui := GridContainer.new()
+				grid_ui.columns = 2
+				grid_ui.add_theme_constant_override("h_separation", 8)
+				grid_ui.add_theme_constant_override("v_separation", 6)
+				# Order top-down in two columns: left = Decks 14..8, right = Decks 7..1
+				var half := ceili(float(_deck_count) / 2.0)
+				for r in range(half):
+					for c in range(2):
+						var dnum := _deck_count - r - (c * half)
+						if dnum < 1:
+							grid_ui.add_child(Control.new())
+							continue
+						var dtxt := String(titles.get(str(dnum), "DECK %02d" % dnum))
+						var btn := Button.new()
+						btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+						btn.text = ("[HERE] " + dtxt) if dnum == cur_d else dtxt
+						ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_PEACH if dnum == cur_d else ShibuyaLcarsUI.COL_CYAN, dnum == cur_d)
+						var target_d := dnum
+						btn.pressed.connect(func() -> void:
+							_close_terminal()
+							_spawn_player_at_deck(target_d)
+						)
+						grid_ui.add_child(btn)
+				list.add_child(grid_ui)
+			else:
+				var deck_titles := [
+					[1, "DECK 1 // MAIN ENGINEERING & WARP CORE"],
+					[2, "DECK 2 // CARGO HOLD & STARBOARD AIRLOCK"],
+					[3, "DECK 3 // TEN-FORWARD LOUNGE & SUBSPACE BBS"],
+					[4, "DECK 4 // SICKBAY & CAPTAIN'S STATEROOM"],
+					[5, "DECK 5 // COMMAND BRIDGE & HELM CONN"],
+				]
+				for dt in deck_titles:
+					var dnum: int = int(dt[0])
+					var dtxt: String = String(dt[1])
+					var btn := Button.new()
+					btn.text = ("[CURRENT] " + dtxt) if dnum == cur_d else dtxt
+					ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_PEACH if dnum == cur_d else ShibuyaLcarsUI.COL_CYAN, dnum == cur_d)
+					btn.pressed.connect(func() -> void:
+						_close_terminal()
+						_spawn_player_at_deck(dnum)
+					)
+					list.add_child(btn)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1042,6 +1328,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			_spawn_player_at_deck(4)
 		KEY_5:
 			_spawn_player_at_deck(5)
+		KEY_6:
+			if _deck_count >= 6:
+				_spawn_player_at_deck(6)
+		KEY_7:
+			if _deck_count >= 7:
+				_spawn_player_at_deck(7)
+		KEY_8:
+			if _deck_count >= 8:
+				_spawn_player_at_deck(8)
+		KEY_9:
+			if _deck_count >= 9:
+				_spawn_player_at_deck(9)
+		KEY_BRACKETRIGHT:
+			_spawn_player_at_deck(mini(_deck_count, _current_deck_number() + 1))
+		KEY_BRACKETLEFT:
+			_spawn_player_at_deck(maxi(1, _current_deck_number() - 1))
 		KEY_F2:
 			_exit_ship_via_airlock()
 		KEY_F3:

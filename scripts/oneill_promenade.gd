@@ -300,7 +300,7 @@ func _build_terminal_ui() -> void:
 
 func _open_terminal(station_id: String) -> void:
 	if station_id == "ship":
-		transition_requested.emit("ship", 2)
+		transition_requested.emit("ship", TNGShipInteriorScene.default_boarding_deck())
 		return
 	if station_id == PromenadeMahjong.STATION_ID and _mahjong != null:
 		_sit_mahjong()
@@ -592,7 +592,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.keycode == KEY_F1:
 		get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 	elif event.keycode == KEY_F2:
-		transition_requested.emit("ship", 2)
+		transition_requested.emit("ship", TNGShipInteriorScene.default_boarding_deck())
 	elif event.keycode == KEY_F3 and ps2_post != null:
 		ps2_post.cycle_preset()
 	elif event.keycode == KEY_F4:

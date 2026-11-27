@@ -325,7 +325,10 @@ func _take_helm() -> void:
 
 
 func _on_bridge() -> bool:
-	var p := (_zones[Zone.SHIP] as Node3D).to_local(walk_player.global_position)
+	var ship_zone := _zones[Zone.SHIP] as Node
+	if ship_zone != null and ship_zone.has_method("is_player_on_bridge"):
+		return bool(ship_zone.call("is_player_on_bridge"))
+	var p := (ship_zone as Node3D).to_local(walk_player.global_position)
 	return p.y > 14.6 and walk_player.ladder_count == 0
 
 
@@ -352,8 +355,10 @@ func _stand_up() -> void:
 	_zone_busy = true
 	GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
 	ship.use_cockpit_cam = true
-	_enter_zone(Zone.SHIP, 5)
-	walk_player.global_position = (_zones[Zone.SHIP] as Node3D).to_global(BridgeStation.STAND_POS)
+	var ship_zone := _zones.get(Zone.SHIP, null) as Node
+	var bdeck: int = int(ship_zone.call("bridge_deck")) if (ship_zone != null and ship_zone.has_method("bridge_deck")) else 5
+	_enter_zone(Zone.SHIP, bdeck)
+	walk_player.global_position = (_zones[Zone.SHIP] as Node3D).to_global(_bridge.stand_pos())
 	walk_player.yaw = 0.0
 	walk_player.pitch = 0.0
 	walk_player.rotation = Vector3.ZERO
@@ -411,8 +416,11 @@ func _ensure_ship_zone() -> Node3D:
 	_windows = ShipWindows.new()
 	_windows.name = "ShipWindows"
 	add_child(_windows)
-	_windows.setup(zone, ship.ship_model, _live_env, ship.cockpit_cam.far)
+	var win_cfg: Dictionary = zone.call("windows_config") if zone.has_method("windows_config") else {}
+	_windows.setup(zone, ship.ship_model, _live_env, ship.cockpit_cam.far, win_cfg)
 	_bridge = BridgeStation.new()
+	if zone.has_method("bridge_anchor"):
+		_bridge.configure(zone.call("bridge_anchor") as Dictionary)
 	zone.add_child(_bridge)
 	_bridge.setup(walk_player.cam, ship, _windows, zone.call("starmap") as Node3D, _live_env)
 	_bridge.glide_done.connect(_on_glide_done)

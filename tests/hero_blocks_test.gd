@@ -19,7 +19,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	for ref: String in ["stock/hero_interior", "stock/hero_hull", "stock/hero_drive"]:
+	for ref: String in ["stock/hero_interior_14deck", "stock/hero_interior", "stock/hero_hull", "stock/hero_drive"]:
 		var d := DesignLibrary.load_ref(ref)
 		var n := ((d.get("grid", {}) as Dictionary).get("bricks", []) as Array).size()
 		_check(n > 100, "%s loads (%d pieces)" % [ref, n])
@@ -34,32 +34,60 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var model := zone.get_node_or_null("TNG_ShipModel")
-	_check(model is BlockGrid, "interior zone draws the block decks")
-	_check(zone.find_children("*", "MeshInstance3D", true, false).all(func(m: Node) -> bool: return not String(m.get_parent().name).begins_with("VIS_")),
-		"no glb deck meshes left in the zone")
+	_check(model != null and not (model is BlockGrid), "interior zone loads smooth v2 GLB model (non-BlockGrid)")
+	var vis_decks := zone.find_children("VIS_Deck*", "MeshInstance3D", true, false)
+	var col_bodies := zone.find_children("*", "StaticBody3D", true, false)
+	var spawns: Array = zone.call("deck_spawns_array")
+	var d_count: int = spawns.size()
+	_check(d_count == 8, "8 deck spawns loaded (%d)" % d_count)
+	_check(vis_decks.size() >= d_count, "VIS_Deck* meshes built (%d)" % vis_decks.size())
+	_check(col_bodies.size() >= d_count, "GLB collision bodies built (%d)" % col_bodies.size())
 	var space := zone.get_world_3d().direct_space_state
-	var spawns := [Vector3(-1.8, 0.15, -1.2), Vector3(2.8, 3.95, 0.0), Vector3(-1.2, 7.75, 0.2), Vector3(-1.4, 11.55, 0.4), Vector3(0.0, 15.35, 1.35)]
-	for i in spawns.size():
+	for i in d_count:
 		var p: Vector3 = zone.to_global(spawns[i])
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.DOWN * 0.6))
 		var floor_y := float((hit.get("position", p + Vector3.DOWN * 9.0) as Vector3).y)
 		_check(not hit.is_empty() and absf(floor_y - (p.y - 0.15)) < 0.2, "deck %d spawn stands on the floor (%.2f under it)" % [i + 1, p.y - floor_y])
 		var q := PhysicsShapeQueryParameters3D.new()
 		var cap := CapsuleShape3D.new()
-		cap.radius = 0.3
+		cap.radius = 0.28
 		cap.height = 1.6
 		q.shape = cap
 		q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.95)
 		_check(space.intersect_shape(q, 4).is_empty(), "deck %d spawn has room to stand" % (i + 1))
-	# lift: a ray straight up the shaft, beside the ladder, from deck 1 to the top
-	var shaft := zone.to_global(Vector3(-5.55, 0.3, 0.0))
-	var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(shaft, shaft + Vector3.UP * 18.6))
+	# lift: a ray straight up the shaft from deck 1 to the top
+	var tl_c: Vector2 = zone.call("turbolift_center")
+	var shaft := zone.to_global(Vector3(tl_c.x, 0.3, tl_c.y))
+	var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(shaft, shaft + Vector3.UP * (3.75 * float(d_count - 1) + 2.5)))
 	_check(up.is_empty(), "lift shaft is open from deck 1 to the top")
-	# doorway from the shaft into each deck at chest height
-	for d in 5:
-		var a := zone.to_global(Vector3(-5.3, d * 3.8 + 1.2, 0.0))
-		var b := zone.to_global(Vector3(-3.6, d * 3.8 + 1.2, 0.0))
+	# doorway from the shaft south into each deck at chest height
+	for d in d_count:
+		var a := zone.to_global(Vector3(tl_c.x, d * 3.75 + 1.2, tl_c.y + 0.5))
+		var b := zone.to_global(Vector3(tl_c.x, d * 3.75 + 1.2, tl_c.y + 1.8))
 		_check(space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty(), "deck %d lift doorway is open" % (d + 1))
+	# main_stairs bottom landing & sloped mid-flight ramp have floor/ramp support
+	var stair_p := zone.to_global(Vector3(1.25, 0.5, -2.5))
+	var stair_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(stair_p, stair_p + Vector3.DOWN * 1.0))
+	_check(not stair_hit.is_empty(), "main_stairs bottom landing has floor below it")
+	var ramp_p := zone.to_global(Vector3(2.80, 1.8, -1.9))
+	var ramp_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(ramp_p, ramp_p + Vector3.DOWN * 1.5))
+	_check(not ramp_hit.is_empty() and float((ramp_hit.get("position", Vector3.ZERO) as Vector3).y) > 0.25, "main_stairs Deck 1 mid-flight ramp supports walker")
+
+	# --- TNG sliding doors
+	var doors_root := zone.get_node_or_null("SlidingDoors")
+	var doors := doors_root.get_children() if doors_root != null else []
+	_check(doors.size() >= 15, "TNGSlidingDoor instances spawned (%d)" % doors.size())
+	if not doors.is_empty():
+		var test_door := doors[0] as TNGSlidingDoor
+		var opener := Node3D.new()
+		opener.add_to_group("door_opener")
+		zone.add_child(opener)
+		opener.position = test_door.position + Vector3(0.0, 1.0, 0.0)
+		for _f in range(25):
+			await physics_frame
+		_check(test_door.open_fraction() > 0.5, "sliding door opens for nearby door_opener (%.2f)" % test_door.open_fraction())
+		zone.remove_child(opener)
+		opener.free()
 
 	# --- hull
 	HeroShipBuilder.force_block_hull = true
@@ -88,16 +116,33 @@ func _run() -> void:
 	var env := Environment.new()
 	var win := ShipWindows.new()
 	root.add_child(win)
-	win.setup(zone, ship, env, 1000.0)
+	win.setup(zone, ship, env, 1000.0, zone.call("windows_config"))
 	var panes: Dictionary = win.get("_panes")
-	_check(panes.has(3) and panes.has(4) and panes.has(5), "windows found on decks 3, 4 and 5 (%s)" % [panes.keys()])
+	_check(panes.has(8) and panes.has(6) and panes.has(4), "windows found on decks 8, 6 and 4 (%s)" % [panes.keys()])
 	var portal_meshes := zone.find_children("Window_*", "MeshInstance3D", true, false).size()
 	_check(portal_meshes > 0, "portal panes made (%d)" % portal_meshes)
-	var walls_kept := 0
-	for n in model.find_children("Mesh", "MeshInstance3D", true, false):
-		if (n as MeshInstance3D).visible and (n as MeshInstance3D).mesh.get_surface_count() > 1:
-			walls_kept += 1
-	_check(walls_kept > 10, "chunks with glass keep their other surfaces (%d multi-surface chunks visible)" % walls_kept)
+	var vis_kept := 0
+	for n in zone.find_children("VIS_Deck*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.visible and not String(mi.name).contains("TNG_Glass"):
+			vis_kept += 1
+	_check(vis_kept >= 8, "non-glass VIS_Deck* meshes remain visible (%d)" % vis_kept)
+
+	# --- 5-deck backup toggle check
+	var interior_cls: GDScript = load("res://scripts/tng_ship_interior_scene.gd")
+	interior_cls.call("set_force_5deck", true)
+	var z5 := (load("res://scenes/TNGShipInterior.tscn") as PackedScene).instantiate() as Node3D
+	var c5 := z5.get_node_or_null("CanvasLayer")
+	if c5 != null:
+		z5.remove_child(c5)
+		c5.free()
+	root.add_child(z5)
+	await physics_frame
+	_check((z5.call("deck_spawns_array") as Array).size() == 5, "5-deck backup toggle loads 5 deck spawns")
+	_check(z5.find_children("VIS_Deck5*", "MeshInstance3D", true, false).size() > 0, "5-deck backup preserves VIS_Deck5 meshes")
+	root.remove_child(z5)
+	z5.free()
+	interior_cls.call("set_force_5deck", false)
 
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

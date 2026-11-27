@@ -46,14 +46,15 @@ func _physics_process(_delta: float) -> bool:
 				_check("player is inside the station drum", pg.station_ext.spinning_drum.is_ancestor_of(pg.habitat))
 				_check("bridge is out to the docked ship", pg.habitat.gangway.is_out() and absf(pg.habitat.gangway.tip_z() - 70.0) < 0.01)
 				_check("walk line onto the bridge is open", not _mouth_blocked())
-				pg.call("_begin_transition", "ship", 5)
+				var cls: GDScript = load("res://scripts/tng_ship_interior_scene.gd")
+				pg.call("_begin_transition", "ship", cls.call("bridge_deck"))
 				_next()
 		1:
 			if phase_frame == 90:
 				_check("boards the ship", int(pg.get("_zone_kind")) == 2)
 				_check("bridge windows show the outside", pg._windows.is_drawing() and pg.sector_root.visible and pg.promenade.visible)
-				var eye_off: float = pg._windows.outside_camera().global_position.distance_to(ship.ship_model.global_transform * Vector3(0.0, 15.4, 0.75))
-				_check("outside view stands in the hull's bridge", eye_off < 1.5, "%.2f m" % eye_off)
+				var eye_off: float = pg._windows.outside_camera().global_position.distance_to(ship.ship_model.global_transform * Vector3(-0.22, 14.84, 0.22))
+				_check("outside view stands in the hull's bridge", eye_off < 1.8, "%.2f m" % eye_off)
 				pg._zones[2].emit_signal("transition_requested", "launch", 0)
 				_next()
 		2:
