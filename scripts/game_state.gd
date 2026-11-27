@@ -7,7 +7,7 @@ var hull_max: int = 100
 var shield_hp: int = 60
 var shield_max: int = 100
 var fuel_pct: int = 86
-var station_name: String = "Lave Orbital"
+var station_name: String = "Pacifica Station"
 var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
 var jump_target_id: String = ""  # starmap id of the chosen destination, from the system map
 var jump_target_name: String = ""
@@ -17,6 +17,9 @@ var kills: int = 0  # hostile ships destroyed
 var market_day: int = 0  # moves on every jump; prices drift with it (see Economy)
 var pending_flight: Dictionary = {}  # a saved place in space, for SpacePlayground to put the ship back at
 var ship_blueprint: Dictionary = {}  # the hero ship as built in the block builder (BlockGrid.to_dict); empty = stock
+var ship_config: Dictionary = {}     # commissioned Starship Creator config {hull, core, drive, livery}; empty = stock
+var builder_mode: String = ""        # "hero_ship" when launched from in-game dry dock
+var builder_return_scene: String = "" # scene to return to when leaving BlockBuilder
 
 var cargo: Dictionary = {
 	"Food": 2,
@@ -41,7 +44,7 @@ var parts: Array[Dictionary] = [
 ]
 
 var star_routes: Array[String] = [
-	"Sol / Lave Orbital (Current Berth)",
+	"Sol / Pacifica Station (Current Berth)",
 	"Alpha Centauri (4.37 LY — Terran Core)",
 	"Wolf 359 (7.86 LY — Border Flare)",
 	"Sirius (8.60 LY — High-Tech Outpost)",

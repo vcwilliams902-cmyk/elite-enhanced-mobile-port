@@ -38,17 +38,49 @@ MAT_SPECS = {
 }
 
 
+TEX_ALBEDO = os.path.join(PROJECT_DIR, "assets/models/ships/hero_v3_aztec.png")
+TEX_ROUGH  = os.path.join(PROJECT_DIR, "assets/models/ships/hero_v3_aztec_rough.png")
+TEX_NORMAL = os.path.join(PROJECT_DIR, "assets/models/ships/hero_v3_aztec_normal.png")
+AZTEC_MATS = {"hull_light", "hull_mid", "trim_cobalt", "trim_amber", "trim_rust"}
+
+
 def get_mat(name):
     mat = bpy.data.materials.get(name)
     if mat:
         return mat
     base, metal, rough, emit, strength = MAT_SPECS[name]
     mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = (*base, 1.0)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Metallic"].default_value = metal
-    bsdf.inputs["Roughness"].default_value = rough
+    if name in AZTEC_MATS and os.path.exists(TEX_ALBEDO) and os.path.exists(TEX_NORMAL):
+        tex_a = nt.nodes.new("ShaderNodeTexImage")
+        tex_a.image = bpy.data.images.load(TEX_ALBEDO, check_existing=True)
+        tex_a.image.colorspace_settings.name = "sRGB"
+        tex_a.image.pack()
+        tex_r = nt.nodes.new("ShaderNodeTexImage")
+        tex_r.image = bpy.data.images.load(TEX_ROUGH, check_existing=True)
+        tex_r.image.colorspace_settings.name = "Non-Color"
+        tex_r.image.pack()
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        tex_n.image = bpy.data.images.load(TEX_NORMAL, check_existing=True)
+        tex_n.image.colorspace_settings.name = "Non-Color"
+        tex_n.image.pack()
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.inputs["Strength"].default_value = 0.55
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        mix.inputs["B"].default_value = (*base, 1.0)
+        nt.links.new(tex_a.outputs["Color"], mix.inputs["A"])
+        nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+        nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
+        nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    else:
+        bsdf.inputs["Base Color"].default_value = (*base, 1.0)
+        bsdf.inputs["Roughness"].default_value = rough
     if emit:
         bsdf.inputs["Emission Color"].default_value = (*emit, 1.0)
         bsdf.inputs["Emission Strength"].default_value = strength
@@ -137,6 +169,26 @@ class StationBuilder:
 
     def finish(self, root_parent):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        # Smooth-by-angle (34 deg) + megastructure-scale box UVs for Aztec normal maps
+        thresh = math.radians(34.0)
+        for f in self.bm.faces:
+            f.smooth = True
+        for e in self.bm.edges:
+            e.smooth = (len(e.link_faces) == 2 and e.calc_face_angle(0.0) <= thresh)
+        uv_layer = self.bm.loops.layers.uv.verify()
+        uv_sc = 0.018
+        for f in self.bm.faces:
+            n = f.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for loop in f.loops:
+                co = loop.vert.co
+                if az >= ax and az >= ay:
+                    u, v = co.x * uv_sc, co.y * uv_sc
+                elif ax >= ay and ax >= az:
+                    u, v = co.y * uv_sc, co.z * uv_sc
+                else:
+                    u, v = co.x * uv_sc, co.z * uv_sc
+                loop[uv_layer].uv = (u, v)
         mesh = bpy.data.meshes.new(self.name + "_Mesh")
         self.bm.to_mesh(mesh)
         self.bm.free()

@@ -788,7 +788,7 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 	_has_station = home or bool(meta.get("inhabited", false))
 	_station_host_name = "Earth" if home else String(def.get("station_host", ""))
 	if _has_station:
-		GameState.station_name = String(meta.get("station_name", "Lave Orbital" if home else "%s Station" % String(def["label"])))
+		GameState.station_name = String(meta.get("station_name", "Pacifica Station" if home else "%s Station" % String(def["label"])))
 		station_ext.set_archetype("ONEILL" if home else String(meta.get("station_type", "ONEILL")))
 	else:
 		GameState.station_name = ""
@@ -1127,12 +1127,12 @@ func _build_waypoint_buoys() -> void:
 
 func _build_orbital_traffic() -> void:
 	var specs := [
-		{"glb": "res://assets/models/ships/ship_terran_cutter.glb", "orbit_r": 4650.0, "z": 5200.0, "ang": 0.2, "speed": 0.032, "dir": 1.0, "scale": 1.4, "keep_mats": true},
-		{"glb": "res://assets/models/ships/ship_freeport_freighter.glb", "orbit_r": 4950.0, "z": -3800.0, "ang": 2.3, "speed": 0.018, "dir": -1.0, "scale": 1.4, "keep_mats": true},
+		{"design": "stock/ship_freighter", "orbit_r": 4650.0, "z": 5200.0, "ang": 0.2, "speed": 0.024, "dir": 1.0, "scale": 1.0},
+		{"design": "stock/ship_cargo_hauler", "orbit_r": 5100.0, "z": -3800.0, "ang": 2.3, "speed": 0.014, "dir": -1.0, "scale": 1.0},
 		{"glb": "res://assets/models/ships/ship_erani_courier.glb", "orbit_r": 4520.0, "z": 11800.0, "ang": 4.1, "speed": 0.045, "dir": 1.0, "scale": 1.4, "keep_mats": true},
-		{"glb": "res://assets/models/ships/ship_freeport_freighter.glb", "orbit_r": 6850.0, "z": 400.0, "ang": 1.2, "speed": 0.022, "dir": -1.0, "scale": 1.5, "keep_mats": true},
-		{"glb": "res://assets/models/ships/ship_terran_cutter.glb", "orbit_r": 460.0, "z": 17650.0, "ang": 0.8, "speed": 0.14, "dir": 1.0, "scale": 1.0, "keep_mats": true},
-		{"glb": "res://assets/models/ships/ship_erani_courier.glb", "orbit_r": 540.0, "z": 18200.0, "ang": 3.8, "speed": 0.11, "dir": -1.0, "scale": 1.0, "keep_mats": true},
+		{"design": "stock/ship_cargo_hauler", "orbit_r": 6850.0, "z": 400.0, "ang": 1.2, "speed": 0.015, "dir": -1.0, "scale": 1.15},
+		{"design": "stock/ship_freighter", "orbit_r": 520.0, "z": 17650.0, "ang": 0.8, "speed": 0.09, "dir": 1.0, "scale": 0.85},
+		{"glb": "res://assets/models/ships/ship_terran_cutter.glb", "orbit_r": 540.0, "z": 18200.0, "ang": 3.8, "speed": 0.11, "dir": -1.0, "scale": 1.0, "keep_mats": true},
 	]
 	var st_tint := Color(0.18, 0.26, 0.54)
 	var hull_mat := PS2MaterialLib.make_material(Color(0.92, 0.94, 0.96), null, Vector2.ONE, Color(0.28, 0.88, 1.0), 0.35, st_tint)
@@ -1141,13 +1141,29 @@ func _build_orbital_traffic() -> void:
 		var sp: Dictionary = specs[i]
 		var holder := Node3D.new()
 		holder.name = "OrbitalTraffic_%d" % i
-		var packed := load(String(sp["glb"])) as PackedScene
-		if packed != null:
-			var model := packed.instantiate() as Node3D
-			model.scale = Vector3.ONE * float(sp["scale"])
-			if not bool(sp.get("keep_mats", false)):
-				_tint_traffic_node(model, hull_mat)
-			holder.add_child(model)
+		if sp.has("design"):
+			var ref := String(sp["design"])
+			var d := DesignLibrary.load_ref(ref)
+			if d.get("grid", null) is Dictionary:
+				var grid := BlockGrid.new()
+				grid.name = "TrafficGrid"
+				grid.collision_enabled = false
+				grid.show_markers = false
+				grid.mesh_cache_ref = ref
+				grid.from_dict(d["grid"] as Dictionary)
+				grid.flush()
+				# Ship blueprints are authored upright (+Y nose, -Z dorsal); rotate to Godot flight frame (-Z nose, +Y dorsal)
+				grid.rotation_degrees = Vector3(90.0, 180.0, 0.0)
+				grid.scale = Vector3.ONE * float(sp["scale"])
+				holder.add_child(grid)
+		else:
+			var packed := load(String(sp["glb"])) as PackedScene
+			if packed != null:
+				var model := packed.instantiate() as Node3D
+				model.scale = Vector3.ONE * float(sp["scale"])
+				if not bool(sp.get("keep_mats", false)):
+					_tint_traffic_node(model, hull_mat)
+				holder.add_child(model)
 		sector_root.add_child(holder)
 		_traffic_ships.append({
 			"node": holder,

@@ -99,7 +99,7 @@ static func build_interior(
 	z_max: float,
 	seed_val: int,
 	scale_factor: float,
-	station_name: String = "Lave Orbital",
+	station_name: String = "Pacifica Station",
 	palette: PaletteResource = null
 ) -> Dictionary:
 	# 1. Hiroshi Nagai Terrain + Sea (cylinder-mapped), from one baked heightmap that the towns are then placed on

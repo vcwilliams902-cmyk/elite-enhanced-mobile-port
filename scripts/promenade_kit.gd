@@ -99,7 +99,7 @@ static func build(
 		},
 		{
 			"id": "parts",
-			"label": "Ship Outfitter\n[E] Ship Outfitting",
+			"label": "Pacifica Ship Outfitter\n[E] Upgrades & Dry Dock Fabricator",
 			"local_pos": anchor_xform * (_ring(17.3, 117.0, y + 0.8) if interior else Vector3(18.5, y + 0.8, -3.0)),
 		},
 		{
@@ -109,7 +109,7 @@ static func build(
 		},
 		{
 			"id": "repair",
-			"label": "Drydock Repair\n[E] Hull & Shields",
+			"label": "Pacifica Drydock Service\n[E] Repair & Dry Dock Fabricator",
 			"local_pos": anchor_xform * (_ring(17.3, 23.0, y + 0.8) if interior else Vector3(13.5, y + 0.8, 14.5)),
 		},
 		{
@@ -330,30 +330,39 @@ static func _dress_interior(root: Node3D, seed_val: int, gangway: BoardingGangwa
 	GlowHaloLib.build_blob_shadows(root, "PromenadeBlobShadows", sh_xf, sh_a)
 	var halos: Array[Dictionary] = [
 		{"pos": _ring(24.6, 24.0, y + 28.3), "size": 3.0, "color": Color(1.0, 0.55, 0.16, 0.95), "pulse_speed": 2.2, "phase": 0.4},
-		{"pos": Vector3(0.0, y + 10.4, 0.0), "size": 6.0, "color": Color(0.96, 0.44, 0.66, 0.55), "pulse_speed": 0.0, "phase": 0.0},
+		{"pos": Vector3(0.0, y + 10.4, 0.0), "size": 6.4, "color": Color(1.0, 0.84, 0.62, 0.48), "pulse_speed": 0.0, "phase": 0.0},
+		# Warm TNG concourse skylight pendant halos
+		{"pos": _ring(24.0, 120.0, y + 8.6), "size": 3.4, "color": Color(1.0, 0.88, 0.68, 0.50), "pulse_speed": 0.0, "phase": 0.0},
+		{"pos": _ring(24.0, 210.0, y + 8.6), "size": 3.4, "color": Color(1.0, 0.88, 0.68, 0.50), "pulse_speed": 0.0, "phase": 0.0},
+		{"pos": _ring(24.0, 300.0, y + 8.6), "size": 3.4, "color": Color(1.0, 0.88, 0.68, 0.50), "pulse_speed": 0.0, "phase": 0.0},
+		# Berth A-1 gantry amber work-flood & cyan approach guide beacons
+		{"pos": Vector3(-5.2, y + 14.2, 34.0), "size": 3.0, "color": Color(1.0, 0.72, 0.28, 0.82), "pulse_speed": 0.0, "phase": 0.0},
+		{"pos": Vector3( 5.2, y + 14.2, 34.0), "size": 3.0, "color": Color(1.0, 0.72, 0.28, 0.82), "pulse_speed": 0.0, "phase": 0.0},
+		{"pos": Vector3(-3.8, y + 15.6, 56.0), "size": 2.4, "color": Color(0.28, 0.90, 1.0, 0.85), "pulse_speed": 1.8, "phase": 0.0},
+		{"pos": Vector3( 3.8, y + 15.6, 56.0), "size": 2.4, "color": Color(0.28, 0.90, 1.0, 0.85), "pulse_speed": 1.8, "phase": 0.6},
 	]
 	GlowHaloLib.build_halos(root, "PromenadeHalos", halos)
 	# Eight at most: the mobile renderer lights a mesh with up to eight omni lights.
-	# The block promenade already carries light_panel OmniLights in the lounge, atrium, concourse and every shop.
+	# Warm TNG lounge/concourse key lights + raking amber Berth A-1 gantry floodlights to pop Aztec ship normals!
 	var lights := [
-		{"name": "Light_LoungeHigh", "pos": Vector3(0.0, y + 7.4, 0.0), "col": Color(1.0, 0.86, 0.72), "range": 13.0},
-		{"name": "Light_BerthHall", "pos": Vector3(0.0, y + 8.0, 27.0), "col": Color(0.88, 0.96, 1.0), "range": 14.0},
-		{"name": "Light_GangwayMid", "pos": Vector3(0.0, y + 10.2, 37.0), "col": Color(0.75, 0.95, 1.0), "range": 13.0},
-		{"name": "Light_AirlockVestibule", "pos": Vector3(0.0, y + 14.8, 63.5), "col": Color(0.84, 0.96, 1.0), "range": 13.0},
+		{"name": "Light_LoungeHigh", "pos": Vector3(0.0, y + 7.4, 0.0), "col": Color(1.0, 0.84, 0.64), "range": 18.0, "energy": 1.35},
+		{"name": "Light_BerthHall", "pos": Vector3(0.0, y + 9.2, 27.0), "col": Color(0.92, 0.96, 1.0), "range": 18.0, "energy": 1.20},
+		{"name": "Light_GangwayMid", "pos": Vector3(0.0, y + 12.2, 42.0), "col": Color(0.78, 0.94, 1.0), "range": 18.0, "energy": 1.25},
+		{"name": "Light_BerthGantryFlood", "pos": Vector3(0.0, y + 18.5, 62.0), "col": Color(1.0, 0.78, 0.44), "range": 34.0, "energy": 1.85},
 	]
 	if not is_block:
 		lights.append_array([
-			{"name": "Light_LoungeBar", "pos": Vector3(0.0, y + 2.8, 0.0), "col": Color(1.0, 0.74, 0.84), "range": 9.0},
-			{"name": "Light_CosmoMart", "pos": _ring(19.8, 207.0, y + 3.0), "col": Color(0.90, 1.0, 0.94), "range": 9.0},
-			{"name": "Light_Outfitter", "pos": _ring(19.8, 117.0, y + 3.0), "col": Color(0.84, 0.95, 1.0), "range": 9.0},
-			{"name": "Light_Drydock", "pos": _ring(19.8, 23.0, y + 3.0), "col": Color(1.0, 0.86, 0.62), "range": 9.0},
+			{"name": "Light_LoungeBar", "pos": Vector3(0.0, y + 2.8, 0.0), "col": Color(1.0, 0.74, 0.84), "range": 9.0, "energy": 1.0},
+			{"name": "Light_CosmoMart", "pos": _ring(19.8, 207.0, y + 3.0), "col": Color(0.90, 1.0, 0.94), "range": 9.0, "energy": 1.0},
+			{"name": "Light_Outfitter", "pos": _ring(19.8, 117.0, y + 3.0), "col": Color(0.84, 0.95, 1.0), "range": 9.0, "energy": 1.0},
+			{"name": "Light_Drydock", "pos": _ring(19.8, 23.0, y + 3.0), "col": Color(1.0, 0.86, 0.62), "range": 9.0, "energy": 1.0},
 		])
 	for ld in lights:
 		var omni := OmniLight3D.new()
 		omni.name = String(ld["name"])
 		omni.position = ld["pos"]
 		omni.light_color = ld["col"]
-		omni.light_energy = 1.0
+		omni.light_energy = float(ld.get("energy", 1.0))
 		omni.omni_range = float(ld["range"])
 		omni.shadow_enabled = false
 		root.add_child(omni)

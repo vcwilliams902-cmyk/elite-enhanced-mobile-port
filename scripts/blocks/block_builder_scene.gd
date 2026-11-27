@@ -97,6 +97,9 @@ var _lbl_stats: Label
 var _lbl_mode: Label
 var _lbl_toast: Label
 var _toast_t: float = 0.0
+var _drydock_bar: HBoxContainer
+var _btn_return_fit: Button
+var _btn_return_cancel: Button
 
 
 func _ready() -> void:
@@ -105,7 +108,12 @@ func _ready() -> void:
 	_setup_cameras()
 	_setup_ghost()
 	_setup_hud()
-	_build_starter_showcase()
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null and String(gs.get("builder_mode")) == "hero_ship":
+		_load_hero(ShipBlueprint.hero_blueprint())
+		_toast("DRY DOCK: EDITING HERO SHIP — [F7] FIT · FIT & RETURN TO FLY")
+	else:
+		_build_starter_showcase()
 	_refresh_hud()
 
 
@@ -255,15 +263,42 @@ func _setup_hud() -> void:
 	help.add_theme_color_override("font_color", Color(0.86, 0.90, 0.96, 0.9))
 	layer.add_child(help)
 
-	# Center-top toast
+	# Bottom-center toast (above controls strip so it never overlaps the top-left card)
 	_lbl_toast = Label.new()
-	_lbl_toast.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_lbl_toast.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_toast.offset_top = 18
-	_lbl_toast.offset_bottom = 44
+	_lbl_toast.offset_top = -66
+	_lbl_toast.offset_bottom = -40
 	_lbl_toast.add_theme_color_override("font_color", Color(0.42, 0.96, 0.72))
 	_lbl_toast.visible = false
 	layer.add_child(_lbl_toast)
+
+	# Top-right Dry Dock action bar (Fit / Reset / Return to Berth)
+	_drydock_bar = HBoxContainer.new()
+	_drydock_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_drydock_bar.offset_left = -460
+	_drydock_bar.offset_right = -16
+	_drydock_bar.offset_top = 16
+	_drydock_bar.offset_bottom = 52
+	_drydock_bar.alignment = BoxContainer.ALIGNMENT_END
+	_drydock_bar.add_theme_constant_override("separation", 8)
+	layer.add_child(_drydock_bar)
+
+	var btn_fit := Button.new()
+	btn_fit.text = "[F7] FIT SHIP"
+	btn_fit.pressed.connect(_fit_hero)
+	_drydock_bar.add_child(btn_fit)
+
+	_btn_return_fit = Button.new()
+	_btn_return_fit.text = "FIT & RETURN TO BERTH"
+	_btn_return_fit.pressed.connect(_fit_and_return)
+	_drydock_bar.add_child(_btn_return_fit)
+
+	_btn_return_cancel = Button.new()
+	_btn_return_cancel.text = "RETURN"
+	_btn_return_cancel.pressed.connect(_return_to_game)
+	_drydock_bar.add_child(_btn_return_cancel)
+
 	_setup_design_dialogs(layer)
 	_setup_props_dialog(layer)
 
@@ -281,6 +316,8 @@ func _input(event: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mb.pressed else Input.MOUSE_MODE_VISIBLE
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				if not _walk_mode and get_viewport().gui_get_hovered_control() != null:
+					return
 				_begin_drag(mb.shift_pressed)
 			else:
 				_end_drag()
@@ -742,6 +779,14 @@ func _current_mat_id() -> String:
 func _refresh_hud() -> void:
 	if _lbl_part == null:
 		return
+	if _drydock_bar != null:
+		var gs := get_node_or_null("/root/GameState")
+		var has_ret := gs != null and String(gs.get("builder_return_scene")) != ""
+		_drydock_bar.visible = _editing_hero or has_ret
+		if _btn_return_fit != null:
+			_btn_return_fit.visible = has_ret and _editing_hero
+		if _btn_return_cancel != null:
+			_btn_return_cancel.visible = has_ret
 	var part_id := _current_part_id()
 	var part := BlockKit.get_part(part_id)
 	var sz: Vector3i = BlockKit.brick_size(part, _size, root_grid.cell_m)
@@ -1214,6 +1259,28 @@ func _fit_hero() -> void:
 	Sfx.ui("clamp", -6.0)
 	_toast("FITTED TO HERO SHIP: %d PHASERS · THRUST x%.2f (SAVED)" % [
 		ShipBlueprint.weapon_mounts(root_grid).size(), ShipBlueprint.thrust_scale(root_grid)])
+
+
+func _fit_and_return() -> void:
+	if _editing_hero:
+		var data := root_grid.to_dict()
+		if not ShipBlueprint.store_hero(data):
+			_toast("NOT A FLYABLE SHIP — IT NEEDS EXACTLY ONE HULL")
+			return
+		Sfx.ui("clamp", -6.0)
+	_return_to_game()
+
+
+func _return_to_game() -> void:
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var ret := String(gs.get("builder_return_scene"))
+	gs.set("builder_mode", "")
+	gs.set("builder_return_scene", "")
+	if ret != "":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().change_scene_to_file(ret)
 
 
 func _load_blueprint() -> void:

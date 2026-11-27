@@ -20,7 +20,7 @@ Current code this builds on:
 
 | Field | Type | Default | Notes |
 | :--- | :--- | :--- | :--- |
-| `station_name` | String | "Lave Orbital" | Shown in HUD and on the terminal. |
+| `station_name` | String | "Pacifica Station" | Shown in HUD and on the terminal. |
 | `seed` | int | 42 | Drives all randomness: lots, heights, sign picks. Same seed, same station. |
 | `faction` | enum | `coalition` | Picks the default sign set and palette if not set below. |
 

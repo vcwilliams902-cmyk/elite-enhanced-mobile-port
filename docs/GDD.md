@@ -23,10 +23,10 @@ To keep the project finishable as a focused, ultra-portable Godot cartridge—an
 
 ## 3. Core Gameplay Loop
 
-1. **Cruise & Dive (Sol-First, Galaxy-Ready):** Supercruise across Sol (Earth/Lave Orbital, Mars, Jupiter, Saturn's Rings) or jump through the gate network to neighboring real star systems.
+1. **Cruise & Dive (Sol-First, Galaxy-Ready):** Supercruise across Sol (Earth/Pacifica Station, Mars, Jupiter, Saturn's Rings) or jump through the gate network to neighboring real star systems.
 2. **Mine & Fight in Zones:** Drop into **Asteroid Zones** and **Combat Zones**—especially inside the rings of gas giants like Saturn—to shoot mineral asteroids with phasers for `Alloy`, `Silicate`, and `Core Crystal` while fending off hostile UFOs and faction patrols among the rocks.
 3. **Snap & Build (LEGO-Bit Grids):** Spend mined materials to snap together usable orbital outposts, spinning O'Neill station modules, or custom ship interiors/exteriors using a single multi-scale block kit (`0.5 m` interior, `2.5 m` ship, `25 m` station) with **grid-in-grid** moving sub-grids.
-4. **Dock, Trade & Disembark:** Land on Lave Orbital—or your own player-built docking pads—walk around lived-in TNG/O'Neill interiors, trade commodities, and expand your fleet and orbital foothold.
+4. **Dock, Trade & Disembark:** Land on Pacifica Station—or your own player-built docking pads—walk around lived-in TNG/O'Neill interiors, trade commodities, and expand your fleet and orbital foothold.
 
 ## 4. Technical & Visual Specifications
 

@@ -66,7 +66,7 @@ func _rail_corridor(hm: StationHeightmap, towns: Array[Dictionary], seed_val: in
 	var hub_xform := Transform3D(Basis(h_right, h_up, Vector3.BACK), hub_pos)
 	var holder := Node3D.new()
 	root.add_child(holder)
-	var hub_res := PromenadeKit.build(holder, "Lave Orbital", seed_val, null, hub_xform)
+	var hub_res := PromenadeKit.build(holder, "Pacifica Station", seed_val, null, hub_xform)
 	var rail := StationRail.plan(hub_res.get("rail_hook", {}), hm.radius_m, PU, PZ, 1.6 * S, float(towns[0]["u_half"]))
 	holder.queue_free()
 	return rail.get("corridor", PackedVector2Array())

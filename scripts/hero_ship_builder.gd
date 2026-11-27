@@ -9,12 +9,17 @@ const SHAFT_Z := 1.6
 const SHAFT_HALF := 0.88
 
 ## The hull and drive as kit blocks (tools/make_hero_ship_designs.gd), drawn in hero_ship.glb's own frame in place of
-## its meshes. false brings back the glb hull.
+## its meshes. USE_HERO_V2_GLB draws the Blender 5.3 Aztec + Retractable TIE-Wing Hero Ship v2 by default.
+const USE_HERO_V2_GLB := true
+const HERO_V2_GLB := "res://assets/models/ships/hero_ship_v2.glb"
 const USE_BLOCK_HULL := true
 const BLOCK_HULL_REF := "stock/hero_hull"
 const BLOCK_DRIVE_REF := "stock/hero_drive"
-## Renders and tests can ask for the glb hull even when the block hull is on.
+const BLOCK_RINGS_REF := "stock/hero_rings"
+const RINGS_SWEEP_DEG := -18.0  # tilts the twin Alcubierre rings forward toward the nose ('<--//-')
+## Renders and tests can ask for the glb hull or block-kit hull explicitly.
 static var force_glb := false
+static var force_block_hull := false
 
 const CUTOUT_HULL_SHADER := preload("res://shaders/ship_hull_cutout.gdshader")
 const CANOPY_GLASS_SHADER := preload("res://shaders/ship_canopy_glass.gdshader")
@@ -293,6 +298,23 @@ static func _apply_ship_mats_recursive(
 ## materials (reserved paints neon_drive / neon_coil) and the canopy its glass. The drive grid's name starts with
 ## "Alcubierre_" so the ship windows still see the rings and engines, as they did the glb's.
 static func _add_block_hull(ship_inst: Node3D, canopy_mat: Material, alcubierre_mat: Material, drive_glow_mat: Material) -> void:
+	# Assemble the modular Blender 5.3 Aztec ship (either default Coalition Wedge or player's Dry Dock refit!)
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null
+	var custom_cfg: Dictionary = gs.get("ship_config") if (gs != null and gs.get("ship_config") is Dictionary) else {}
+	if USE_HERO_V2_GLB and not force_block_hull:
+		var cfg := custom_cfg if not custom_cfg.is_empty() else ShipCreatorCatalog.default_config()
+		var overrides := {"pr_glass": canopy_mat, "neon_drive": drive_glow_mat, "neon_coil": alcubierre_mat}
+		var assembled := ShipCreatorCatalog.build_ship_node(cfg, overrides)
+		if assembled != null and assembled.get_child_count() > 0:
+			for node in ship_inst.find_children("*", "MeshInstance3D", true, false):
+				(node as MeshInstance3D).visible = false
+			for child in assembled.get_children():
+				assembled.remove_child(child)
+				ship_inst.add_child(child)
+			assembled.free()
+			set_ring_fold(ship_inst, 1.0)  # start retracted in TIE-wing stance on Berth A-1
+			return
 	var hull := DesignLibrary.load_ref(BLOCK_HULL_REF)
 	var drive := DesignLibrary.load_ref(BLOCK_DRIVE_REF)
 	if not (hull.get("grid", null) is Dictionary) or not (drive.get("grid", null) is Dictionary):
@@ -311,6 +333,38 @@ static func _add_block_hull(ship_inst: Node3D, canopy_mat: Material, alcubierre_
 		grid.from_dict((spec[1] as Dictionary)["grid"] as Dictionary)
 		grid.flush()
 		ship_inst.add_child(grid)
+	var rings := DesignLibrary.load_ref(BLOCK_RINGS_REF)
+	if rings.get("grid", null) is Dictionary:
+		var rgrid := BlockGrid.new()
+		rgrid.name = "Alcubierre_BlockRings"
+		rgrid.collision_enabled = false
+		rgrid.show_markers = false
+		rgrid.material_overrides = {"neon_drive": drive_glow_mat, "neon_coil": alcubierre_mat}
+		rgrid.mesh_cache_ref = BLOCK_RINGS_REF
+		rgrid.position = Vector3(0.0, 0.8, 0.0)
+		rgrid.rotation_degrees = Vector3(RINGS_SWEEP_DEG, 0.0, 0.0)
+		rgrid.from_dict(rings["grid"] as Dictionary)
+		rgrid.flush()
+		ship_inst.add_child(rgrid)
+
+
+## Smoothly telescopes Hero Ship v2's Alcubierre warp rings (0.0 = full 360-deg ring, 1.0 = retracted TIE-wings).
+static func set_ring_fold(ship_inst: Node3D, fold_t: float) -> void:
+	if ship_inst == null:
+		return
+	var deg := clampf(fold_t, 0.0, 1.0) * 60.0
+	var arc_st := ship_inst.find_child("Alcubierre_ArcStarboardTop", true, false) as Node3D
+	var arc_sb := ship_inst.find_child("Alcubierre_ArcStarboardBot", true, false) as Node3D
+	var arc_pt := ship_inst.find_child("Alcubierre_ArcPortTop", true, false) as Node3D
+	var arc_pb := ship_inst.find_child("Alcubierre_ArcPortBot", true, false) as Node3D
+	if arc_st != null:
+		arc_st.rotation_degrees = Vector3(0.0, -deg, 0.0)
+	if arc_sb != null:
+		arc_sb.rotation_degrees = Vector3(0.0, deg, 0.0)
+	if arc_pt != null:
+		arc_pt.rotation_degrees = Vector3(0.0, deg, 0.0)
+	if arc_pb != null:
+		arc_pb.rotation_degrees = Vector3(0.0, -deg, 0.0)
 
 
 static func _build_landing_gear(ship_inst: Node3D, leg_mat: Material, foot_mat: Material) -> void:

@@ -112,10 +112,14 @@ func _build_station() -> void:
 	counterweight_ring.name = "CounterweightRing"
 	add_child(counterweight_ring)
 
-	# The drum gets procedural plating (it has no UVs); the counterweight keeps the flat materials.
+	# Apply Hero v3 triplanar ceramic Aztec + normal-mapped megastructure plating to both drum & counterweight!
 	var drum_mats := hull_mats.duplicate()
-	drum_mats["B5_Hull"] = _make_plating_mat(Color(0.84, 0.88, 0.94))
-	drum_mats["B5_Dark"] = _make_plating_mat(Color(0.18, 0.23, 0.32))
+	drum_mats["B5_Hull"] = _make_plating_mat(Color(0.90, 0.89, 0.86), 0.18)
+	drum_mats["B5_Dark"] = _make_plating_mat(Color(0.16, 0.19, 0.24), 0.48)
+	drum_mats["B5_TrimBlue"] = _make_plating_mat(Color(0.18, 0.38, 0.72), 0.28)
+	hull_mats["B5_Hull"] = drum_mats["B5_Hull"]
+	hull_mats["B5_Dark"] = drum_mats["B5_Dark"]
+	hull_mats["B5_TrimBlue"] = drum_mats["B5_TrimBlue"]
 
 	var glb := HULL_SCENE.instantiate()
 	for child in glb.get_children():
@@ -279,7 +283,24 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	GlowHaloLib.build_halos(counterweight_ring, "CounterweightBeaconHalos", cw_halos)
 
 
-func _make_plating_mat(color: Color) -> ShaderMaterial:
+func _make_plating_mat(color: Color, metal: float = 0.22) -> Material:
+	var alb_path := "res://assets/models/ships/hero_v3_aztec.png"
+	var rgh_path := "res://assets/models/ships/hero_v3_aztec_rough.png"
+	var nrm_path := "res://assets/models/ships/hero_v3_aztec_normal.png"
+	if ResourceLoader.exists(alb_path) and ResourceLoader.exists(nrm_path):
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = color
+		sm.albedo_texture = load(alb_path) as Texture2D
+		if ResourceLoader.exists(rgh_path):
+			sm.roughness_texture = load(rgh_path) as Texture2D
+		sm.normal_enabled = true
+		sm.normal_texture = load(nrm_path) as Texture2D
+		sm.normal_scale = 0.75
+		sm.metallic = metal
+		sm.roughness = 0.85
+		sm.uv1_triplanar = true
+		sm.uv1_scale = Vector3(0.018, 0.018, 0.018)  # crisp monumental megastructure hull plates in local station units
+		return sm
 	var mat := ShaderMaterial.new()
 	mat.shader = PLATING_SHADER
 	mat.set_shader_parameter("base_color", color)
@@ -495,7 +516,7 @@ func get_station_waypoints() -> Array[Dictionary]:
 	var s := station_scale
 	return [
 		{
-			"name": "LAVE ORBITAL MAIL SLOT",
+			"name": "PACIFICA STATION MAIL SLOT",
 			"short": "SLOT",
 			"pos": Vector3(0.0, 0.0, StationPort.SLOT_FACE_Z),
 			"is_dock": true,

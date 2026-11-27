@@ -373,6 +373,30 @@ func _add_repair_buttons() -> void:
 	_terminal_shell.content_box.add_child(fuel_btn)
 
 
+func _add_dry_dock_button(list: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_YELLOW, 2)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.text = "PACIFICA DRY DOCK // STARSHIP CREATOR"
+	row.add_child(lbl)
+
+	var btn := Button.new()
+	btn.text = "OPEN DRY DOCK"
+	ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_YELLOW)
+	btn.pressed.connect(func() -> void:
+		_close_terminal()
+		GameState.builder_mode = "hero_ship"
+		GameState.builder_return_scene = "res://scenes/SpacePlayground.tscn"
+		GameState.spawn_in_promenade = true
+		GameState.spawn_at_berth = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_tree().change_scene_to_file("res://scenes/ShipCreator.tscn")
+	)
+	row.add_child(btn)
+	list.add_child(row)
+
+
 func _refresh_terminal() -> void:
 	var list := _terminal_shell.content_box
 	for c in list.get_children():
@@ -451,6 +475,7 @@ func _refresh_terminal() -> void:
 		"parts":
 			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_CYAN, "OUT-02")
 			_terminal_shell.title_label.text = "COALITION SHIP OUTFITTER"
+			_add_dry_dock_button(list)
 			for p in GameState.parts:
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 8)
@@ -488,6 +513,7 @@ func _refresh_terminal() -> void:
 		"airlock_quick":
 			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_PEACH, "SVC-A1")
 			_terminal_shell.title_label.text = "BERTH A-1 // QUICK AIRLOCK SERVICE"
+			_add_dry_dock_button(list)
 			_add_repair_buttons()
 
 		"ship_log":

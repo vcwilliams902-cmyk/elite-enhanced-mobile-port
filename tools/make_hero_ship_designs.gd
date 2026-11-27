@@ -1,58 +1,44 @@
 extends SceneTree
 
-## Rebuilds the hero ship's exterior from kit blocks, in hero_ship.glb's own frame (metres, +Y spire tip, -Z dorsal
-## canopy side, +Z docking collar), so the game can draw it where the glb was (HeroShipBuilder, USE_BLOCK_HULL):
-##   data/blueprints/hero_hull.2kbp   hull, dorsal spine, bridge canopy, sensor dish
-##   data/blueprints/hero_drive.2kbp  Alcubierre rings and emitters, pylons, coil pods, main drive, thrusters
-## Two designs because the ship windows look out past the drive (rings and engines stay visible from inside) but
-## not the hull; see ShipWindows._hide_blocking_hull.
+## Builds the hero ship's exterior natively from smooth faceted kit-block wedges in hero_ship.glb's frame
+## (metres: +Y nose/prow '<', -Y main drive '-', -Z dorsal/cockpit, +Z ventral/docking collar):
+##   data/blueprints/hero_hull.2kbp   Sleek Elite/Fer-de-Lance/UESA-Sagan faceted wedge hull in
+##                                    Federation white-alloy & crimson-red livery, tucked forward canopy,
+##                                    long nose sensor needle, recessed flank viewport/vent rows
+##   data/blueprints/hero_drive.2kbp  Aft main Epstein/impulse drive bell & twin flanking thrusters
+##   data/blueprints/hero_rings.2kbp  Smooth twin Alcubierre warp rings swept forward (-18 deg in
+##                                    HeroShipBuilder) on sleek wing-like Federation pylons
 ##
-## The hull, spine and canopy are sampled from the authored meshes into 0.2 m blocks (two 0.1 m cells), so the
-## silhouette is the glb's; the canopy is a one-block glass skin over dark metal. Round parts are kit cylinders and
-## curved walls. Glows use the reserved paints neon_drive / neon_coil, which the game swaps for its pulsing materials.
+## Glows use reserved paints neon_drive / neon_coil (swapped for pulsing materials) and pr_glass (canopy_mat).
 ## Run: godot --headless --path . --script res://tools/make_hero_ship_designs.gd
 
 const C := 0.1
-const V := 0.2             # sample size (2 cells)
-const VC := 2              # cells per sample
-const GLB := "res://assets/models/hero_ship.glb"
-
-## Sampled meshes, last wins where they overlap
-const SAMPLED := [
-	["HeroShip_Hull", "pr_hs_silver"],
-	["HeroShip_Dorsal_Spine", "pr_hs_cobalt"],
-	["HeroShip_Bridge_Canopy", "pr_glass"],
-	["Alcubierre_Pylon_1_R1", "pr_hs_silver"], ["Alcubierre_Pylon_1_R2", "pr_hs_silver"],
-	["Alcubierre_Pylon_2_R1", "pr_hs_silver"], ["Alcubierre_Pylon_2_R2", "pr_hs_silver"],
-	["Alcubierre_Pylon_3_R1", "pr_hs_silver"], ["Alcubierre_Pylon_3_R2", "pr_hs_silver"],
-]
-const DRIVE_PARTS := ["Alcubierre_Pylon_1_R1", "Alcubierre_Pylon_1_R2", "Alcubierre_Pylon_2_R1",
-	"Alcubierre_Pylon_2_R2", "Alcubierre_Pylon_3_R1", "Alcubierre_Pylon_3_R2"]
 
 var g: BlockGrid
 var failed := 0
-var meshes := {}   # node name -> [tris PackedVector3Array (glb frame), AABB]
 
 
 func _initialize() -> void:
 	DesignLibrary.stock_dir = DesignLibrary.STOCK_DIR
-	var scene := (load(GLB) as PackedScene).instantiate() as Node3D
-	_collect(scene, Transform3D.IDENTITY)
-	scene.free()
 
 	var t0 := Time.get_ticks_msec()
 	g = _new_grid("Hero Hull")
-	_sample(["HeroShip_Hull", "HeroShip_Dorsal_Spine", "HeroShip_Bridge_Canopy"])
-	_dish()
+	_build_wedge_hull()
+	_build_cockpit_and_nose()
+	_build_federation_livery_and_vents()
+	_build_collar_and_deflector()
 	_save("Hero Hull", t0)
 
 	t0 = Time.get_ticks_msec()
 	g = _new_grid("Hero Drive")
-	_sample(DRIVE_PARTS, 10.9)   # pylons stop at the emitter band; the rings are curved walls
-	_rings()
-	_pods()
-	_engines()
+	_build_engines()
 	_save("Hero Drive", t0)
+
+	t0 = Time.get_ticks_msec()
+	g = _new_grid("Hero Rings")
+	_build_smooth_rings()
+	_build_wing_pylons()
+	_save("Hero Rings", t0)
 	quit(0)
 
 
@@ -72,191 +58,18 @@ func _save(n: String, t0: int) -> void:
 	g.free()
 
 
-func _collect(node: Node, parent: Transform3D) -> void:
-	var xf := parent
-	if node is Node3D:
-		xf = parent * (node as Node3D).transform
-	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-		var mesh := (node as MeshInstance3D).mesh
-		var tris := PackedVector3Array()
-		for s in mesh.get_surface_count():
-			var arr := mesh.surface_get_arrays(s)
-			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-			if idx.is_empty():
-				for v in verts:
-					tris.append(xf * v)
-			else:
-				for i in idx:
-					tris.append(xf * verts[i])
-		meshes[String(node.name)] = tris
-	for c in node.get_children():
-		_collect(c, xf)
-
-
-# ------------------------------------------------------------------ sampling
-
-## Fills each mesh along Z rays: for every 0.2 m (x, y) column, the samples between the nearest and farthest hit.
-## Every sampled part is convex along Z, so this is its solid. Returns {Vector3i sample: paint}.
-func _solid(names: Array, max_r: float = INF) -> Dictionary:
-	var vox := {}
-	for spec: Array in SAMPLED:
-		if not names.has(spec[0]) or not meshes.has(spec[0]):
-			continue
-		var tris: PackedVector3Array = meshes[spec[0]]
-		var lo := Vector3(INF, INF, INF)
-		var hi := -lo
-		for v in tris:
-			lo = lo.min(v)
-			hi = hi.max(v)
-		# bucket triangles by sample column x
-		var buckets := {}
-		for t in range(0, tris.size(), 3):
-			var a := tris[t]
-			var b := tris[t + 1]
-			var c := tris[t + 2]
-			var i0 := floori(minf(a.x, minf(b.x, c.x)) / V)
-			var i1 := floori(maxf(a.x, maxf(b.x, c.x)) / V)
-			for i in range(i0, i1 + 1):
-				if not buckets.has(i):
-					buckets[i] = []
-				(buckets[i] as Array).append(t)
-		for i in range(floori(lo.x / V), floori(hi.x / V) + 1):
-			if not buckets.has(i):
-				continue
-			var x := (float(i) + 0.5) * V
-			for j in range(floori(lo.y / V), floori(hi.y / V) + 1):
-				var y := (float(j) + 0.5) * V
-				var zmin := INF
-				var zmax := -INF
-				for t: int in buckets[i]:
-					var a := tris[t]
-					var b := tris[t + 1]
-					var c := tris[t + 2]
-					var den := (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
-					if absf(den) < 1e-9:
-						continue
-					var u := ((x - a.x) * (c.y - a.y) - (c.x - a.x) * (y - a.y)) / den
-					var w := ((b.x - a.x) * (y - a.y) - (x - a.x) * (b.y - a.y)) / den
-					if u < -1e-6 or w < -1e-6 or u + w > 1.0 + 1e-6:
-						continue
-					var z := a.z + u * (b.z - a.z) + w * (c.z - a.z)
-					zmin = minf(zmin, z)
-					zmax = maxf(zmax, z)
-				if zmin > zmax:
-					continue
-				for k in range(ceili(zmin / V - 0.5), floori(zmax / V - 0.5) + 1):
-					if Vector2(x, (float(k) + 0.5) * V).length() <= max_r:
-						vox[Vector3i(i, j, k)] = spec[1]
-	return vox
-
-
-## Samples the named meshes and places them as stretched bricks: glass only as a one-sample skin (dark metal under
-## it), then each layer of samples merged into rectangles, and identical rectangles merged up through the layers.
-func _sample(names: Array, max_r: float = INF) -> void:
-	var vox := _solid(names, max_r)
-	var dirs := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
-	for p: Vector3i in vox.keys():
-		if vox[p] != "pr_glass":
-			continue
-		var outside := false
-		for d: Vector3i in dirs:
-			if not vox.has(p + d):
-				outside = true
-				break
-		if not outside:
-			vox[p] = "pr_hs_dark"
-	# layers: y -> paint -> z -> sorted x list
-	var layers := {}
-	var ys := {}
-	for p: Vector3i in vox.keys():
-		ys[p.y] = true
-	var open := {}   # "paint|x0|x1|z0|z1" -> [y0, y1]
-	var keys := ys.keys()
-	keys.sort()
-	var rects_by_y := {}
-	for y: int in keys:
-		rects_by_y[y] = []
-	var rows := {}   # y -> paint -> z -> PackedInt32Array of x
-	for p: Vector3i in vox.keys():
-		var by_paint: Dictionary = rows.get(p.y, {})
-		var by_z: Dictionary = by_paint.get(vox[p], {})
-		var xs: Array = by_z.get(p.z, [])
-		xs.append(p.x)
-		by_z[p.z] = xs
-		by_paint[vox[p]] = by_z
-		rows[p.y] = by_paint
-	for y: int in keys:
-		var by_paint: Dictionary = rows[y]
-		for paint: String in by_paint.keys():
-			var by_z: Dictionary = by_paint[paint]
-			var runs := {}   # "x0|x1" -> sorted z list
-			for z: int in by_z.keys():
-				var xs: Array = by_z[z]
-				xs.sort()
-				var s: int = xs[0]
-				var prev: int = xs[0]
-				for n in range(1, xs.size() + 1):
-					if n < xs.size() and int(xs[n]) == prev + 1:
-						prev = xs[n]
-						continue
-					var key := "%d|%d" % [s, prev]
-					if not runs.has(key):
-						runs[key] = []
-					(runs[key] as Array).append(z)
-					if n < xs.size():
-						s = xs[n]
-						prev = xs[n]
-			for key: String in runs.keys():
-				var zs: Array = runs[key]
-				zs.sort()
-				var z0: int = zs[0]
-				var zp: int = zs[0]
-				for n in range(1, zs.size() + 1):
-					if n < zs.size() and int(zs[n]) == zp + 1:
-						zp = zs[n]
-						continue
-					(rects_by_y[y] as Array).append("%s|%s|%d|%d" % [paint, key, z0, zp])
-					if n < zs.size():
-						z0 = zs[n]
-						zp = zs[n]
-	# merge identical rectangles upward
-	var done: Array = []
-	for y: int in keys:
-		var here := {}
-		for r: String in rects_by_y[y]:
-			here[r] = true
-			if open.has(r) and int((open[r] as Array)[1]) == y - 1:
-				(open[r] as Array)[1] = y
-			else:
-				if open.has(r):
-					done.append([r, open[r]])
-				open[r] = [y, y]
-		for r: String in open.keys():
-			if not here.has(r) and int((open[r] as Array)[1]) < y:
-				done.append([r, open[r]])
-				open.erase(r)
-	for r: String in open.keys():
-		done.append([r, open[r]])
-	for item: Array in done:
-		var f := String(item[0]).split("|")
-		var yr: Array = item[1]
-		var x0 := int(f[1])
-		var x1 := int(f[2])
-		var z0 := int(f[3])
-		var z1 := int(f[4])
-		_put(Vector3i(x0 * VC, int(yr[0]) * VC, z0 * VC), "brick_1x1", f[0],
-			Vector3i((x1 - x0 + 1) * VC, (int(yr[1]) - int(yr[0]) + 1) * VC, (z1 - z0 + 1) * VC))
-
-
 # ------------------------------------------------------------------ helpers
 
 func _c(m: float) -> int:
 	return roundi(m / C)
 
 
-func _put(o: Vector3i, part: String, mat: String, size: Vector3i, props: Dictionary = {}, rot: int = 0) -> int:
-	var id := g.place_brick(o, part, mat, rot, 0, true, size, props)
+func _put(o: Vector3i, part: String, mat: String, size: Vector3i, props: Dictionary = {}, rot: int = 0, tilt: int = 0, allow_overlap: bool = false) -> int:
+	var prev_bulk := g._bulk_loading
+	if allow_overlap:
+		g._bulk_loading = true
+	var id := g.place_brick(o, part, mat, rot, tilt, true, size, props)
+	g._bulk_loading = prev_bulk
 	if id <= 0:
 		failed += 1
 		if OS.get_environment("HERO_VERBOSE") != "":
@@ -264,35 +77,36 @@ func _put(o: Vector3i, part: String, mat: String, size: Vector3i, props: Diction
 	return id
 
 
-## Upright cylinder centred on (x, z), bottom y0, diameter d.
-func cyl(x: float, z: float, y0: float, y1: float, d: float, mat: String) -> int:
+func cyl(x: float, z: float, y0: float, y1: float, d: float, mat: String, allow_overlap: bool = false) -> int:
 	var n := maxi(1, _c(d))
 	return _put(Vector3i(roundi(x / C - n * 0.5), _c(y0), roundi(z / C - n * 0.5)), "pillar_1x2", mat,
-		Vector3i(n, maxi(1, _c(y1 - y0)), n))
+		Vector3i(n, maxi(1, _c(y1 - y0)), n), {}, 0, 0, allow_overlap)
 
 
-## A stack of cylinders tapering from diameter d0 at y0 to d1 at y1.
-func cone(x: float, z: float, y0: float, y1: float, d0: float, d1: float, mat: String, step: float = 0.2) -> void:
+func cone(x: float, z: float, y0: float, y1: float, d0: float, d1: float, mat: String, step: float = 0.15, allow_overlap: bool = false) -> void:
 	var n := maxi(1, roundi(absf(y1 - y0) / step))
 	var h := (y1 - y0) / float(n)
 	for i in n:
 		var t := (float(i) + 0.5) / float(n)
-		cyl(x, z, y0 + h * i, y0 + h * (i + 1), lerpf(d0, d1, t), mat)
+		cyl(x, z, y0 + h * i, y0 + h * (i + 1), lerpf(d0, d1, t), mat, allow_overlap)
 
 
-func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, mat: String, part: String = "brick_1x1") -> int:
-	return _put(Vector3i(_c(minf(x0, x1)), _c(minf(y0, y1)), _c(minf(z0, z1))), part, mat,
-		Vector3i(maxi(1, _c(absf(x1 - x0))), maxi(1, _c(absf(y1 - y0))), maxi(1, _c(absf(z1 - z0)))))
+func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, mat: String, part: String = "brick_1x1", rot: int = 0, tilt: int = 0, allow_overlap: bool = false) -> int:
+	var sx := maxi(1, _c(absf(x1 - x0)))
+	var sy := maxi(1, _c(absf(y1 - y0)))
+	var sz := maxi(1, _c(absf(z1 - z0)))
+	# Unrotated size passed to place_brick gets rotated by rot/tilt; invert swap for rot 1/3
+	var size := Vector3i(sz, sy, sx) if (rot % 2 == 1) else Vector3i(sx, sy, sz)
+	return _put(Vector3i(_c(minf(x0, x1)), _c(minf(y0, y1)), _c(minf(z0, z1))), part, mat, size, {}, rot, tilt, allow_overlap)
 
 
-## A brick w x h x d centred on (x, z), bottom y0, turned by yaw degrees.
 func at_xz(x: float, z: float, y0: float, yaw: float, w: float, h: float, d: float, mat: String, part: String = "brick_1x1") -> int:
 	var size := Vector3i(maxi(1, _c(w)), maxi(1, _c(h)), maxi(1, _c(d)))
 	var span := BlockKit.span_of(size, 0, 0, yaw)
-	return _put(Vector3i(roundi(x / C - span.x * 0.5), _c(y0), roundi(z / C - span.z * 0.5)), part, mat, size, {"yaw": fposmod(yaw, 360.0)})
+	return _put(Vector3i(roundi(x / C - span.x * 0.5), _c(y0), roundi(z / C - span.z * 0.5)), part, mat, size, {"yaw": fposmod(yaw, 360.0)}, 0, 0, true)
 
 
-## Full ring r0..r1 (plan radius about the ship axis), y0..y1, from four curved-wall quarters.
+## Full smooth ring r0..r1 (plan radius about the ship axis), y0..y1, from four curved-wall quarters.
 func ring(r0: float, r1: float, y0: float, y1: float, mat: String) -> void:
 	var R := _c(r1)
 	var thick := maxi(1, _c(r1 - r0))
@@ -300,46 +114,229 @@ func ring(r0: float, r1: float, y0: float, y1: float, mat: String) -> void:
 		var ox := 0 if q == 0 or q == 1 else -R
 		var oz := 0 if q == 0 or q == 3 else -R
 		_put(Vector3i(ox, _c(y0), oz), "arc_wall", mat, Vector3i(R, maxi(1, _c(y1 - y0)), R),
-			{"thick": thick, "from": 0.0, "to": 90.0}, q)
+			{"thick": thick, "from": 0.0, "to": 90.0}, q, 0, true)
 
 
-# ------------------------------------------------------------------ parts
-
-## Sensor dish on its mast, off the canopy (HeroShip_Sensor_Dish / _Mast).
-func _dish() -> void:
-	box(2.62, 2.98, 16.6, 18.0, -3.78, -3.42, "pr_hs_dark")
-	cyl(3.2, -4.3, 18.03, 18.2, 1.9, "pr_hs_silver")
-	cyl(3.2, -4.3, 18.2, 18.37, 1.3, "pr_hs_silver")
-	cyl(3.2, -4.3, 18.37, 18.6, 0.2, "pr_hs_amber")
-
-
-## Two Alcubierre rings round the hull: a dark torus band (bevelled by narrower top and bottom courses) with the
-## glowing emitter band on its inner face.
-func _rings() -> void:
-	for spec: Array in [[-3.2, "Ring_1"], [1.2, "Ring_2"]]:
-		var yc: float = spec[0]
-		ring(11.25, 13.15, yc - 0.6, yc + 0.6, "pr_hs_dark")
-		ring(11.55, 12.85, yc - 0.95, yc - 0.6, "pr_hs_dark")
-		ring(11.55, 12.85, yc + 0.6, yc + 0.95, "pr_hs_dark")
-		ring(13.25, 13.35, yc - 0.15, yc + 0.15, "pr_hs_silver")      # silver seam round the outside
-		ring(10.95, 11.25, yc - 0.28, yc + 0.28, "neon_coil")         # emitter
-
-
-## Three coil pods where the pylons meet the rings (Alcubierre_CoilPod_*: 1.1 x 3.4 x 1.1 m, cobalt).
-func _pods() -> void:
-	for p: Vector2 in [Vector2(0.0, -12.55), Vector2(-10.87, 6.28), Vector2(10.87, 6.28)]:
-		var yaw := rad_to_deg(atan2(-p.x, -p.y))
-		# between the rings (ring 1 top at -2.25, ring 2 bottom at 0.25), capped where they meet
-		at_xz(p.x, p.y, -2.2, yaw, 0.8, 0.2, 0.8, "pr_hs_dark")
-		at_xz(p.x, p.y, -2.0, yaw, 1.1, 2.0, 1.1, "pr_hs_cobalt")
-		at_xz(p.x, p.y, 0.0, yaw, 0.8, 0.2, 0.8, "pr_hs_dark")
+## Smooth 9-piece faceted frustum tapering from half-extents (rx0, rz0) at y0 to (rx1, rz1) at y1.
+## Zero stair-stepping: uses stretched slope_1x1 flanks + corner_1x1 pyramids around a central box!
+## Requires rx0 >= rx1 and rz0 >= rz1 (tapers upward toward +Y nose).
+func wedge_frustum(y0: float, y1: float, rx0: float, rz0: float, rx1: float, rz1: float, mat: String, allow_overlap: bool = false) -> void:
+	rx0 = snappedf(rx0, C)
+	rz0 = snappedf(rz0, C)
+	rx1 = snappedf(rx1, C)
+	rz1 = snappedf(rz1, C)
+	# Center rectangular core spanning top extents
+	if rx1 > 0.05 and rz1 > 0.05:
+		box(-rx1, rx1, y0, y1, -rz1, rz1, mat, "brick_1x1", 0, 0, allow_overlap)
+	# +Z (ventral) & -Z (dorsal) sloped faces
+	if rz0 > rz1 + 0.05 and rx1 > 0.05:
+		box(-rx1, rx1, y0, y1, rz1, rz0, mat, "slope_1x1", 0, 0, allow_overlap)
+		box(-rx1, rx1, y0, y1, -rz0, -rz1, mat, "slope_1x1", 2, 0, allow_overlap)
+	# +X (starboard) & -X (port) sloped wing flanks
+	if rx0 > rx1 + 0.05 and rz1 > 0.05:
+		box(rx1, rx0, y0, y1, -rz1, rz1, mat, "slope_1x1", 1, 0, allow_overlap)
+		box(-rx0, -rx1, y0, y1, -rz1, rz1, mat, "slope_1x1", 3, 0, allow_overlap)
+	# Four seamless diagonal corner pyramids joining the 4 sloped faces
+	if rx0 > rx1 + 0.05 and rz0 > rz1 + 0.05:
+		box(rx1, rx0, y0, y1, rz1, rz0, mat, "corner_1x1", 0, 0, allow_overlap)      # +X, +Z
+		box(rx1, rx0, y0, y1, -rz0, -rz1, mat, "corner_1x1", 1, 0, allow_overlap)    # +X, -Z
+		box(-rx0, -rx1, y0, y1, -rz0, -rz1, mat, "corner_1x1", 2, 0, allow_overlap)  # -X, -Z
+		box(-rx0, -rx1, y0, y1, rz1, rz0, mat, "corner_1x1", 3, 0, allow_overlap)    # -X, +Z
 
 
-## Main drive bell and glow under the hull, two thruster housings with their glows.
-func _engines() -> void:
-	cone(0.0, 0.0, -7.9, -5.3, 5.6, 3.8, "pr_hs_dark")              # bell, wide end down
-	cyl(0.0, 0.0, -8.5, -7.9, 4.6, "neon_drive")                     # main drive glow
-	for x: float in [-4.4, 4.4]:
-		cone(x, 0.0, -6.8, -3.6, 2.9, 3.3, "pr_hs_dark")
-		cyl(x, 0.0, -3.6, -3.4, 2.4, "pr_hs_cobalt")
-		cyl(x, 0.0, -7.7, -6.8, 2.3, "neon_drive")
+## Inverted frustum widening upward from (rx0, rz0) at y0 to (rx1, rz1) at y1 (uses tilt_x = 2).
+func aft_taper(y0: float, y1: float, rx0: float, rz0: float, rx1: float, rz1: float, mat: String) -> void:
+	rx0 = snappedf(rx0, C)
+	rz0 = snappedf(rz0, C)
+	rx1 = snappedf(rx1, C)
+	rz1 = snappedf(rz1, C)
+	# Core spanning narrower bottom extents
+	if rx0 > 0.05 and rz0 > 0.05:
+		box(-rx0, rx0, y0, y1, -rz0, rz0, mat)
+	# Upside-down slopes (tilt = 2 flips Y and Z)
+	if rz1 > rz0 + 0.05 and rx0 > 0.05:
+		box(-rx0, rx0, y0, y1, rz0, rz1, mat, "slope_1x1", 2, 2)
+		box(-rx0, rx0, y0, y1, -rz1, -rz0, mat, "slope_1x1", 0, 2)
+	if rx1 > rx0 + 0.05 and rz0 > 0.05:
+		box(rx0, rx1, y0, y1, -rz0, rz0, mat, "slope_1x1", 1, 2)
+		box(-rx1, -rx0, y0, y1, -rz0, rz0, mat, "slope_1x1", 3, 2)
+	if rx1 > rx0 + 0.05 and rz1 > rz0 + 0.05:
+		box(rx0, rx1, y0, y1, rz0, rz1, mat, "corner_1x1", 3, 2)      # +X, +Z
+		box(rx0, rx1, y0, y1, -rz1, -rz0, mat, "corner_1x1", 0, 2)    # +X, -Z
+		box(-rx1, -rx0, y0, y1, -rz1, -rz0, mat, "corner_1x1", 1, 2)  # -X, -Z
+		box(-rx1, -rx0, y0, y1, rz0, rz1, mat, "corner_1x1", 2, 2)    # -X, +Z
+
+
+# ------------------------------------------------------------------ hero_hull (Elite Wedge x UESA Sagan x Federation)
+
+## Sleek, low-profile faceted Elite wedge hull: wide shoulders at the rear tapering cleanly
+## forward to a razor-sharp arrowhead nose. Zero stair-stepping!
+func _build_wedge_hull() -> void:
+	# Aft engineering underbelly taper (-5.2 .. -0.4): widens smoothly from drive collar to main wedge shoulders
+	aft_taper(-5.2, -3.4, 4.4, 2.5, 6.2, 3.4, "pr_hs_dark")
+	aft_taper(-3.4, -0.4, 6.2, 3.4, 7.6, 3.9, "pr_hs_silver")
+
+	# Main broad wedge mid-body (-0.4 .. 5.6): slight sleek taper, houses main decks & ring pylon roots
+	wedge_frustum(-0.4, 5.6, 7.6, 3.9, 6.6, 3.6, "pr_hs_silver")
+
+	# Long sleek forward wedge sweep (5.6 .. 15.2): iconic Fer-de-Lance / UESA Sagan sloped flanks
+	wedge_frustum(5.6, 15.2, 6.6, 3.6, 3.4, 2.3, "pr_hs_silver")
+
+	# Forward nose arrowhead (15.2 .. 20.6): crisp narrow prow tapering to a blunt sensor nose
+	wedge_frustum(15.2, 19.6, 3.4, 2.3, 1.5, 1.1, "pr_hs_silver")
+	wedge_frustum(19.6, 20.8, 1.5, 1.1, 0.9, 0.7, "pr_hs_dark")
+
+	# Sleek dorsal spine ridge running down the center of the wedge (like Fer-de-Lance / Sagan)
+	wedge_frustum(1.0, 14.2, 2.4, 0.7, 1.3, 0.4, "pr_hs_silver", true)
+
+
+## Tucked-in forward Federation cockpit canopy + long UESA Sagan nose sensor needle & headlights.
+func _build_cockpit_and_nose() -> void:
+	# Recessed dark bridge cowl nestled into the forward dorsal slope (-Z, y = 14.2 .. 18.6)
+	box(-2.0, 2.0, 14.4, 18.2, -2.9, -1.6, "pr_hs_dark", "slope_1x1", 2, 0, true)
+	# Sleek angled cyan/cobalt canopy glass panes
+	box(-1.7, 1.7, 14.8, 17.8, -3.1, -1.8, "pr_glass", "slope_1x1", 2, 0, true)
+	# Center canopy mullion + Federation crimson cockpit brow accent
+	box(-0.2, 0.2, 14.8, 18.0, -3.15, -2.3, "pr_hs_dark", "brick_1x1", 0, 0, true)
+	box(-1.9, 1.9, 13.8, 14.5, -2.95, -2.4, "hull_red", "brick_1x1", 0, 0, true)
+
+	# Forward nose sensor needle (UESA Sagan style) + dual white/cyan nav lamps + amber chin sensor
+	cyl(0.0, -0.2, 20.8, 25.4, 0.24, "pr_hs_dark")
+	cyl(0.0, -0.2, 25.4, 26.2, 0.16, "pr_hs_amber")
+	# Twin forward floodlight strips on nose prow
+	box(-1.1, -0.4, 20.3, 20.8, -0.8, -0.4, "pr_ceiling_light", "brick_1x1", 0, 0, true)
+	box(0.4, 1.1, 20.3, 20.8, -0.8, -0.4, "pr_ceiling_light", "brick_1x1", 0, 0, true)
+	# Chin sensor pod under nose (+Z)
+	cyl(0.0, 0.9, 19.2, 21.3, 0.7, "pr_hs_dark")
+
+
+## Federation Red & White Alloy livery: bold crimson stripes, dark radiator/RCS vents,
+## and crisp rows of recessed cabin windows along the sloped flanks.
+func _build_federation_livery_and_vents() -> void:
+	# Bold Federation crimson/red chevron stripes hugging the dorsal wedge slopes flush
+	box(-0.45, 0.45, -0.4, 5.6, -4.02, -3.65, "hull_red", "slope_1x1", 2, 0, true)
+	box(-0.45, 0.45, 5.6, 11.4, -3.72, -2.85, "hull_red", "slope_1x1", 2, 0, true)
+	# Port & starboard wing-shoulder Federation red racing stripes (following the mid-body shoulder)
+	for sx: float in [-1.0, 1.0]:
+		var x_out := 7.65 if sx > 0.0 else -7.65
+		var x_in := 7.35 if sx > 0.0 else -7.35
+		box(minf(x_in, x_out), maxf(x_in, x_out), -0.2, 5.2, -1.6, 1.6, "hull_red", "brick_1x1", 0, 0, true)
+		# Sleek dark RCS thruster quads & Federation red pennant strips along the forward sloped flanks
+		for i in 6:
+			var t := float(i) / 5.0
+			var y := lerpf(6.4, 14.2, t)
+			var rx := lerpf(6.4, 3.6, t)
+			var rz := lerpf(3.45, 2.35, t)
+			# Small dark hull window/vent strips recessed along the diagonal flank
+			box(sx * (rx - 0.35), sx * (rx + 0.1), y, y + 0.65, -rz * 0.45, rz * 0.45, "pr_hs_dark", "brick_1x1", 0, 0, true)
+			# Glowing cabin window slit inside every other bay
+			if i % 2 == 0:
+				box(sx * (rx - 0.15), sx * (rx + 0.18), y + 0.15, y + 0.5, -rz * 0.35, rz * 0.35, "pr_glass", "brick_1x1", 0, 0, true)
+		# Forward crimson wing-edge accent strip following the diagonal nose taper
+		for i in 5:
+			var t := float(i) / 4.0
+			var y := lerpf(6.2, 13.6, t)
+			var rx := lerpf(6.45, 3.85, t)
+			box(sx * (rx - 0.15), sx * (rx + 0.15), y, y + 1.1, -0.35, 0.35, "hull_red", "brick_1x1", 0, 0, true)
+
+	# Dorsal Federation registry/radiator louver panels
+	for y: float in [2.0, 4.4, 7.2, 10.0]:
+		var w := lerpf(4.6, 2.6, clampf((y - 2.0) / 10.0, 0.0, 1.0))
+		var z := lerpf(-3.85, -3.0, clampf((y - 2.0) / 10.0, 0.0, 1.0))
+		box(-w, -1.1, y, y + 0.7, z - 0.15, z + 0.25, "pr_hs_dark", "brick_1x1", 0, 0, true)
+		box(1.1, w, y, y + 0.7, z - 0.15, z + 0.25, "pr_hs_dark", "brick_1x1", 0, 0, true)
+
+	# Aft dark engine cowling collar around the rear shoulders
+	box(-6.8, 6.8, -1.2, -0.4, -3.95, 3.95, "pr_hs_dark", "brick_1x1", 0, 0, true)
+	# Wingtip nav beacons (red port, green/cyan starboard)
+	box(-7.8, -7.5, -0.2, 0.5, -0.3, 0.3, "hull_red", "brick_1x1", 0, 0, true)
+	box(7.5, 7.8, -0.2, 0.5, -0.3, 0.3, "neon_coil", "brick_1x1", 0, 0, true)
+
+
+## Ventral Berth A-1 docking collar (+Z) and sleek Federation deflector strip under the forward chin.
+func _build_collar_and_deflector() -> void:
+	# Sleek cyan Federation deflector slot tucked under the forward dorsal/chin bay
+	box(-1.6, 1.6, 11.4, 13.4, -3.35, -2.75, "pr_hs_dark", "brick_1x1", 0, 0, true)
+	box(-1.3, 1.3, 11.7, 13.1, -3.55, -3.25, "neon_coil", "brick_1x1", 0, 0, true)
+	box(-0.35, 0.35, 12.15, 12.65, -3.65, -3.45, "pr_hs_amber", "brick_1x1", 0, 0, true)
+	# Ventral Deck 2 Docking Collar frame (+Z, y = 1.2 .. 4.2) for Berth A-1 gangway
+	box(-1.9, 1.9, 3.8, 4.2, 3.7, 4.4, "pr_hs_amber", "brick_1x1", 0, 0, true)
+	box(-1.9, 1.9, 1.2, 1.6, 3.7, 4.4, "pr_hs_amber", "brick_1x1", 0, 0, true)
+	box(-1.9, -1.5, 1.6, 3.8, 3.7, 4.3, "pr_hs_dark", "brick_1x1", 0, 0, true)
+	box(1.5, 1.9, 1.6, 3.8, 3.7, 4.3, "pr_hs_dark", "brick_1x1", 0, 0, true)
+
+
+# ------------------------------------------------------------------ hero_drive (-)
+
+## Main Epstein / impulse drive bell and pulsing cyan glow under the aft hull, plus twin flanking thrusters.
+func _build_engines() -> void:
+	cone(0.0, 0.0, -7.9, -5.1, 5.4, 3.8, "pr_hs_dark", 0.1)
+	cyl(0.0, 0.0, -8.5, -7.9, 4.5, "neon_drive")
+	for x: float in [-4.5, 4.5]:
+		cone(x, 0.0, -6.8, -3.5, 2.8, 3.2, "pr_hs_dark", 0.1)
+		cyl(x, 0.0, -3.5, -3.2, 2.4, "hull_red")
+		cyl(x, 0.0, -7.7, -6.8, 2.2, "neon_drive")
+	# Sleek aft radiator vanes flanking the drive housing
+	for i in 10:
+		var a := float(i) * TAU / 10.0
+		var yaw := rad_to_deg(a)
+		at_xz(sin(a) * 4.3, cos(a) * 4.3, -5.1, yaw, 0.35, 1.3, 0.6, "pr_hs_silver")
+
+
+# ------------------------------------------------------------------ hero_rings (//)
+
+## Razor-smooth, sleek twin Alcubierre warp rings at the back of the wedge (UESA Sagan style),
+## tilted forward (-18 deg around X) by HeroShipBuilder.
+func _build_smooth_rings() -> void:
+	# Sleeker, wider-radius thin rings in Federation dark-alloy + crisp white trim + glowing cyan inner coils
+	for yc: float in [-2.6, 1.8]:
+		ring(11.6, 13.3, yc - 0.42, yc + 0.42, "pr_hs_dark")
+		ring(11.85, 13.05, yc + 0.42, yc + 0.68, "pr_hs_silver")
+		ring(11.85, 13.05, yc - 0.68, yc - 0.42, "pr_hs_dark")
+		ring(13.3, 13.5, yc - 0.14, yc + 0.14, "pr_hs_silver")
+		ring(11.3, 11.6, yc - 0.24, yc + 0.24, "neon_coil")
+
+
+## Sleek wide wing-pylons (port & starboard like UESA Sagan, plus a slim dorsal stabilizer)
+## with Star Trek-style cylindrical warp nacelles bridging the twin rings: glowing cyan warp grilles,
+## crimson Federation trim, tapered aft caps, and rounded glowing red Bussard collector domes!
+func _build_wing_pylons() -> void:
+	# Port (-X) and Starboard (+X) main swept wing pylons + dorsal (-Z) stabilizer strut
+	for spec: Array in [[PI * 0.5, 6.4, 11.6, true], [-PI * 0.5, 6.4, 11.6, true], [PI, 3.6, 11.6, false]]:
+		var theta: float = spec[0]
+		var r0: float = spec[1]
+		var r1: float = spec[2]
+		var is_wing: bool = spec[3]
+		var sx := sin(theta)
+		var sz := cos(theta)
+		var yaw := rad_to_deg(atan2(sx, sz))
+		var mid_r := (r0 + r1) * 0.5
+		var span_r := r1 - r0
+		var w := 1.15 if is_wing else 0.75
+		for yc: float in [-2.6, 1.8]:
+			at_xz(sx * mid_r, sz * mid_r, yc - 0.30, yaw, w, 0.60, span_r, "pr_hs_silver")
+			at_xz(sx * mid_r, sz * mid_r, yc + 0.30, yaw, w * 0.55, 0.18, span_r * 0.94, "hull_red")
+
+		# Mini Star Trek Warp Nacelle mounted across Ring 1 & Ring 2 at r = 12.45
+		var nx := sx * 12.45
+		var nz := sz * 12.45
+		# Main cylindrical Starfleet alloy nacelle hull
+		cyl(nx, nz, -3.4, 2.6, 1.6, "pr_hs_silver", true)
+		# Crimson Federation pennant band + dark Bussard collar
+		cyl(nx, nz, -0.8, -0.2, 1.68, "hull_red", true)
+		cyl(nx, nz, 2.4, 2.75, 1.66, "pr_hs_dark", true)
+		# Glowing cyan warp plasma grille strips along both flanks of the nacelle
+		at_xz(nx, nz, -2.0, yaw, 1.72, 3.6, 0.42, "neon_coil")
+		# Rounded glowing red Bussard collector dome at the forward tip (y = 2.75 .. 4.1)
+		var dome_steps := [
+			[2.75, 3.10, 1.56],
+			[3.10, 3.40, 1.40],
+			[3.40, 3.65, 1.16],
+			[3.65, 3.85, 0.86],
+			[3.85, 4.02, 0.52],
+		]
+		for ds: Array in dome_steps:
+			cyl(nx, nz, float(ds[0]), float(ds[1]), float(ds[2]), "neon_red", true)
+		# Tapered dark-metal aft nacelle endcap (y = -4.6 .. -3.4)
+		cone(nx, nz, -4.6, -3.4, 0.75, 1.55, "pr_hs_dark", 0.2, true)
+		cyl(nx, nz, -4.8, -4.6, 0.55, "neon_coil", true)

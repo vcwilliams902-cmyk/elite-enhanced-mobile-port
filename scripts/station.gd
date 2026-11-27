@@ -3,7 +3,7 @@ extends Node3D
 
 @export var station_scale: float = 100.0
 @export var seed_value: int = 42
-@export var station_name: String = "Lave Orbital"
+@export var station_name: String = "Pacifica Station"
 @export var palette: PaletteResource = preload("res://resources/palette_station_a.tres")
 @export var rpm: float = 0.5
 @export var spin_enabled: bool = true

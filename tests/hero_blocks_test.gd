@@ -62,6 +62,7 @@ func _run() -> void:
 		_check(space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty(), "deck %d lift doorway is open" % (d + 1))
 
 	# --- hull
+	HeroShipBuilder.force_block_hull = true
 	var ship := (load("res://assets/models/hero_ship.glb") as PackedScene).instantiate() as Node3D
 	root.add_child(ship)
 	var refs := HeroShipBuilder.setup_ship(ship, null, {"add_landing_gear": true, "add_pad_shadow": false,

@@ -53,7 +53,7 @@ const STATION_TYPES := {
 const ANCHOR_SYSTEMS := {
 	"Sol": {
 		"faction": "TERRAN", "security": "HIGH", "inhabited": true,
-		"station_type": "ONEILL", "station_name": "Lave Orbital",
+		"station_type": "ONEILL", "station_name": "Pacifica Station",
 	},
 	"Rigil Kentaurus": {
 		"faction": "TERRAN", "security": "HIGH", "inhabited": true,

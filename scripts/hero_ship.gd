@@ -62,6 +62,7 @@ var landing_view: float = 0.0   # 0 = chase camera behind the ship, 1 = pad came
 var _launch_armed: bool = false
 var _auto_launch: bool = false
 var _gear_node: Node3D = null
+var _ring_fold: float = 1.0  # 1.0 = retracted TIE-wings (docking/station), 0.0 = full 360 Alcubierre ring (space)
 var ship_refs: Dictionary = {}
 ## The ship as a block blueprint (ShipBlueprint): phaser mounts and thrust come from it. Its core module is the hull
 ## drawn above, so only bricks a player adds are drawn by this grid.
@@ -264,6 +265,14 @@ func _process(delta: float) -> void:
 	_update_canopy_clarity(delta)
 	if _gear_node != null:
 		_gear_node.visible = docked or undock_t >= 0.0 or (near_pad() and gear == FlightGear.DOCKING) or (near_pad() and autopilot == AutopilotMode.APPROACH_DOCK)
+	var want_fold := 1.0 if (docked or gear == FlightGear.DOCKING or region != StationFlightVolume.Region.SPACE) else 0.0
+	if absf(_ring_fold - want_fold) > 0.001:
+		_ring_fold = move_toward(_ring_fold, want_fold, delta * 0.85)
+		HeroShipBuilder.set_ring_fold(ship_model, _ring_fold)
+	if ship_model != null:
+		var spd := linear_velocity.length()
+		var thr := 0.15 if docked else clampf(spd / 220.0 + (0.85 if gear == FlightGear.SUPERCRUISE else (0.55 if boost_active else 0.0)), 0.18, 2.2)
+		ShipCreatorCatalog.animate_ship_details(ship_model, Time.get_ticks_msec() * 0.001, thr)
 	if pilot_active:
 		_update_camera_inertia(delta)
 

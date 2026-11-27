@@ -46,6 +46,7 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"docked": flight.is_empty(),
 		"flight": flight,
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
+		"ship_config": (gs.get("ship_config") as Dictionary).duplicate(true) if gs.get("ship_config") is Dictionary else {},
 	}
 
 
@@ -70,6 +71,9 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 		p["owned"] = owned.has(p["name"])
 	var bp: Variant = d.get("ship_blueprint", {})
 	gs.ship_blueprint = (bp as Dictionary).duplicate(true) if bp is Dictionary else {}
+	var sc: Variant = d.get("ship_config", {})
+	if sc is Dictionary:
+		gs.set("ship_config", (sc as Dictionary).duplicate(true))
 	var jobs: Array = d.get("jobs_accepted", [])
 	for m in gs.missions:
 		m["accepted"] = jobs.has(m["title"])
