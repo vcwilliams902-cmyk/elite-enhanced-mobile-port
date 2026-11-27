@@ -23,8 +23,13 @@ PROJECT_DIR = "/home/vivianc/Documents/Projects/Elite Enhanced Mobile Port"
 sys.path.insert(0, os.path.join(PROJECT_DIR, "tools"))
 import build_hero_ship_v3_blender as v3
 import build_hero_v3_fleet_and_pods_blender as fl
+import ship_polish
+ship_polish.install(v3)
+# Cargo ships repeat many crates: only big hull panels get chamfers (keeps the haulers in budget)
+ship_polish.CHAMFER_MIN_FACE = 8.0
 
 PRI, SEC, ACC, GRAPH, GUN, GLASS, CYAN, BUSS, AMBER, NAV, WIN = range(11)
+M = dict(PRI=PRI, SEC=SEC, ACC=ACC, GRAPH=GRAPH, GUN=GUN, GLASS=GLASS, CYAN=CYAN, BUSS=BUSS, AMBER=AMBER, NAV=NAV, WIN=WIN)
 
 
 def _add_chin_cab(bm: bmesh.types.BMesh, y_front: float, w: float, h: float) -> None:
@@ -38,6 +43,8 @@ def _add_chin_cab(bm: bmesh.types.BMesh, y_front: float, w: float, h: float) -> 
     v3.add_loft(bm, c_r, GLASS, True)
     v3.add_box(bm, Vector((0.0, y_front - 0.2, -h * 0.52)), Vector((w * 0.72, 1.25, h * 0.42)), GRAPH)
     v3.add_box(bm, Vector((0.0, y_front + 0.44, -h * 0.52)), Vector((w * 0.55, 0.14, h * 0.18)), AMBER)
+    for sx in (-1.0, 1.0):
+        ship_polish.kit_headlight(bm, M, Vector((sx * w * 0.31, y_front + 0.45, -h * 0.30)), sx, 0.5)
 
 
 def _add_cargo_box(bm: bmesh.types.BMesh, cx: float, cy: float, cz: float, sx_dir: float, w: float = 2.4, l: float = 2.8, h: float = 2.7, is_cyl: bool = False) -> None:
@@ -67,7 +74,7 @@ def _build_seabird(part_id: str, y_aft: float, y_fwd: float, spine_rx: float, sp
         # Catamaran twin armored spines (Gannet-Class!)
         for sx in (-1.0, 1.0):
             v3.add_box(bm_cab, Vector((sx * 3.8, (y_aft + y_fwd) * 0.5, 0.0)), Vector((3.4, (y_fwd - y_aft) * 0.88, spine_h * 1.65)), PRI)
-            v3.add_box(bm_cab, Vector((sx * 3.8, (y_aft + y_fwd) * 0.5, spine_h * 0.88)), Vector((1.2, (y_fwd - y_aft) * 0.82, 0.24)), ACC)
+            v3.add_box(bm_cab, Vector((sx * 3.8, (y_aft + y_fwd) * 0.5, spine_h * 0.825 + 0.04)), Vector((0.30, (y_fwd - y_aft) * 0.82, 0.20)), ACC)
         # Wide forward bridge linking the two catamaran hulls
         v3.add_box(bm_cab, Vector((0.0, y_fwd - 3.0, 0.2)), Vector((10.6, 5.2, spine_h * 1.5)), PRI)
         v3.add_box(bm_cab, Vector((0.0, y_aft + 2.6, 0.1)), Vector((10.2, 4.4, spine_h * 1.4)), GRAPH)
@@ -82,7 +89,22 @@ def _build_seabird(part_id: str, y_aft: float, y_fwd: float, spine_rx: float, sp
         ], 24)
         _add_chin_cab(bm_cab, y_fwd - 0.15, spine_rx * 1.15, spine_h * 0.95)
         v3.add_box(bm_cab, Vector((0.0, (y_aft + y_fwd) * 0.45, spine_h + 0.12)), Vector((spine_rx * 0.62, (y_fwd - y_aft) * 0.68, 0.34)), SEC)
-        v3.add_box(bm_cab, Vector((0.0, (y_aft + y_fwd) * 0.45, spine_h + 0.34)), Vector((spine_rx * 0.24, (y_fwd - y_aft) * 0.62, 0.14)), ACC)
+        v3.add_box(bm_cab, Vector((0.0, (y_aft + y_fwd) * 0.45, spine_h + 0.34)), Vector((0.28, (y_fwd - y_aft) * 0.62, 0.14)), ACC)
+        # --- Hero detail kit: spine ---
+        sp_len = (y_fwd - y_aft) * 0.68
+        sp_y0 = (y_aft + y_fwd) * 0.45 - sp_len * 0.5
+        for sx in (-1.0, 1.0):
+            for k in (0.22, 0.62):
+                ship_polish.kit_hardpoint_door(bm_cab, M, Vector((sx * spine_rx * 0.17, sp_y0 + sp_len * k, spine_h + 0.30)), spine_rx * 0.2, min(2.0, sp_len * 0.18))
+        ship_polish.kit_louvered_hump(bm_cab, M, y_aft + 0.6, min(y_aft + 0.6 + 4.4, sp_y0 - 0.2), spine_h * 0.78, spine_rx * 0.42, 0.7)
+        # Cab cheek window rows just behind the chin cockpit
+        for sx in (-1.0, 1.0):
+            pts = []
+            for i in range(4):
+                wy = y_fwd - 4.6 - i * 0.95
+                wz = spine_h * 0.45
+                pts.append((spine_rx * 0.93, wy, wz, 0.35))
+            ship_polish.kit_window_row(bm_cab, M, sx, pts)
 
     if armed:
         # Armed Q-Ship dorsal twin phaser turret (Skua-Class!)
@@ -103,16 +125,18 @@ def _build_seabird(part_id: str, y_aft: float, y_fwd: float, spine_rx: float, sp
                 _add_cargo_box(bm_bays, sx * pod_x, cy, -0.1, sx, pod_w, pod_l, pod_h, is_cyl)
         # Aft heavy industrial thruster bank + ring-pylon shoulder mount at y = -4.2 -> z = 0
         v3.add_box(bm_bays, Vector((sx * (spine_rx + 1.8), y_aft + 2.8, 0.0)), Vector((3.8, 4.4, 1.65)), GRAPH)
-        v3.add_cyl(bm_bays, Vector((sx * (spine_rx + 1.6), y_aft + 2.2, 0.1)), 1.02, 1.02, 4.2, 24, GUN, (math.pi * 0.5, 0.0, 0.0))
-        v3.add_cyl(bm_bays, Vector((sx * (spine_rx + 1.6), y_aft - 0.05, 0.1)), 0.85, 0.94, 0.36, 24, CYAN, (math.pi * 0.5, 0.0, 0.0))
+        v3.add_cyl(bm_bays, Vector((sx * (spine_rx + 1.6), y_aft + 2.4, 0.1)), 1.02, 1.02, 3.8, 20, GUN, (math.pi * 0.5, 0.0, 0.0))
+        v3.add_nozzle(bm_bays, Vector((sx * (spine_rx + 1.6), y_aft + 0.6, 0.1)), 1.0, 1.1, 20, GRAPH, GUN, CYAN, GLASS)
+        ship_polish.kit_vent_slits(bm_bays, M, Vector((sx * (spine_rx + 3.05), y_aft + 2.0, 0.85)), 3, 0.30, True, 1.4)
+        ship_polish.kit_rcs_ring(bm_bays, M, Vector((sx * (spine_rx + 3.05), y_aft + 4.1, 0.78)), 0.36)
         # Ring-pylon shoulder strut spanning solidly from spine_rx out to x = ±11.2 at y = -4.2 -> z = 0
         p_span = max(3.2, 11.4 - spine_rx * 0.8)
         p_cx = spine_rx * 0.8 + p_span * 0.5
         v3.add_box(bm_bays, Vector((sx * p_cx, -4.2, 0.0)), Vector((p_span, 2.2, 1.1)), GRAPH)
+        ship_polish.kit_warp_plate(bm_bays, M, Vector((sx * (p_cx + p_span * 0.28), -4.2, 0.56)), min(1.4, p_span * 0.3), 1.2)
 
     # Central Epstein drive bell + docking collar (tucked onto aft cross-beam on catamaran)
-    v3.add_cyl(bm_bays, Vector((0.0, y_aft - 0.3, 0.1)), min(2.4, spine_rx * 0.55), min(2.0, spine_rx * 0.45), 1.65, 32, GRAPH, (math.pi * 0.5, 0.0, 0.0))
-    v3.add_cyl(bm_bays, Vector((0.0, y_aft - 1.2, 0.1)), min(1.9, spine_rx * 0.44), min(2.0, spine_rx * 0.46), 0.34, 32, CYAN, (math.pi * 0.5, 0.0, 0.0))
+    v3.add_nozzle(bm_bays, Vector((0.0, y_aft + 0.5, 0.1)), min(2.2, spine_rx * 0.5), 1.6, 24, GRAPH, GUN, CYAN, GLASS)
     collar_y = (y_aft + 2.6) if twin_hull else -1.0
     collar_z = -spine_h * 0.68 if twin_hull else -spine_h * 0.80
     v3.add_cyl(bm_bays, Vector((0.0, collar_y, collar_z)), 1.65, 1.45, 0.48, 24, GUN)

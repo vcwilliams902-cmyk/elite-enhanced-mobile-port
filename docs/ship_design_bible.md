@@ -139,3 +139,14 @@
   - `tools/build_fleet_raptors_blender.py` (`Merlin`, `Sparrowhawk`, `Harrier`, `Falcon`, `Osprey`, `Gyrfalcon`, `Eagle`, `Condor`)
   - `tools/build_modular_ship_parts_blender.py` (all 4 Retractable Alcubierre Drives including the Starfury Quad-Nacelle Strike Ring)
   - `tools/build_stations_blender.py` (Coriolis, Ring, and Outpost exteriors using Hero v3 ceramic Aztec normals)
+
+---
+
+## 6. Polish Pass & House Method (2026-11-27)
+- **Shared finish + hero detail kit:** `tools/ship_polish.py`. Every fleet builder calls `ship_polish.install(v3)` and places
+  `kit_*` pieces (canopy, louvered hump, hardpoint doors, RCS rings, vent slits, warp plates, headlights, window rows,
+  dark wingtip caps, recessed `add_nozzle` engines) from each ship's own proportions.
+- **Hero texture stays:** ceramic keeps `hero_v3_aztec*.png` at UV 0.075. Dark metal gets the `dark_plate*.png` louvre set.
+- **Portable method for any model/setup:** `docs/skills/blue-sky-studio-ship-helper/` (`SKILL.md` + scripts + hero anatomy +
+  review checklist). Read it before authoring or polishing a ship.
+- The hero (`hull_wedge`) and the four drive rings are intentionally untouched by the polish pass.

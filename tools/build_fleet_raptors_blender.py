@@ -24,8 +24,18 @@ PROJECT_DIR = "/home/vivianc/Documents/Projects/Elite Enhanced Mobile Port"
 sys.path.insert(0, os.path.join(PROJECT_DIR, "tools"))
 import build_hero_ship_v3_blender as v3
 import build_hero_v3_fleet_and_pods_blender as fl
+import ship_polish
+ship_polish.install(v3)
 
 PRI, SEC, ACC, GRAPH, GUN, GLASS, CYAN, BUSS, AMBER, NAV, WIN = range(11)
+M = dict(PRI=PRI, SEC=SEC, ACC=ACC, GRAPH=GRAPH, GUN=GUN, GLASS=GLASS, CYAN=CYAN, BUSS=BUSS, AMBER=AMBER, NAV=NAV, WIN=WIN)
+
+
+def _side_x(rx, zt, zc, z):
+    """x on the smooth_aerofoil_ring top half where the hull reaches height z."""
+    k = max(0.0, min(1.0, (z - zc) / max(1e-4, zt - zc)))
+    sa = k ** (1.0 / 0.78)
+    return rx * math.sqrt(max(0.0, 1.0 - sa * sa))
 
 
 def _build_raptor(
@@ -64,14 +74,39 @@ def _build_raptor(
     # Recessed predator command dome on head (embedded cleanly, 0 floating)
     v3.add_cyl(bm_f, Vector((0.0, y_head + 0.6, body_h * 0.64)), head_rx * 0.56, head_rx * 0.44, 0.36, 28, GRAPH)
     v3.add_cyl(bm_f, Vector((0.0, y_head + 0.6, body_h * 0.72)), head_rx * 0.42, head_rx * 0.26, 0.34, 28, GLASS)
-    v3.add_cyl(bm_f, Vector((0.0, y_head + 0.6, body_h * 0.79)), head_rx * 0.24, head_rx * 0.16, 0.22, 20, CYAN)
+    v3.add_cyl(bm_f, Vector((0.0, y_head + 0.6, body_h * 0.79)), head_rx * 0.24, head_rx * 0.16, 0.22, 20, WIN)
     # Dorsal neck spine accent
-    v3.add_box(bm_f, Vector((0.0, (y_neck0 + y_head) * 0.5, body_h * 0.56)), Vector((max(0.65, neck_rx * 0.45), max(2.0, y_head - y_neck0), 0.34)), ACC)
+    st0 = y_neck0 + 2.0
+    v3.add_box(bm_f, Vector((0.0, (st0 + y_head) * 0.5, body_h * 0.56)), Vector((0.28, max(1.5, y_head - st0), 0.30)), ACC)
+
+    # --- Hero detail kit: body ---
+    if not boxy_shuttle:
+        # Wraparound cockpit on the forward slope of the body, ahead of the radiator hump
+        cy0, cy1 = y_neck0 - 2.2, y_neck0 + 1.6
+        z_c0 = body_h * 0.94 - 0.22
+        z_c1 = body_h * 0.69 - 0.22
+        can_w = body_rx * 0.31
+        ship_polish.kit_canopy(bm_f, M, cy0, cy1, z_c0, z_c1, can_w, can_w * 0.6, 0.70, 0.34)
+    # Warm cabin window rows along the body cheeks, hugging the hull curve
+    for sx in (-1.0, 1.0):
+        pts = []
+        y_a, y_b = y_aft + 3.4, y_neck0 - 1.0
+        for i in range(5):
+            t = i / 4.0
+            wy = y_a + (y_b - y_a) * t
+            rx = body_rx + (body_rx * 0.88 - body_rx) * t
+            zt = body_h + (body_h * 0.92 - body_h) * t
+            wz = body_h * 0.62
+            x0 = _side_x(rx, zt, 0.13, wz - 0.05)
+            x1 = _side_x(rx, zt, 0.13, wz + 0.05)
+            lean = math.atan2(x0 - x1, 0.10)   # how far the hull normal leans up from horizontal
+            pts.append((_side_x(rx, zt, 0.13, wz), wy, wz, lean))
+        ship_polish.kit_window_row(bm_f, M, sx, pts)
 
     if boxy_shuttle:
         # Armored drop-troop dorsal pod (Sparrowhawk!)
         v3.add_box(bm_f, Vector((0.0, -2.5, body_h * 0.92)), Vector((body_rx * 1.15, 6.2, 1.15)), SEC)
-        v3.add_box(bm_f, Vector((0.0, -2.5, body_h * 0.92 + 0.62)), Vector((body_rx * 0.55, 5.4, 0.16)), ACC)
+        v3.add_box(bm_f, Vector((0.0, -2.5, body_h * 0.92 + 0.62)), Vector((0.30, 5.4, 0.14)), ACC)
     if spinal_lance:
         # Apex Dreadnought forward spinal plasma cannon (Condor!)
         v3.add_cyl(bm_f, Vector((0.0, y_tip + 3.2, 0.0)), 0.72, 0.52, 7.2, 24, GRAPH, (math.pi * 0.5, 0.0, 0.0))
@@ -89,7 +124,19 @@ def _build_raptor(
         if sx < 0:
             w_r = [list(reversed(r)) for r in w_r]
         v3.add_loft(bm_w, w_r, PRI, True)
-        v3.add_box(bm_w, Vector((sx * 7.6, -3.8, 0.66)), Vector((6.6, 0.95, 0.16)), ACC, (0.0, sx * 0.05, -sx * 0.14))
+        v3.add_box(bm_w, Vector((sx * 7.6, -3.8, 0.66)), Vector((6.6, 0.30, 0.12)), ACC, (0.0, sx * 0.05, -sx * 0.14))
+
+        # --- Hero detail kit: wings ---
+        ship_polish.kit_tip_cap(bm_w, M, sx, 10.5, 11.75, -6.2, -1.95, -6.1, -1.6, 0.62, 0.56)
+        ship_polish.kit_hardpoint_door(bm_w, M, Vector((sx * 6.2, -1.75, 0.70)), 1.4, 1.5, sx * 0.06)
+        # Vents sit on the inner wing deck: follow its slope from the root (body_rx*0.72) to x = 7.8
+        vx = max(5.4, body_rx * 0.72 + 1.6)
+        t_v = (vx - body_rx * 0.72) / (7.8 - body_rx * 0.72)
+        vz = body_h * 0.48 + (0.68 - body_h * 0.48) * t_v
+        ship_polish.kit_vent_slits(bm_w, M, Vector((sx * vx, -5.6, vz)))
+        ship_polish.kit_rcs_ring(bm_w, M, Vector((sx * 9.9, -4.1, 0.50)), 0.45)
+        ship_polish.kit_warp_plate(bm_w, M, Vector((sx * 8.6, -5.4, 0.66)), 1.3, 1.0, sx * 0.05)
+        ship_polish.kit_headlight(bm_w, M, Vector((sx * 5.0, -0.2, 0.10)), sx)
 
         if twin_wings:
             # Upper dihedral predator blade wing (Eagle / Condor capital warbirds!)
@@ -112,15 +159,22 @@ def _build_raptor(
         # Wingtip heavy phaser cannon(s) jutting forward from the wing-to-ring junction
         l_offs = [11.4, 8.6] if quad_lances else [11.4]
         for lx in l_offs:
-            v3.add_cyl(bm_w, Vector((sx * lx, 1.0, 0.0)), 0.44, 0.36, 7.2, 20, GRAPH, (math.pi * 0.5, 0.0, 0.0))
-            v3.add_cyl(bm_w, Vector((sx * lx, 4.85, 0.0)), 0.34, 0.24, 0.80, 20, ACC, (math.pi * 0.5, 0.0, 0.0))
-            v3.add_cyl(bm_w, Vector((sx * lx, 5.55, 0.0)), 0.22, 0.12, 0.68, 18, BUSS, (math.pi * 0.5, 0.0, 0.0))
+            # Armoured root housing faired into the wing, then a tapered barrel with muzzle rings
+            v3.add_cyl(bm_w, Vector((sx * lx, -1.6, 0.0)), 0.70, 0.58, 3.2, 10, SEC, (math.pi * 0.5, 0.0, 0.0))
+            v3.add_cyl(bm_w, Vector((sx * lx, 0.15, 0.0)), 0.58, 0.40, 0.5, 10, GRAPH, (math.pi * 0.5, 0.0, 0.0))
+            v3.add_cyl(bm_w, Vector((sx * lx, 2.3, 0.0)), 0.38, 0.28, 4.4, 10, GRAPH, (math.pi * 0.5, 0.0, 0.0))
+            for ry in (2.6, 3.4):
+                v3.add_cyl(bm_w, Vector((sx * lx, ry, 0.0)), 0.40, 0.40, 0.18, 10, GUN, (math.pi * 0.5, 0.0, 0.0))
+            v3.add_cyl(bm_w, Vector((sx * lx, 4.65, 0.0)), 0.34, 0.24, 0.40, 10, ACC, (math.pi * 0.5, 0.0, 0.0))
+            v3.add_cyl(bm_w, Vector((sx * lx, 5.05, 0.0)), 0.22, 0.12, 0.42, 10, BUSS, (math.pi * 0.5, 0.0, 0.0))
 
     # Aft radiator hump + main & impulse drives + docking collar
-    v3.add_box(bm_w, Vector((0.0, y_tip + 0.02, 0.03)), Vector((0.52, 0.14, 0.14)), CYAN)
-    v3.add_box(bm_w, Vector((0.0, -4.4, body_h * 0.94)), Vector((2.6, 4.4, 0.72)), GRAPH)
-    v3.add_cyl(bm_w, Vector((0.0, y_aft - 0.3, 0.12)), min(2.3, body_rx * 0.42), min(1.9, body_rx * 0.34), 1.55, 32, GRAPH, (math.pi * 0.5, 0.0, 0.0))
-    v3.add_cyl(bm_w, Vector((0.0, y_aft - 1.15, 0.12)), min(1.85, body_rx * 0.33), min(1.95, body_rx * 0.35), 0.32, 32, CYAN, (math.pi * 0.5, 0.0, 0.0))
+    v3.add_box(bm_w, Vector((0.0, y_tip + 0.02, 0.03)), Vector((0.52, 0.14, 0.14)), NAV)
+    if boxy_shuttle:
+        v3.add_box(bm_w, Vector((0.0, -4.4, body_h * 0.94)), Vector((2.6, 4.4, 0.72)), GRAPH)
+    else:
+        ship_polish.kit_louvered_hump(bm_w, M, y_aft + 1.6, y_neck0 - 2.9, body_h * 0.74, body_rx * 0.36, 0.83)
+    v3.add_nozzle(bm_w, Vector((0.0, y_aft + 0.2, 0.12)), min(2.0, body_rx * 0.38), 1.5, 24, GRAPH, GUN, CYAN, GLASS)
     v3.add_cyl(bm_w, Vector((0.0, -2.5, -body_h * 0.65)), 1.65, 1.45, 0.45, 24, GUN)
     v3.finish_obj(f"{part_id}_WingsAndChassis", bm_w, mats, root, smooth_deg=26.0)
     return fl.export_upright(f"hull_{part_id}", 4.2)

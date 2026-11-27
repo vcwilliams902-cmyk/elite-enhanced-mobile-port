@@ -22,13 +22,15 @@ PROJECT_DIR = "/home/vivianc/Documents/Projects/Elite Enhanced Mobile Port"
 sys.path.insert(0, os.path.join(PROJECT_DIR, "tools"))
 import build_hero_ship_v3_blender as v3
 import build_hero_v3_fleet_and_pods_blender as fl
+import ship_polish
+ship_polish.install(v3)
 
 PRI, SEC, ACC, GRAPH, GUN, GLASS, CYAN, BUSS, AMBER, NAV, WIN = range(11)
+M = dict(PRI=PRI, SEC=SEC, ACC=ACC, GRAPH=GRAPH, GUN=GUN, GLASS=GLASS, CYAN=CYAN, BUSS=BUSS, AMBER=AMBER, NAV=NAV, WIN=WIN)
 
 
 def _add_aft_drives(bm: bmesh.types.BMesh, y_aft: float, main_r: float, flank_x: float, flank_w: float, z_c: float = 0.12) -> None:
-    v3.add_cyl(bm, Vector((0.0, y_aft, z_c)), main_r, main_r * 0.84, main_r * 0.95, 32, GRAPH, (math.pi * 0.5, 0.0, 0.0))
-    v3.add_cyl(bm, Vector((0.0, y_aft - main_r * 0.52, z_c)), main_r * 0.80, main_r * 0.86, 0.30, 32, CYAN, (math.pi * 0.5, 0.0, 0.0))
+    v3.add_nozzle(bm, Vector((0.0, y_aft + main_r * 0.5, z_c)), main_r, main_r * 1.2, 24, GRAPH, GUN, CYAN, GLASS)
     if flank_x > 0.1:
         for sx in (-flank_x, flank_x):
             v3.add_box(bm, Vector((sx, y_aft + 0.5, z_c)), Vector((flank_w, 1.4, flank_w * 0.52)), GRAPH)
@@ -51,8 +53,8 @@ def build_mercury_fighter() -> dict:
         ( 9.8, 0.42, 0.28, -0.20, 0.02, GRAPH),
     ], 28)
     # Bubble fighter canopy tucked into dorsal spine
-    v3.add_cyl(bm_f, Vector((0.0, 3.6, 1.18)), 1.05, 0.78, 2.8, 24, GLASS, (math.pi * 0.5 - 0.18, 0.0, 0.0))
-    v3.add_box(bm_f, Vector((0.0, -0.5, 1.48)), Vector((0.55, 4.4, 0.24)), ACC)
+    ship_polish.kit_canopy(bm_f, M, 1.4, 5.4, 1.18, 0.78, 0.95, 0.55, 0.55, 0.28)
+    v3.add_box(bm_f, Vector((0.0, -2.0, 1.48)), Vector((0.28, 4.6, 0.22)), ACC)
     v3.finish_obj("Mercury_Fuselage", bm_f, mats, root, smooth_deg=44.0)
 
     bm_w = bmesh.new()
@@ -65,7 +67,13 @@ def build_mercury_fighter() -> dict:
         if sx < 0:
             w_r = [list(reversed(r)) for r in w_r]
         v3.add_loft(bm_w, w_r, PRI, True)
-        v3.add_box(bm_w, Vector((sx * 5.2, -2.8, 0.38)), Vector((3.2, 0.65, 0.14)), ACC, (0.0, 0.0, -sx * 0.25))
+        v3.add_box(bm_w, Vector((sx * 5.2, -2.8, 0.38)), Vector((3.2, 0.28, 0.12)), ACC, (0.0, 0.0, -sx * 0.25))
+        ship_polish.kit_tip_cap(bm_w, M, sx, 9.4, 10.75, -5.0, -2.45, -4.9, -3.05, 0.26, 0.22)
+        ship_polish.kit_hardpoint_door(bm_w, M, Vector((sx * 3.7, -0.6, 0.46)), 1.1, 1.4)
+        ship_polish.kit_vent_slits(bm_w, M, Vector((sx * 4.2, -4.6, 0.49)), 3, 0.3, True, 0.8)
+        ship_polish.kit_rcs_ring(bm_w, M, Vector((sx * 8.0, -3.6, 0.18)), 0.32)
+        ship_polish.kit_warp_plate(bm_w, M, Vector((sx * 6.2, -4.5, 0.32)), 1.0, 0.8)
+        ship_polish.kit_headlight(bm_w, M, Vector((sx * 3.0, 2.9, 0.08)), sx, 0.5)
         v3.add_cyl(bm_w, Vector((sx * 5.8, 0.8, 0.0)), 0.22, 0.16, 3.2, 16, GRAPH, (math.pi * 0.5, 0.0, 0.0))
         v3.add_cyl(bm_w, Vector((sx * 5.8, 2.55, 0.0)), 0.14, 0.18, 0.35, 14, CYAN, (math.pi * 0.5, 0.0, 0.0))
     _add_aft_drives(bm_w, -7.0, 1.15, 2.2, 1.1)
@@ -88,9 +96,9 @@ def build_apollo_interceptor() -> dict:
         (11.85, 1.22, 0.66, -0.44, 0.05, GRAPH),
         (15.6, 0.38, 0.22, -0.16, 0.02, GRAPH),
     ], 32)
-    v3.add_cyl(bm_f, Vector((0.0, 6.2, 1.18)), 1.08, 0.68, 3.4, 24, GLASS, (math.pi * 0.5 - 0.16, 0.0, 0.0))
-    v3.add_box(bm_f, Vector((0.0, -0.8, 1.68)), Vector((0.68, 6.8, 0.24)), ACC)
-    v3.add_box(bm_f, Vector((0.0, -4.6, 1.75)), Vector((2.1, 3.4, 0.52)), GRAPH)
+    ship_polish.kit_canopy(bm_f, M, 3.8, 8.8, 1.14, 0.72, 1.0, 0.6, 0.6, 0.3)
+    v3.add_box(bm_f, Vector((0.0, 0.6, 1.66)), Vector((0.28, 4.4, 0.22)), ACC)
+    ship_polish.kit_louvered_hump(bm_f, M, -6.6, -2.0, 1.35, 1.05, 0.7)
     v3.finish_obj("Apollo_Fuselage", bm_f, mats, root, smooth_deg=46.0)
 
     bm_w = bmesh.new()
@@ -106,8 +114,12 @@ def build_apollo_interceptor() -> dict:
         # Sleek twin dorsal air-scoop strakes + RCS ring
         v3.add_box(bm_w, Vector((sx * 4.4, 1.4, 0.68)), Vector((0.85, 4.4, 0.52)), SEC)
         v3.add_box(bm_w, Vector((sx * 4.4, 3.65, 0.68)), Vector((0.62, 0.22, 0.34)), CYAN)
-        v3.add_cyl(bm_w, Vector((sx * 8.2, -1.8, 0.32)), 0.44, 0.40, 0.14, 20, GRAPH)
-        v3.add_cyl(bm_w, Vector((sx * 8.2, -1.8, 0.38)), 0.26, 0.22, 0.08, 16, CYAN)
+        ship_polish.kit_rcs_ring(bm_w, M, Vector((sx * 8.2, -1.8, 0.24)), 0.42)
+        ship_polish.kit_tip_cap(bm_w, M, sx, 10.0, 11.35, -5.65, -2.1, -5.4, -2.95, 0.30, 0.24)
+        ship_polish.kit_hardpoint_door(bm_w, M, Vector((sx * 5.6, -3.0, 0.46)), 1.2, 1.4)
+        ship_polish.kit_vent_slits(bm_w, M, Vector((sx * 4.2, -5.0, 0.6)), 3, 0.3, True, 0.9)
+        ship_polish.kit_warp_plate(bm_w, M, Vector((sx * 8.6, -4.6, 0.34)), 1.1, 0.9)
+        ship_polish.kit_headlight(bm_w, M, Vector((sx * 3.4, 5.5, 0.08)), sx, 0.5)
     _add_aft_drives(bm_w, -8.4, 1.35, 2.7, 1.35)
     v3.finish_obj("Apollo_Wings", bm_w, mats, root, smooth_deg=26.0)
     return fl.export_upright("hull_apollo", 4.2)
@@ -132,18 +144,23 @@ def build_columbia_shuttle() -> dict:
     v3.add_box(bm_f, Vector((0.0, 9.02, 1.72)), Vector((4.2, 1.8, 0.56)), GLASS, (-0.28, 0.0, 0.0))
     # Dorsal sensor pod arch (classic Danube runabout vibe!)
     v3.add_box(bm_f, Vector((0.0, 0.8, 2.55)), Vector((3.4, 5.2, 0.65)), SEC)
-    v3.add_box(bm_f, Vector((0.0, 0.8, 2.94)), Vector((1.2, 4.6, 0.16)), ACC)
+    v3.add_box(bm_f, Vector((0.0, 0.8, 2.94)), Vector((0.28, 4.6, 0.14)), ACC)
     for sx in (-1.0, 1.0):
-        for wi in range(4):
-            v3.add_box(bm_f, Vector((sx * 4.02, -0.8 + wi * 1.8, 0.72)), Vector((0.36, 0.95, 0.36)), WIN)
+        ship_polish.kit_hardpoint_door(bm_f, M, Vector((sx * 0.95, 0.8, 2.86)), 0.9, 1.6)
+        ship_polish.kit_window_row(bm_f, M, sx, [(4.0, -0.8 + wi * 1.8, 0.72, 0.15) for wi in range(4)])
+    ship_polish.kit_louvered_hump(bm_f, M, -6.4, -2.4, 1.85, 1.3, 0.6)
     v3.finish_obj("Columbia_Fuselage", bm_f, mats, root, smooth_deg=38.0)
 
     bm_w = bmesh.new()
     for sx in (-1.0, 1.0):
         # Compact side utility sponsons connecting cleanly to ring hubs at y = -4.2
         v3.add_box(bm_w, Vector((sx * 6.8, -3.6, 0.0)), Vector((5.8, 4.8, 1.15)), PRI)
-        v3.add_box(bm_w, Vector((sx * 7.2, -3.6, 0.62)), Vector((4.4, 2.4, 0.16)), ACC)
+        v3.add_box(bm_w, Vector((sx * 7.2, -2.0, 0.60)), Vector((4.4, 0.30, 0.12)), ACC)
         v3.add_box(bm_w, Vector((sx * 10.2, -4.2, 0.0)), Vector((2.6, 2.6, 0.95)), GRAPH)
+        ship_polish.kit_hardpoint_door(bm_w, M, Vector((sx * 5.6, -4.4, 0.60)), 1.4, 1.6)
+        ship_polish.kit_rcs_ring(bm_w, M, Vector((sx * 8.3, -4.6, 0.56)), 0.4)
+        ship_polish.kit_vent_slits(bm_w, M, Vector((sx * 10.2, -4.2, 0.50)), 3, 0.35, True, 1.6)
+        ship_polish.kit_headlight(bm_w, M, Vector((sx * 6.8, -1.2, 0.0)), sx, 0.6)
     _add_aft_drives(bm_w, -7.8, 1.65, 3.2, 1.8)
     v3.add_cyl(bm_w, Vector((0.0, -1.0, -1.52)), 1.65, 1.45, 0.45, 24, GUN)
     v3.finish_obj("Columbia_Sponsons", bm_w, mats, root, smooth_deg=28.0)
@@ -170,7 +187,7 @@ def build_challenger_gunship() -> dict:
     v3.add_box(bm_f, Vector((0.0, 8.4, 1.92)), Vector((2.6, 3.6, 0.65)), GLASS, (-0.20, 0.0, 0.0))
     v3.add_cyl(bm_f, Vector((0.0, 0.6, 2.58)), 2.25, 1.75, 0.45, 36, SEC)
     v3.add_cyl(bm_f, Vector((0.0, 0.6, 2.92)), 1.25, 0.95, 0.32, 32, GRAPH)
-    v3.add_box(bm_f, Vector((0.0, -4.6, 2.45)), Vector((3.2, 4.4, 0.75)), GRAPH)
+    ship_polish.kit_louvered_hump(bm_f, M, -6.8, -2.4, 2.1, 1.7, 1.0)
     v3.finish_obj("Challenger_Fuselage", bm_f, mats, root, smooth_deg=42.0)
 
     bm_w = bmesh.new()
@@ -187,7 +204,13 @@ def build_challenger_gunship() -> dict:
         for cx_off in (5.2, 6.2):
             v3.add_cyl(bm_w, Vector((sx * cx_off, 7.6, 0.12)), 0.32, 0.24, 5.4, 18, GRAPH, (math.pi * 0.5, 0.0, 0.0))
             v3.add_cyl(bm_w, Vector((sx * cx_off, 10.45, 0.12)), 0.18, 0.24, 0.42, 16, CYAN, (math.pi * 0.5, 0.0, 0.0))
-        v3.add_box(bm_w, Vector((sx * 6.8, -1.5, 0.85)), Vector((2.2, 5.8, 0.18)), ACC)
+        v3.add_box(bm_w, Vector((sx * 6.8, -1.5, 0.80)), Vector((0.30, 5.8, 0.14)), ACC, (0.0, sx * 0.05, 0.0))
+        ship_polish.kit_tip_cap(bm_w, M, sx, 10.4, 11.55, -6.4, -0.3, -6.0, -1.9, 0.52, 0.42)
+        ship_polish.kit_hardpoint_door(bm_w, M, Vector((sx * 5.2, -4.2, 0.84)), 1.5, 1.8, sx * 0.06)
+        ship_polish.kit_vent_slits(bm_w, M, Vector((sx * 5.0, -6.6, 0.96)), 3, 0.35, True, 0.9)
+        ship_polish.kit_rcs_ring(bm_w, M, Vector((sx * 9.6, -3.0, 0.44)), 0.45)
+        ship_polish.kit_warp_plate(bm_w, M, Vector((sx * 8.4, -5.8, 0.68)), 1.4, 1.1, sx * 0.05)
+        ship_polish.kit_headlight(bm_w, M, Vector((sx * 7.6, 4.3, 0.06)), sx)
     _add_aft_drives(bm_w, -9.6, 1.95, 3.8, 2.2)
     v3.add_cyl(bm_w, Vector((0.0, -1.0, -1.62)), 1.75, 1.55, 0.48, 24, GUN)
     v3.finish_obj("Challenger_Wings", bm_w, mats, root, smooth_deg=26.0)
@@ -230,12 +253,15 @@ def build_voyager_cruiser() -> dict:
         (  1.5, 5.65, 2.05, -1.75, 0.15, PRI),
         (  5.8, 4.85, 1.45, -1.35, 0.10, PRI),
     ], 32)
-    v3.add_box(bm_e, Vector((0.0, -3.5, 2.25)), Vector((1.65, 8.8, 0.26)), ACC)
-    v3.add_box(bm_e, Vector((0.0, -6.2, 2.10)), Vector((3.2, 4.2, 0.65)), GRAPH)
+    v3.add_box(bm_e, Vector((0.0, -1.2, 2.18)), Vector((0.30, 5.4, 0.20)), ACC)
+    ship_polish.kit_louvered_hump(bm_e, M, -8.6, -4.2, 1.7, 1.6, 0.8)
     for sx in (-1.0, 1.0):
         # Swept cruiser wing-pylons connecting engineering hull to ring hubs at x = ±11.2, y = -4.2
         v3.add_box(bm_e, Vector((sx * 7.8, -4.2, 0.0)), Vector((6.8, 3.8, 1.15)), PRI)
-        v3.add_box(bm_e, Vector((sx * 8.2, -4.2, 0.62)), Vector((5.4, 1.4, 0.16)), ACC)
+        v3.add_box(bm_e, Vector((sx * 8.2, -3.0, 0.60)), Vector((5.4, 0.30, 0.12)), ACC)
+        ship_polish.kit_hardpoint_door(bm_e, M, Vector((sx * 7.6, -4.8, 0.60)), 1.6, 1.4)
+        ship_polish.kit_rcs_ring(bm_e, M, Vector((sx * 9.4, -5.2, 0.56)), 0.4)
+        ship_polish.kit_vent_slits(bm_e, M, Vector((sx * 10.6, -4.2, 0.50)), 3, 0.35, True, 1.6)
         v3.add_box(bm_e, Vector((sx * 10.6, -4.2, 0.0)), Vector((2.2, 2.8, 0.95)), GRAPH)
     _add_aft_drives(bm_e, -10.8, 2.05, 3.6, 1.8)
     v3.add_cyl(bm_e, Vector((0.0, -2.0, -1.92)), 1.85, 1.65, 0.50, 24, GUN)
@@ -279,16 +305,17 @@ def build_horizon_battleship() -> dict:
     # Armored dorsal battle-ribs & quad broadside phaser batteries
     for sx in (-1.0, 1.0):
         v3.add_box(bm_b, Vector((sx * 4.4, -2.5, 2.65)), Vector((2.4, 12.2, 0.95)), SEC)
-        v3.add_box(bm_b, Vector((sx * 4.4, -2.5, 3.18)), Vector((0.95, 11.4, 0.18)), ACC)
+        v3.add_box(bm_b, Vector((sx * 4.4, -2.5, 3.16)), Vector((0.30, 11.4, 0.14)), ACC)
+        ship_polish.kit_hardpoint_door(bm_b, M, Vector((sx * 9.2, -4.2, 0.95)), 2.0, 2.4)
+        ship_polish.kit_rcs_ring(bm_b, M, Vector((sx * 7.6, -6.4, 0.94)), 0.45)
+        ship_polish.kit_vent_slits(bm_b, M, Vector((sx * 10.8, -4.2, 0.75)), 3, 0.4, True, 2.2)
         # Forward flagship spinal phaser lances flanking the saucer neck
         v3.add_cyl(bm_b, Vector((sx * 5.2, 5.2, 2.25)), 0.42, 0.32, 6.2, 20, GRAPH, (math.pi * 0.5, 0.0, 0.0))
         v3.add_cyl(bm_b, Vector((sx * 5.2, 8.5, 2.25)), 0.24, 0.30, 0.48, 18, CYAN, (math.pi * 0.5, 0.0, 0.0))
         # Heavy dreadnought wing-sponsons locking into the Alcubierre Ring hubs
         v3.add_box(bm_b, Vector((sx * 9.2, -4.2, 0.0)), Vector((4.8, 5.8, 1.85)), PRI)
         v3.add_box(bm_b, Vector((sx * 10.8, -4.2, 0.0)), Vector((2.2, 4.2, 1.45)), GRAPH)
-    v3.add_box(bm_b, Vector((0.0, -6.4, 2.95)), Vector((4.2, 5.4, 0.85)), GRAPH)
-    for li in range(6):
-        v3.add_box(bm_b, Vector((0.0, -8.5 + li * 0.85, 3.42)), Vector((3.6, 0.20, 0.18)), GUN)
+    ship_polish.kit_louvered_hump(bm_b, M, -9.2, -3.6, 2.55, 2.1, 0.95)
     _add_aft_drives(bm_b, -11.8, 2.55, 5.2, 2.6)
     v3.add_cyl(bm_b, Vector((0.0, -2.0, -2.35)), 1.95, 1.75, 0.55, 24, GUN)
     v3.finish_obj("Horizon_BattleHull", bm_b, mats, root, smooth_deg=30.0)

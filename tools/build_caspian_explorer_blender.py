@@ -21,6 +21,8 @@ from mathutils import Matrix, Vector
 PROJECT_DIR = "/home/vivianc/Documents/Projects/Elite Enhanced Mobile Port"
 sys.path.insert(0, os.path.join(PROJECT_DIR, "tools"))
 import build_hero_ship_v3_blender as v3
+import ship_polish
+ship_polish.install(v3)
 
 
 def build_caspian_explorer(export_upright: bool = True) -> None:

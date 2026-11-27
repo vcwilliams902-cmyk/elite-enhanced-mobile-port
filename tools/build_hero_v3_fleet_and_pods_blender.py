@@ -23,6 +23,8 @@ from mathutils import Matrix, Vector
 PROJECT_DIR = "/home/vivianc/Documents/Projects/Elite Enhanced Mobile Port"
 sys.path.insert(0, os.path.join(PROJECT_DIR, "tools"))
 import build_hero_ship_v3_blender as v3
+import ship_polish
+ship_polish.install(v3)
 
 MOD_DIR = os.path.join(v3.OUT_DIR, "modular")
 BLEND_DIR = os.path.join(MOD_DIR, "blend")
@@ -119,7 +121,7 @@ def build_kestrel_interceptor() -> dict:
     v3.add_cyl(bm_fuse, Vector((0.0, 12.2, 1.46)), 1.08, 0.72, 0.32, 32, GLASS)
     v3.add_cyl(bm_fuse, Vector((0.0, 12.2, 1.64)), 0.58, 0.40, 0.14, 24, CYAN)
     # Armored dorsal neck collar & spine rib
-    v3.add_box(bm_fuse, Vector((0.0, 4.8, 1.02)), Vector((0.78, 7.6, 0.48)), ACC)
+    v3.add_box(bm_fuse, Vector((0.0, 4.8, 1.02)), Vector((0.28, 7.6, 0.44)), ACC)
     v3.finish_obj("Kestrel_Fuselage", bm_fuse, mats, root, smooth_deg=44.0)
 
     # Swept sculpted predator wings that MERGE DIRECTLY into the Alcubierre Ring hubs at (x = ±11.6, y = -4.2 -> z = 0)!
@@ -202,7 +204,7 @@ def build_pelican_merchman() -> dict:
     v3.add_box(bm_cab, Vector((0.0, 16.35, -1.05)), Vector((2.6, 0.16, 0.32)), AMBER)
     # Dorsal armored spine ridge + crimson cargo-line stripe + forward airlock hatch
     v3.add_box(bm_cab, Vector((0.0, 1.5, 2.68)), Vector((2.8, 16.2, 0.38)), SEC)
-    v3.add_box(bm_cab, Vector((0.0, 1.5, 2.90)), Vector((1.05, 14.8, 0.16)), ACC)
+    v3.add_box(bm_cab, Vector((0.0, 1.5, 2.90)), Vector((0.30, 14.8, 0.14)), ACC)
     v3.add_box(bm_cab, Vector((0.0, 11.2, 2.38)), Vector((1.95, 2.1, 0.32)), GRAPH)
     v3.finish_obj("Pelican_SpineCab", bm_cab, mats, root, smooth_deg=34.0)
 
@@ -266,7 +268,7 @@ def build_solstice_hauler() -> dict:
     for mx in (-1.15, 0.0, 1.15):
         v3.add_box(bm_fuse, Vector((mx, 6.28, 3.25)), Vector((0.14, 1.90, 0.35)), GRAPH, (-0.24, 0.0, 0.0))
     # Dorsal crimson spine stripe + warm flank cabin window rows
-    v3.add_box(bm_fuse, Vector((0.0, -1.8, 2.72)), Vector((1.15, 6.4, 0.24)), ACC)
+    v3.add_box(bm_fuse, Vector((0.0, -1.8, 2.72)), Vector((0.30, 6.4, 0.20)), ACC)
     for sx in (-1.0, 1.0):
         for i in range(6):
             t = i / 5.0
