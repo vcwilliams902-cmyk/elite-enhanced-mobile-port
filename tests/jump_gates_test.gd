@@ -115,9 +115,11 @@ func _flight() -> void:
 	_check("the gate is drawn full size", (g["root"] as Node3D).visible and is_equal_approx((g["root"] as Node3D).scale.x, 1.0))
 	_check("the sector label names the gate", pg._sector_label() == "SOL // WOLF 359 GATE", pg._sector_label())
 	var v := g["vortex"] as Node3D
-	var a0 := v.rotation.z
+	var rot0 := v.rotation.z
+	var a0 := float(g.get("vortex_angle", 0.0))
 	await _wait(30)
-	_check("the vortex turns", absf(v.rotation.z - a0) > 0.05)
+	_check("the vortex texture turns", absf(float(g.get("vortex_angle", 0.0)) - a0) > 0.05)
+	_check("the vortex polygon stays locked to the hex frame", is_equal_approx(v.rotation.z, rot0))
 
 	# Fly into the top beam: pushed back out, not through
 	ship.linear_velocity = Vector3.ZERO

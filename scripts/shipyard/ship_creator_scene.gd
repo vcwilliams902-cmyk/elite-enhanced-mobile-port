@@ -692,6 +692,7 @@ func _rebuild_ship() -> void:
 	_lbl_desc.text = "%s\n%s" % [String(h["desc"]), String(c["desc"])]
 	_lbl_stats.text = (
 		"HULL INTEGRITY:  %d\n" % int(st["hull"]) +
+		"LENGTH:          %d m\n" % int(st.get("length_m", 70)) +
 		"SHIELD CAPACITY: %d\n" % int(st["shield"]) +
 		"CARGO HOLD:      %dt\n" % int(st["cargo"]) +
 		"AGILITY RATING:  x%.2f\n" % float(st["agility"]) +

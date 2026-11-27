@@ -1126,22 +1126,110 @@ func _build_waypoint_buoys() -> void:
 
 
 func _build_orbital_traffic() -> void:
+	# Curated Hero v3 modular fleet traffic around Pacifica Station, scaled by weight class
+	# via ShipCreatorCatalog.class_scale() (~34 m Space Shuttle fighters -> ~642 m Enterprise-D battleships):
+	# - Mail-slot approach lane (z = 17480..18600): small ships in folded TIE-wing docking stance
+	# - Perimeter trade & patrol lanes (z = -3800..14200): Interceptors, Corvettes, Frigates & Destroyers (deployed rings)
+	# - Outer high-orbit moorings (orbit_r = 6500..8200): orbit-moored Cruisers (~355 m) & Battleships (~642 m)
 	var specs := [
-		{"design": "stock/ship_freighter", "orbit_r": 4650.0, "z": 5200.0, "ang": 0.2, "speed": 0.024, "dir": 1.0, "scale": 1.0},
-		{"design": "stock/ship_cargo_hauler", "orbit_r": 5100.0, "z": -3800.0, "ang": 2.3, "speed": 0.014, "dir": -1.0, "scale": 1.0},
-		{"glb": "res://assets/models/ships/ship_erani_courier.glb", "orbit_r": 4520.0, "z": 11800.0, "ang": 4.1, "speed": 0.045, "dir": 1.0, "scale": 1.4, "keep_mats": true},
-		{"design": "stock/ship_cargo_hauler", "orbit_r": 6850.0, "z": 400.0, "ang": 1.2, "speed": 0.015, "dir": -1.0, "scale": 1.15},
-		{"design": "stock/ship_freighter", "orbit_r": 520.0, "z": 17650.0, "ang": 0.8, "speed": 0.09, "dir": 1.0, "scale": 0.85},
-		{"glb": "res://assets/models/ships/ship_terran_cutter.glb", "orbit_r": 540.0, "z": 18200.0, "ang": 3.8, "speed": 0.11, "dir": -1.0, "scale": 1.0, "keep_mats": true},
+		# --- Mail-Slot Approach & Departure Queue (folded TIE-wings, ~34-40 m Space Shuttle scale) ---
+		{
+			"cfg": {"hull": "tern", "core": "standard", "drive": "crescent_arc", "livery": "syndicate"},
+			"orbit_r": 490.0, "z": 17480.0, "ang": 2.4, "speed": 0.11, "dir": 1.0, "fold": 1.0, "throttle": 0.45,
+		},
+		{
+			"cfg": {"hull": "columbia", "core": "standard", "drive": "twin_swept", "livery": "pacifica"},
+			"orbit_r": 540.0, "z": 17750.0, "ang": 0.8, "speed": 0.095, "dir": 1.0, "fold": 1.0, "throttle": 0.40,
+		},
+		{
+			"cfg": {"hull": "puffin", "core": "cargo_pods", "drive": "crescent_arc", "livery": "syndicate"},
+			"orbit_r": 640.0, "z": 18150.0, "ang": 3.8, "speed": 0.08, "dir": -1.0, "fold": 1.0, "throttle": 0.35,
+		},
+		{
+			"cfg": {"hull": "apollo", "core": "standard", "drive": "twin_swept", "livery": "coalition"},
+			"orbit_r": 780.0, "z": 18600.0, "ang": 5.1, "speed": 0.105, "dir": 1.0, "fold": 1.0, "throttle": 0.65,
+		},
+		# --- Perimeter Patrol & Trade Lanes (deployed 360° Alcubierre rings, ~39-190 m) ---
+		{
+			"cfg": {"hull": "bird_of_prey", "core": "standard", "drive": "combat_ring", "livery": "raptor"},
+			"orbit_r": 4550.0, "z": 14200.0, "ang": 1.5, "speed": 0.048, "dir": 1.0, "fold": 0.0, "throttle": 0.95,
+		},
+		{
+			"cfg": {"hull": "caspian_explorer", "core": "standard", "drive": "twin_swept", "livery": "pacifica"},
+			"orbit_r": 4850.0, "z": 11800.0, "ang": 4.1, "speed": 0.030, "dir": 1.0, "fold": 0.0, "throttle": 0.70,
+		},
+		{
+			"cfg": {"hull": "freighter_prow", "core": "standard", "drive": "triple_heavy", "livery": "coalition"},
+			"orbit_r": 5450.0, "z": 9600.0, "ang": 2.9, "speed": 0.020, "dir": -1.0, "fold": 0.0, "throttle": 0.65,
+		},
+		{
+			"cfg": {"hull": "falcon", "core": "standard", "drive": "combat_ring", "livery": "raptor"},
+			"orbit_r": 4900.0, "z": 8200.0, "ang": 0.5, "speed": 0.040, "dir": -1.0, "fold": 0.0, "throttle": 0.90,
+		},
+		{
+			"cfg": {"hull": "corellian_trader", "core": "cargo_pods", "drive": "triple_heavy", "livery": "syndicate"},
+			"orbit_r": 4700.0, "z": 5200.0, "ang": 0.2, "speed": 0.024, "dir": 1.0, "fold": 0.0, "throttle": 0.60,
+		},
+		{
+			"cfg": {"hull": "challenger", "core": "drone_bay", "drive": "combat_ring", "livery": "coalition"},
+			"orbit_r": 4700.0, "z": 1600.0, "ang": 3.4, "speed": 0.038, "dir": 1.0, "fold": 0.0, "throttle": 0.80,
+		},
+		{
+			"cfg": {"hull": "cormorant", "core": "refinery", "drive": "triple_heavy", "livery": "syndicate"},
+			"orbit_r": 5500.0, "z": -1200.0, "ang": 5.5, "speed": 0.017, "dir": -1.0, "fold": 0.0, "throttle": 0.55,
+		},
+		{
+			"cfg": {"hull": "gannet", "core": "cargo_pods", "drive": "crescent_arc", "livery": "syndicate"},
+			"orbit_r": 5150.0, "z": -3800.0, "ang": 2.3, "speed": 0.022, "dir": -1.0, "fold": 0.0, "throttle": 0.55,
+		},
+		# --- Orbit-Moored Capital Ships (Cruisers ~355 m, Battleships/Arks ~642 m Enterprise-D scale) ---
+		{
+			"cfg": {"hull": "horizon", "core": "standard", "drive": "triple_heavy", "livery": "coalition"},
+			"orbit_r": 7900.0, "z": 15600.0, "ang": 0.9, "speed": 0.008, "dir": 1.0, "fold": 0.0, "throttle": 0.45,
+		},
+		{
+			"cfg": {"hull": "voyager", "core": "standard", "drive": "twin_swept", "livery": "pacifica"},
+			"orbit_r": 6550.0, "z": 13200.0, "ang": 3.1, "speed": 0.012, "dir": -1.0, "fold": 0.0, "throttle": 0.50,
+		},
+		{
+			"cfg": {"hull": "albatross", "core": "standard", "drive": "triple_heavy", "livery": "syndicate"},
+			"orbit_r": 6950.0, "z": 400.0, "ang": 1.2, "speed": 0.011, "dir": -1.0, "fold": 0.0, "throttle": 0.45,
+		},
+		{
+			"cfg": {"hull": "eagle", "core": "standard", "drive": "combat_ring", "livery": "raptor"},
+			"orbit_r": 6700.0, "z": -5400.0, "ang": 4.6, "speed": 0.012, "dir": 1.0, "fold": 0.0, "throttle": 0.55,
+		},
+		{
+			"cfg": {"hull": "shearwater", "core": "standard", "drive": "triple_heavy", "livery": "syndicate"},
+			"orbit_r": 8200.0, "z": 4800.0, "ang": 3.7, "speed": 0.007, "dir": -1.0, "fold": 0.0, "throttle": 0.40,
+		},
 	]
-	var st_tint := Color(0.18, 0.26, 0.54)
-	var hull_mat := PS2MaterialLib.make_material(Color(0.92, 0.94, 0.96), null, Vector2.ONE, Color(0.28, 0.88, 1.0), 0.35, st_tint)
 
 	for i in specs.size():
 		var sp: Dictionary = specs[i]
 		var holder := Node3D.new()
 		holder.name = "OrbitalTraffic_%d" % i
-		if sp.has("design"):
+		var ship_node: Node3D = null
+		var family := "coalition"
+		var ship_class := "CORVETTE"
+		var ship_label := "TRAFFIC"
+		var ship_scale := 1.0
+		if sp.has("cfg"):
+			var cfg: Dictionary = sp["cfg"]
+			var hull_id := String(cfg.get("hull", "wedge"))
+			var hdef := ShipCreatorCatalog.find_by_id(ShipCreatorCatalog.HULLS, hull_id)
+			family = String(hdef.get("family", "coalition"))
+			ship_class = String(hdef.get("class", "CORVETTE"))
+			ship_label = String(hdef.get("name", "SHIP"))
+			ship_scale = float(sp.get("scale", ShipCreatorCatalog.class_scale(hull_id)))
+			ship_node = ShipCreatorCatalog.build_ship_node(cfg)
+			if ship_node != null:
+				# Modular ships are authored upright (+Y nose, -Z dorsal); rotate to Godot flight frame (-Z nose, +Y dorsal)
+				ship_node.rotation_degrees = Vector3(90.0, 180.0, 0.0)
+				ship_node.scale = Vector3.ONE * ship_scale
+				HeroShipBuilder.set_ring_fold(ship_node, float(sp.get("fold", 0.0)))
+				holder.add_child(ship_node)
+		elif sp.has("design"):
 			var ref := String(sp["design"])
 			var d := DesignLibrary.load_ref(ref)
 			if d.get("grid", null) is Dictionary:
@@ -1152,34 +1240,31 @@ func _build_orbital_traffic() -> void:
 				grid.mesh_cache_ref = ref
 				grid.from_dict(d["grid"] as Dictionary)
 				grid.flush()
-				# Ship blueprints are authored upright (+Y nose, -Z dorsal); rotate to Godot flight frame (-Z nose, +Y dorsal)
 				grid.rotation_degrees = Vector3(90.0, 180.0, 0.0)
-				grid.scale = Vector3.ONE * float(sp["scale"])
+				grid.scale = Vector3.ONE * float(sp.get("scale", 1.0))
 				holder.add_child(grid)
-		else:
+		elif sp.has("glb"):
 			var packed := load(String(sp["glb"])) as PackedScene
 			if packed != null:
 				var model := packed.instantiate() as Node3D
-				model.scale = Vector3.ONE * float(sp["scale"])
-				if not bool(sp.get("keep_mats", false)):
-					_tint_traffic_node(model, hull_mat)
+				model.scale = Vector3.ONE * float(sp.get("scale", 1.0))
 				holder.add_child(model)
 		sector_root.add_child(holder)
 		_traffic_ships.append({
 			"node": holder,
+			"ship_node": ship_node,
+			"family": family,
+			"class": ship_class,
+			"scale": ship_scale,
+			"label": ship_label,
 			"orbit_r": float(sp["orbit_r"]),
 			"z": float(sp["z"]),
 			"ang": float(sp["ang"]),
 			"speed": float(sp["speed"]),
 			"dir": float(sp["dir"]),
+			"throttle": float(sp.get("throttle", 0.6)),
+			"phase": float(i) * 0.43,
 		})
-
-
-func _tint_traffic_node(node: Node, mat: Material) -> void:
-	if node is MeshInstance3D:
-		(node as MeshInstance3D).material_override = mat
-	for child in node.get_children():
-		_tint_traffic_node(child, mat)
 
 
 func _build_space_dust() -> void:
@@ -1797,7 +1882,8 @@ func _compute_station_clearance(rel_pos: Vector3) -> float:
 
 
 func _process(delta: float) -> void:
-	# Animate ambient shuttle traffic along orbital rings
+	# Animate ambient fleet traffic along orbital rings (including nav strobes & Epstein plumes)
+	var t_now := Time.get_ticks_msec() * 0.001
 	for tr in _traffic_ships:
 		tr["ang"] = float(tr["ang"]) + float(tr["speed"]) * float(tr["dir"]) * delta
 		var a: float = float(tr["ang"])
@@ -1809,6 +1895,9 @@ func _process(delta: float) -> void:
 		if n_node != null:
 			n_node.position = pos
 			n_node.basis = Basis.looking_at(tangent, radial_up).orthonormalized()
+		var s_node := tr.get("ship_node", null) as Node3D
+		if s_node != null:
+			ShipCreatorCatalog.animate_ship_details(s_node, t_now + float(tr.get("phase", 0.0)), float(tr.get("throttle", 0.6)))
 
 	_update_solar(delta)
 
@@ -1998,7 +2087,13 @@ func _update_scanner(inv_ship: Basis) -> void:
 	for tr in _traffic_ships:
 		var node := tr["node"] as Node3D
 		if not _far and node != null and node.global_position.length() < HoloRadar.RANGE_M:
-			add.call(node.global_position, "ship", ShibuyaLcarsUI.COL_WHITE)
+			var t_col := ShibuyaLcarsUI.COL_WHITE
+			match String(tr.get("family", "coalition")):
+				"seabird":
+					t_col = ShibuyaLcarsUI.COL_PEACH
+				"raptor":
+					t_col = ShibuyaLcarsUI.COL_EMERALD
+			add.call(node.global_position, "ship", t_col)
 	_bridge.radar.set_contacts(list)
 
 

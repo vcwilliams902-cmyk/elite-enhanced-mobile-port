@@ -83,11 +83,21 @@ func configure(id: String) -> void:
 
 func _ready() -> void:
 	var def := ShipArchetypes.get_def(archetype_id)
-	var scene: PackedScene = MODEL if archetype_id == "saucer" else (load(String(def["model"])) as PackedScene)
-	if scene == null:
-		scene = MODEL
-	_model = scene.instantiate() as Node3D
-	add_child(_model)
+	if def.has("ship_config") and def["ship_config"] is Dictionary:
+		var scfg: Dictionary = def["ship_config"] as Dictionary
+		_model = ShipCreatorCatalog.build_ship_node(scfg)
+		if _model != null:
+			var cls_scale := ShipCreatorCatalog.class_scale(String(scfg.get("hull", "wedge")))
+			_model.rotation_degrees = Vector3(90.0, 180.0, 0.0)
+			_model.scale = Vector3.ONE * float(def.get("scale", cls_scale))
+			HeroShipBuilder.set_ring_fold(_model, 0.0)
+			add_child(_model)
+	if _model == null:
+		var scene: PackedScene = MODEL if archetype_id == "saucer" else (load(String(def["model"])) as PackedScene)
+		if scene == null:
+			scene = MODEL
+		_model = scene.instantiate() as Node3D
+		add_child(_model)
 	_rim = _model.find_child("Saucer_Rim", true, false) as Node3D
 	_orbit_dir = 1.0 if _rng.randf() < 0.5 else -1.0
 	_weave = _rng.randf() * TAU

@@ -669,13 +669,14 @@ func _fly_to(target: Vector3, speed: float, accel: float, delta: float) -> void:
 	linear_velocity = linear_velocity.move_toward(to / dist * minf(speed, dist * 1.2 + 0.4), accel * delta)
 
 
-## Fly along the axis: pull onto the centre line while moving forward at `speed`.
+## Fly along the axis: pull onto the centre line while moving forward at `speed`, matching the rotating mail slot's roll.
 func _fly_axis(dir_z: float, speed: float, delta: float) -> void:
 	var axis := station.global_transform.basis.z.normalized() * dir_z
 	var sp := station.to_station(global_position)
 	var off := station.global_transform.basis * Vector3(sp.x, sp.y, 0.0)
 	linear_velocity = linear_velocity.move_toward(axis * speed - off.limit_length(60.0) * 0.8, 130.0 * delta)
-	_steer_forward_toward(axis, station.global_transform.basis.y.normalized(), delta, 1.5)
+	var slot_up := station.spinning_drum.global_transform.basis.y.normalized() if station.spinning_drum != null else station.global_transform.basis.y.normalized()
+	_steer_forward_toward(axis, slot_up, delta, 1.8)
 
 
 func _step_auto_launch(delta: float) -> void:

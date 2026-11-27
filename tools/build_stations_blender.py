@@ -24,24 +24,56 @@ OUT_DIR = os.path.join(PROJECT_DIR, "assets/models/stations")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 MAT_SPECS = {
-    "hull_light":   ((0.76, 0.80, 0.86), 0.35, 0.48, None, 0.0),
-    "hull_mid":     ((0.46, 0.52, 0.60), 0.45, 0.50, None, 0.0),
-    "hull_dark":    ((0.15, 0.18, 0.24), 0.50, 0.55, None, 0.0),
-    "trim_cobalt":  ((0.18, 0.40, 0.76), 0.30, 0.44, None, 0.0),
+    "hull_light":   ((0.88, 0.87, 0.84), 0.20, 0.48, None, 0.0),
+    "hull_mid":     ((0.52, 0.56, 0.62), 0.35, 0.50, None, 0.0),
+    "hull_dark":    ((0.26, 0.29, 0.34), 0.45, 0.55, None, 0.0),
+    "trim_cobalt":  ((0.18, 0.40, 0.76), 0.28, 0.44, None, 0.0),
+    "trim_crimson": ((0.76, 0.16, 0.15), 0.22, 0.42, None, 0.0),
     "trim_amber":   ((0.88, 0.54, 0.14), 0.25, 0.45, None, 0.0),
     "trim_rust":    ((0.62, 0.32, 0.20), 0.25, 0.55, None, 0.0),
-    "solar_panel":  ((0.10, 0.22, 0.46), 0.60, 0.26, None, 0.0),
-    "win_cyan":     ((0.35, 0.88, 1.00), 0.0,  0.25, (0.35, 0.88, 1.00), 4.5),
-    "win_warm":     ((1.00, 0.82, 0.48), 0.0,  0.28, (1.00, 0.82, 0.48), 4.0),
-    "beacon_red":   ((1.00, 0.18, 0.14), 0.0,  0.20, (1.00, 0.18, 0.14), 7.5),
-    "beacon_green": ((0.18, 1.00, 0.42), 0.0,  0.20, (0.18, 1.00, 0.42), 7.5),
+    "solar_panel":  ((0.10, 0.22, 0.46), 0.60, 0.24, None, 0.0),
+    "win_cyan":     ((0.35, 0.88, 1.00), 0.0,  0.22, (0.35, 0.88, 1.00), 2.2),
+    "win_warm":     ((1.00, 0.82, 0.48), 0.0,  0.25, (1.00, 0.82, 0.48), 2.0),
+    "beacon_red":   ((1.00, 0.18, 0.14), 0.0,  0.20, (1.00, 0.18, 0.14), 2.4),
+    "beacon_green": ((0.18, 1.00, 0.42), 0.0,  0.20, (0.18, 1.00, 0.42), 2.4),
 }
 
 
 TEX_ALBEDO = os.path.join(PROJECT_DIR, "assets/models/ships/hero_v3_aztec.png")
 TEX_ROUGH  = os.path.join(PROJECT_DIR, "assets/models/ships/hero_v3_aztec_rough.png")
 TEX_NORMAL = os.path.join(PROJECT_DIR, "assets/models/ships/hero_v3_aztec_normal.png")
-AZTEC_MATS = {"hull_light", "hull_mid", "trim_cobalt", "trim_amber", "trim_rust"}
+DARK_ALBEDO = os.path.join(PROJECT_DIR, "assets/models/ships/dark_plate.png")
+DARK_ROUGH  = os.path.join(PROJECT_DIR, "assets/models/ships/dark_plate_rough.png")
+DARK_NORMAL = os.path.join(PROJECT_DIR, "assets/models/ships/dark_plate_normal.png")
+AZTEC_MATS = {"hull_light", "hull_mid", "trim_cobalt", "trim_crimson", "trim_amber", "trim_rust"}
+DARK_MATS  = {"hull_dark"}
+
+
+def _wire_pbr_tex(nt, bsdf, base, alb_p, rgh_p, nrm_p, nrm_strength=0.60):
+    tex_a = nt.nodes.new("ShaderNodeTexImage")
+    tex_a.image = bpy.data.images.load(alb_p, check_existing=True)
+    tex_a.image.colorspace_settings.name = "sRGB"
+    tex_a.image.pack()
+    tex_r = nt.nodes.new("ShaderNodeTexImage")
+    tex_r.image = bpy.data.images.load(rgh_p, check_existing=True)
+    tex_r.image.colorspace_settings.name = "Non-Color"
+    tex_r.image.pack()
+    tex_n = nt.nodes.new("ShaderNodeTexImage")
+    tex_n.image = bpy.data.images.load(nrm_p, check_existing=True)
+    tex_n.image.colorspace_settings.name = "Non-Color"
+    tex_n.image.pack()
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = nrm_strength
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    mix.inputs["B"].default_value = (*base, 1.0)
+    nt.links.new(tex_a.outputs["Color"], mix.inputs["A"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
+    nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
 
 def get_mat(name):
@@ -54,30 +86,9 @@ def get_mat(name):
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Metallic"].default_value = metal
     if name in AZTEC_MATS and os.path.exists(TEX_ALBEDO) and os.path.exists(TEX_NORMAL):
-        tex_a = nt.nodes.new("ShaderNodeTexImage")
-        tex_a.image = bpy.data.images.load(TEX_ALBEDO, check_existing=True)
-        tex_a.image.colorspace_settings.name = "sRGB"
-        tex_a.image.pack()
-        tex_r = nt.nodes.new("ShaderNodeTexImage")
-        tex_r.image = bpy.data.images.load(TEX_ROUGH, check_existing=True)
-        tex_r.image.colorspace_settings.name = "Non-Color"
-        tex_r.image.pack()
-        tex_n = nt.nodes.new("ShaderNodeTexImage")
-        tex_n.image = bpy.data.images.load(TEX_NORMAL, check_existing=True)
-        tex_n.image.colorspace_settings.name = "Non-Color"
-        tex_n.image.pack()
-        nmap = nt.nodes.new("ShaderNodeNormalMap")
-        nmap.inputs["Strength"].default_value = 0.55
-        mix = nt.nodes.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        mix.blend_type = "MULTIPLY"
-        mix.inputs["Factor"].default_value = 1.0
-        mix.inputs["B"].default_value = (*base, 1.0)
-        nt.links.new(tex_a.outputs["Color"], mix.inputs["A"])
-        nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
-        nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
-        nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
-        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        _wire_pbr_tex(nt, bsdf, base, TEX_ALBEDO, TEX_ROUGH, TEX_NORMAL, 0.58)
+    elif name in DARK_MATS and os.path.exists(DARK_ALBEDO) and os.path.exists(DARK_NORMAL):
+        _wire_pbr_tex(nt, bsdf, base, DARK_ALBEDO, DARK_ROUGH, DARK_NORMAL, 0.72)
     else:
         bsdf.inputs["Base Color"].default_value = (*base, 1.0)
         bsdf.inputs["Roughness"].default_value = rough
@@ -169,14 +180,30 @@ class StationBuilder:
 
     def finish(self, root_parent):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
-        # Smooth-by-angle (34 deg) + megastructure-scale box UVs for Aztec normal maps
-        thresh = math.radians(34.0)
+        # 1-segment structural chamfer on sharp edges between large faces (matching ship_polish.py)
+        sharp_thresh = math.radians(48.0)
+        min_face_area = 18.0
+        bevel_edges = [
+            e for e in self.bm.edges
+            if len(e.link_faces) == 2
+            and e.calc_face_angle(0.0) > sharp_thresh
+            and min(f.calc_area() for f in e.link_faces) >= min_face_area
+        ]
+        if bevel_edges:
+            bmesh.ops.bevel(
+                self.bm, geom=bevel_edges, offset=0.45, offset_type='OFFSET',
+                segments=1, profile=0.5, affect='EDGES', clamp_overlap=True
+            )
+            bmesh.ops.dissolve_degenerate(self.bm, dist=1e-4, edges=self.bm.edges)
+            bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
+        # Smooth-by-angle (42 deg) + megastructure-scale box UVs for Aztec / dark-plate normal maps
+        thresh = math.radians(42.0)
         for f in self.bm.faces:
             f.smooth = True
         for e in self.bm.edges:
             e.smooth = (len(e.link_faces) == 2 and e.calc_face_angle(0.0) <= thresh)
         uv_layer = self.bm.loops.layers.uv.verify()
-        uv_sc = 0.018
+        uv_sc = 0.020
         for f in self.bm.faces:
             n = f.normal
             ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
@@ -197,6 +224,8 @@ class StationBuilder:
         obj = bpy.data.objects.new(self.name + "_Exterior", mesh)
         obj.parent = root_parent
         bpy.context.scene.collection.objects.link(obj)
+        wn = obj.modifiers.new("WeightedNormal", 'WEIGHTED_NORMAL')
+        wn.keep_sharp = True
         return obj
 
 
@@ -261,24 +290,41 @@ def build_station_coriolis(x_offset=0.0):
             for lf in v.link_faces:
                 lf.material_index = mi_dark
 
-    # Glowing window clusters on equatorial faces + beacons at the 12 vertices
-    for f in bm_ico.faces:
+    # Framed glowing window galleries + radiator louvers + thin crimson pinstripes on equatorial faces
+    mi_crimson = sb.mat_idx("trim_crimson")
+    for idx_f, f in enumerate(bm_ico.faces):
         if abs(f.normal.y) < 0.65:
             fc = f.calc_center_median()
             q = Vector((0.0, 0.0, 1.0)).rotation_difference(f.normal)
-            m = Matrix.Translation(fc + f.normal * 0.9) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((22.0, 7.0, 1.6, 1.0))
-            res = bmesh.ops.create_cube(sb.bm, size=1.0, matrix=m)
-            for v in res["verts"]:
+            qm = q.to_matrix().to_4x4()
+            # Dark graphite armored window bezel + warm glowing observation strip
+            m_fr = Matrix.Translation(fc + f.normal * 0.6) @ qm @ Matrix.Diagonal((28.0, 10.5, 2.2, 1.0))
+            res_fr = bmesh.ops.create_cube(sb.bm, size=1.0, matrix=m_fr)
+            for v in res_fr["verts"]:
                 for lf in v.link_faces:
-                    lf.material_index = mi_win
+                    lf.material_index = mi_dark
+            m_win = Matrix.Translation(fc + f.normal * 1.35) @ qm @ Matrix.Diagonal((23.0, 5.2, 1.4, 1.0))
+            res_w = bmesh.ops.create_cube(sb.bm, size=1.0, matrix=m_win)
+            for v in res_w["verts"]:
+                for lf in v.link_faces:
+                    lf.material_index = mi_win if (idx_f % 3 != 0) else mi_cyan
+            # Thin Coalition crimson/cobalt livery pinstripe framing the gallery
+            m_st = Matrix.Translation(fc + f.normal * 0.9 + (qm @ Vector((0.0, 7.6, 0.0)))) @ qm @ Matrix.Diagonal((26.0, 1.4, 1.2, 1.0))
+            res_s = bmesh.ops.create_cube(sb.bm, size=1.0, matrix=m_st)
+            for v in res_s["verts"]:
+                for lf in v.link_faces:
+                    lf.material_index = mi_crimson
     for i, v in enumerate(bm_ico.verts):
-        sb.add_sphere(v.co, 3.0, 10, 8, "beacon_red" if (i % 2 == 0) else "beacon_green")
+        # Armored vertex bumper collar + aviation beacon
+        sb.add_sphere(v.co * 0.995, 5.2, 10, 8, "hull_dark")
+        sb.add_sphere(v.co + v.co.normalized() * 3.8, 2.4, 10, 8, "beacon_red" if (i % 2 == 0) else "beacon_green")
 
     bm_ico.free()
 
     # Frame the open front (-Y) triangular face around an unobstructed central docking collar at y = -168
     face_y = -168.0
-    sb.add_torus(face_y, 20.0, 3.2, 3.2, 24, "hull_dark", "win_cyan")
+    sb.add_torus(face_y, 20.5, 3.6, 3.6, 32, "hull_dark", "win_cyan")
+    sb.add_torus(face_y + 3.5, 27.0, 2.2, 1.8, 32, "trim_crimson")
     if len(front_verts) == 3:
         for fv in front_verts:
             dir_v = (Vector((fv.x, face_y, fv.z)) - Vector((0.0, face_y, 0.0)))
@@ -287,15 +333,17 @@ def build_station_coriolis(x_offset=0.0):
                 u = dir_v.normalized()
                 mid_p = Vector((0.0, face_y, 0.0)) + u * ((20.0 + dist_v) * 0.5)
                 q = Vector((0.0, 0.0, 1.0)).rotation_difference(u)
-                m = Matrix.Translation(mid_p) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((5.5, 4.5, dist_v - 20.0, 1.0))
+                m = Matrix.Translation(mid_p) @ q.to_matrix().to_4x4() @ Matrix.Diagonal((6.5, 4.8, dist_v - 20.0, 1.0))
                 res = bmesh.ops.create_cube(sb.bm, size=1.0, matrix=m)
                 for v in res["verts"]:
                     for lf in v.link_faces:
                         lf.material_index = mi_mid
 
-    # Aft comms/reactor spire
-    sb.add_cylinder((0.0, cy + inradius + 14.0, 0.0), 16.0, 6.0, 28.0, 12, "hull_dark", 'Y')
-    sb.add_cylinder((0.0, cy + inradius + 32.0, 0.0), 3.5, 1.2, 16.0, 8, "trim_amber", 'Y')
+    # Multi-stage aft reactor & comms spire with glowing cyan radiator fins
+    sb.add_cylinder((0.0, cy + inradius + 14.0, 0.0), 18.0, 8.0, 28.0, 16, "hull_dark", 'Y')
+    sb.add_torus(cy + inradius + 12.0, 16.0, 2.0, 2.0, 24, "trim_cobalt", "win_cyan")
+    sb.add_cylinder((0.0, cy + inradius + 34.0, 0.0), 4.5, 1.4, 20.0, 10, "trim_amber", 'Y')
+    sb.add_sphere((0.0, cy + inradius + 45.0, 0.0), 2.4, 10, 8, "beacon_red")
 
     sb.finish(root)
     return root
@@ -312,36 +360,47 @@ def build_station_ring(x_offset=0.0):
 
     sb = StationBuilder("StationRing")
 
-    # Main primary habitation torus at y = -100, radius 96 (19.2 km diameter!)
-    sb.add_torus(-100.0, 96.0, 10.5, 9.0, 36, "hull_light", "win_cyan")
+    # Main primary habitation torus at y = -100, radius 96 (19.2 km diameter!) + outer armor pinstripe & ribs
+    sb.add_torus(-100.0, 96.0, 10.8, 9.2, 48, "hull_light", "win_cyan")
+    sb.add_torus(-100.0, 105.5, 1.6, 1.6, 48, "trim_crimson")
+    sb.add_torus(-100.0, 86.2, 1.6, 1.8, 48, "hull_dark")
     # Secondary counter-ring at y = -40, radius 64
-    sb.add_torus(-40.0, 64.0, 7.5, 6.5, 32, "hull_mid", "win_warm")
+    sb.add_torus(-40.0, 64.0, 7.8, 6.6, 40, "hull_mid", "win_warm")
+    sb.add_torus(-40.0, 71.2, 1.3, 1.3, 40, "trim_cobalt")
 
-    # 4 radial spoke tunnels on the main ring + 4 on the secondary ring
+    # 4 radial spoke tunnels on the main ring + armored junction boxes + beacons
     for ang_deg in (0, 90, 180, 270):
         a = math.radians(ang_deg)
         ca, sa = math.cos(a), math.sin(a)
-        sb.add_box((ca * 52.0, -100.0, sa * 52.0), (84.0, 6.5, 6.5) if abs(ca) > 0.5 else (6.5, 6.5, 84.0), "hull_mid")
-        sb.add_box((ca * 52.0, -100.0, sa * 52.0), (80.0, 7.2, 2.2) if abs(ca) > 0.5 else (2.2, 7.2, 80.0), "trim_cobalt")
-        sb.add_sphere((ca * 107.0, -100.0, sa * 107.0), 2.5, 10, 8, "beacon_green" if ang_deg in (0, 180) else "beacon_red")
+        sb.add_box((ca * 52.0, -100.0, sa * 52.0), (84.0, 6.8, 6.8) if abs(ca) > 0.5 else (6.8, 6.8, 84.0), "hull_mid")
+        sb.add_box((ca * 52.0, -100.0, sa * 52.0), (80.0, 7.6, 1.6) if abs(ca) > 0.5 else (1.6, 7.6, 80.0), "trim_cobalt")
+        sb.add_box((ca * 52.0, -100.0, sa * 52.0), (74.0, 2.0, 7.4) if abs(ca) > 0.5 else (7.4, 2.0, 74.0), "hull_dark")
+        # Outer spoke junction radiator housing & aviation strobe
+        sb.add_box((ca * 96.0, -100.0, sa * 96.0), (14.0, 13.5, 14.0), "hull_dark")
+        sb.add_sphere((ca * 108.5, -100.0, sa * 108.5), 2.5, 10, 8, "beacon_green" if ang_deg in (0, 180) else "beacon_red")
 
     for ang_deg in (45, 135, 225, 315):
         a = math.radians(ang_deg)
         ca, sa = math.cos(a), math.sin(a)
-        sb.add_box((ca * 36.0, -40.0, sa * 36.0), (5.0, 5.0, 54.0), "hull_dark", (0.0, math.pi * 0.5 - a, 0.0))
+        sb.add_box((ca * 36.0, -40.0, sa * 36.0), (5.2, 5.2, 54.0), "hull_dark", (0.0, math.pi * 0.5 - a, 0.0))
 
     # Central axial spine & docking neck (hollow/open front collar at y = -168)
-    sb.add_cylinder((0.0, -138.0, 0.0), 16.0, 22.0, 58.0, 16, "hull_dark", 'Y', cap=False)
-    sb.add_cylinder((0.0, -70.0, 0.0), 22.0, 18.0, 80.0, 16, "hull_light", 'Y')
-    sb.add_cylinder((0.0, -12.0, 0.0), 18.0, 10.0, 40.0, 12, "hull_dark", 'Y')
+    sb.add_cylinder((0.0, -138.0, 0.0), 16.0, 22.0, 58.0, 24, "hull_dark", 'Y', cap=False)
+    sb.add_cylinder((0.0, -70.0, 0.0), 22.0, 18.0, 80.0, 24, "hull_light", 'Y')
+    sb.add_torus(-100.0, 22.5, 2.2, 2.2, 24, "hull_dark", "win_warm")
+    sb.add_cylinder((0.0, -12.0, 0.0), 18.0, 10.0, 40.0, 16, "hull_dark", 'Y')
 
     # Docking collar accent ring at y = -166
-    sb.add_torus(-166.0, 17.5, 2.4, 2.4, 24, "trim_cobalt", "win_cyan")
+    sb.add_torus(-166.0, 17.8, 2.6, 2.6, 32, "trim_cobalt", "win_cyan")
+    sb.add_torus(-162.0, 20.5, 1.5, 1.5, 32, "trim_crimson")
 
-    # Aft radiator / solar wing arrays
+    # Aft radiator / solar wing arrays with dark graphite truss frames & tip beacons
     for sx in (-1.0, 1.0):
-        sb.add_box((sx * 42.0, -8.0, 0.0), (58.0, 24.0, 1.5), "solar_panel")
-        sb.add_box((sx * 42.0, -8.0, 0.0), (60.0, 2.2, 2.6), "hull_mid")
+        sb.add_box((sx * 44.0, -8.0, 0.0), (62.0, 24.0, 1.5), "solar_panel")
+        sb.add_box((sx * 44.0, -8.0, 0.0), (64.0, 2.4, 2.8), "hull_dark")
+        sb.add_box((sx * 44.0,  4.5, 0.0), (64.0, 1.6, 2.2), "hull_dark")
+        sb.add_box((sx * 44.0, -20.5, 0.0), (64.0, 1.6, 2.2), "hull_dark")
+        sb.add_sphere((sx * 76.5, -8.0, 0.0), 2.2, 10, 8, "beacon_green" if sx > 0 else "beacon_red")
 
     sb.finish(root)
     return root
@@ -360,39 +419,51 @@ def build_station_outpost(x_offset=0.0):
 
     # Central modular truss spine (y = -156 to -20, leaving y = -168 docking face clear)
     sb.add_box((0.0, -88.0, 0.0), (14.0, 132.0, 14.0), "hull_dark")
-    sb.add_box((0.0, -88.0, 0.0), (16.5, 120.0, 3.0), "trim_amber")
+    sb.add_box((0.0, -88.0, 0.0), (15.6, 124.0, 1.8), "trim_amber")
+    for yy in (-130.0, -104.0, -78.0, -52.0):
+        sb.add_box((0.0, yy, 0.0), (16.8, 3.6, 16.8), "hull_mid")
 
     # Open docking gantry arms framing the front port at y = -168
     for sx in (-1.0, 1.0):
-        sb.add_box((sx * 22.0, -148.0, 0.0), (6.0, 44.0, 12.0), "hull_mid")
-        sb.add_box((sx * 22.0, -169.0, 0.0), (7.0, 3.0, 14.0), "trim_amber")
-        sb.add_sphere((sx * 22.0, -171.0, 8.0), 2.4, 10, 8, "beacon_green" if sx > 0 else "beacon_red")
-        sb.add_sphere((sx * 22.0, -171.0, -8.0), 2.4, 10, 8, "beacon_green" if sx > 0 else "beacon_red")
+        sb.add_box((sx * 22.0, -148.0, 0.0), (6.5, 44.0, 12.5), "hull_mid")
+        sb.add_box((sx * 22.0, -148.0, 0.0), (7.2, 38.0, 2.0), "hull_dark")
+        sb.add_box((sx * 22.0, -169.0, 0.0), (7.5, 3.2, 14.5), "trim_amber")
+        sb.add_sphere((sx * 22.0, -171.5, 8.0), 2.4, 10, 8, "beacon_green" if sx > 0 else "beacon_red")
+        sb.add_sphere((sx * 22.0, -171.5, -8.0), 2.4, 10, 8, "beacon_green" if sx > 0 else "beacon_red")
     sb.add_box((0.0, -132.0,  18.0), (48.0, 8.0, 6.0), "hull_dark")
     sb.add_box((0.0, -132.0, -18.0), (48.0, 8.0, 6.0), "hull_dark")
 
-    # Clustered industrial habitat pods & amber work-light strips
+    # Clustered industrial habitat pods with graphite window frames, rooftop louvers & amber stripes
     sb.add_box((-26.0, -96.0,  14.0), (28.0, 36.0, 18.0), "hull_light")
-    sb.add_box((-40.5, -96.0,  14.0), (1.4,  28.0,  4.0), "win_warm")
+    sb.add_box((-40.2, -96.0,  14.0), (2.2,  30.0,  6.5), "hull_dark")
+    sb.add_box((-41.2, -96.0,  14.0), (1.2,  26.0,  3.6), "win_warm")
+    sb.add_box((-26.0, -96.0,  23.6), (14.0, 24.0,  2.2), "hull_dark")
     sb.add_box(( 28.0, -82.0, -12.0), (32.0, 42.0, 20.0), "trim_rust")
-    sb.add_box(( 44.5, -82.0, -12.0), (1.4,  30.0,  4.0), "win_warm")
+    sb.add_box(( 44.2, -82.0, -12.0), (2.2,  32.0,  6.5), "hull_dark")
+    sb.add_box(( 45.2, -82.0, -12.0), (1.2,  28.0,  3.6), "win_warm")
+    sb.add_box(( 28.0, -82.0,  -1.4), (16.0, 28.0,  2.2), "hull_dark")
     sb.add_box((  0.0, -64.0,  22.0), (24.0, 30.0, 16.0), "hull_mid")
-    sb.add_box((  0.0, -64.0,  30.5), (18.0, 20.0,  1.2), "win_cyan")
+    sb.add_box((  0.0, -64.0,  30.2), (20.0, 22.0,  1.8), "hull_dark")
+    sb.add_box((  0.0, -64.0,  31.0), (16.5, 18.5,  1.0), "win_cyan")
 
-    # 4 huge spherical refinery / fuel tanks aft
+    # 4 huge spherical refinery / fuel tanks aft with equatorial collars & connecting struts
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
-            sb.add_sphere((sx * 22.0, -34.0, sz * 22.0), 15.5, 16, 12, "hull_light")
-            sb.add_cylinder((sx * 22.0, -34.0, sz * 22.0), 16.2, 16.2, 3.0, 16, "trim_amber", 'Y')
+            sb.add_sphere((sx * 22.0, -34.0, sz * 22.0), 15.5, 20, 14, "hull_light")
+            sb.add_cylinder((sx * 22.0, -34.0, sz * 22.0), 16.3, 16.3, 3.0, 20, "trim_amber", 'Y')
+            sb.add_box((sx * 11.0, -34.0, sz * 11.0), (20.0, 4.5, 4.5), "hull_dark")
 
-    # Towering dorsal comms mast & dish
+    # Towering dorsal comms mast & parabolic dish
     sb.add_box((0.0, -108.0, 48.0), (4.5, 4.5, 58.0), "hull_dark")
-    sb.add_cylinder((0.0, -108.0, 74.0), 16.0, 3.0, 6.0, 16, "hull_light", 'Z')
-    sb.add_sphere((0.0, -108.0, 80.0), 2.8, 10, 8, "beacon_red")
+    sb.add_box((0.0, -108.0, 34.0), (10.0, 10.0, 3.0), "hull_mid")
+    sb.add_cylinder((0.0, -108.0, 74.0), 16.0, 3.0, 6.0, 24, "hull_light", 'Z')
+    sb.add_sphere((0.0, -108.0, 80.5), 2.6, 10, 8, "beacon_red")
 
-    # Asymmetric solar/radiator arrays
+    # Asymmetric solar/radiator arrays with dark graphite structural frames
     sb.add_box((-52.0, -50.0, 0.0), (46.0, 20.0, 1.5), "solar_panel")
+    sb.add_box((-52.0, -50.0, 0.0), (48.0,  2.2, 2.6), "hull_dark")
     sb.add_box(( 54.0, -112.0, 14.0), (42.0, 18.0, 1.5), "solar_panel")
+    sb.add_box(( 54.0, -112.0, 14.0), (44.0,  2.2, 2.6), "hull_dark")
 
     sb.finish(root)
     return root

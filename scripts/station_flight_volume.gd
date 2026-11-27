@@ -104,11 +104,11 @@ func resolve(p: Vector3, basis: Basis, vel: Vector3, drum_angle: float) -> Dicti
 	var out := {"hit": false, "push": Vector3.ZERO, "vel": vel, "impact": 0.0}
 	match region_at(p):
 		Region.SPACE:
-			_resolve_space(p, basis, out)
+			_resolve_space(p, basis, drum_angle, out)
 		Region.SLOT:
-			_resolve_slot(p, basis, out)
+			_resolve_slot(p, basis, drum_angle, out)
 		Region.TUNNEL:
-			_resolve_tunnel(p, basis, out)
+			_resolve_tunnel(p, basis, drum_angle, out)
 		_:
 			_resolve_interior(p, basis, drum_angle, out)
 	return out
@@ -131,14 +131,14 @@ func _radial(p: Vector3) -> Vector3:
 	return Vector3(r.x, r.y, 0.0).normalized() if r.length() > 0.5 else Vector3.UP
 
 
-func _resolve_space(p: Vector3, basis: Basis, out: Dictionary) -> void:
+func _resolve_space(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary) -> void:
 	var n := _radial(p)
 	var r := Vector2(p.x, p.y).length()
 	# Slot face, coming in from outside
 	if p.z >= StationPort.SLOT_FACE_Z:
 		var ax := StationPort.SLOT_FACE_Z - (p.z - _support(basis, Vector3.FORWARD))
 		if ax > 0.0 and r < StationPort.HUB_R + RING_R:
-			_resolve_slot_edge(p, basis, out, ax, Vector3.BACK)
+			_resolve_slot_edge(p, basis, drum_angle, out, ax, Vector3.BACK)
 		return
 	if p.z > StationPort.SEAM_Z:
 		_contact(out, n, StationPort.HUB_R + _support(basis, -n) - r)
@@ -152,32 +152,38 @@ func _resolve_space(p: Vector3, basis: Basis, out: Dictionary) -> void:
 		_contact(out, n, shell + 8.0 - r)
 
 
-## A ship half through the letterbox: push it back out, or sideways into the gap, whichever is shorter.
-func _resolve_slot_edge(p: Vector3, basis: Basis, out: Dictionary, axial: float, axial_normal: Vector3) -> void:
-	var sx := signf(p.x) if absf(p.x) > 0.01 else 1.0
-	var sy := signf(p.y) if absf(p.y) > 0.01 else 1.0
-	var px := absf(p.x) + _support(basis, Vector3(sx, 0.0, 0.0)) - StationPort.SLOT_HALF_W
-	var py := absf(p.y) + _support(basis, Vector3(0.0, sy, 0.0)) - StationPort.SLOT_HALF_H
+## A ship half through the rotating letterbox: push it back out, or sideways into the gap, whichever is shorter.
+func _resolve_slot_edge(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary, axial: float, axial_normal: Vector3) -> void:
+	var rot_to_slot := Basis(Vector3.BACK, -drum_angle)
+	var rot_from_slot := Basis(Vector3.BACK, drum_angle)
+	var lp := rot_to_slot * p
+	var lb := rot_to_slot * basis
+	var sx := signf(lp.x) if absf(lp.x) > 0.01 else 1.0
+	var sy := signf(lp.y) if absf(lp.y) > 0.01 else 1.0
+	var px := absf(lp.x) + _support(lb, Vector3(sx, 0.0, 0.0)) - StationPort.SLOT_HALF_W
+	var py := absf(lp.y) + _support(lb, Vector3(0.0, sy, 0.0)) - StationPort.SLOT_HALF_H
 	if px <= 0.0 and py <= 0.0:
 		return
 	if axial < maxf(px, py):
 		_contact(out, axial_normal, axial)
 	else:
-		_contact(out, Vector3(-sx, 0.0, 0.0), px)
-		_contact(out, Vector3(0.0, -sy, 0.0), py)
+		if px > 0.0:
+			_contact(out, rot_from_slot * Vector3(-sx, 0.0, 0.0), px)
+		if py > 0.0:
+			_contact(out, rot_from_slot * Vector3(0.0, -sy, 0.0), py)
 
 
-func _resolve_slot(p: Vector3, basis: Basis, out: Dictionary) -> void:
-	_resolve_slot_edge(p, basis, out, INF, Vector3.BACK)
+func _resolve_slot(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary) -> void:
+	_resolve_slot_edge(p, basis, drum_angle, out, INF, Vector3.BACK)
 
 
-func _resolve_tunnel(p: Vector3, basis: Basis, out: Dictionary) -> void:
+func _resolve_tunnel(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary) -> void:
 	var n := _radial(p)
 	var r := Vector2(p.x, p.y).length()
 	_contact(out, -n, r + _support(basis, n) - StationPort.BORE_R)
 	var ax := p.z + _support(basis, Vector3.BACK) - StationPort.SLOT_BACK_Z
 	if ax > 0.0:
-		_resolve_slot_edge(p, basis, out, ax, Vector3.FORWARD)
+		_resolve_slot_edge(p, basis, drum_angle, out, ax, Vector3.FORWARD)
 
 
 func _resolve_interior(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary) -> void:

@@ -14,6 +14,36 @@ extends RefCounted
 const C := 0.25  # 0.25m fallback kit-block resolution
 const MODULAR_DIR := "res://assets/models/ships/modular/"
 
+## Real-world scale multipliers per weight class (base GLB hull ~22-35 m):
+##   FIGHTER / SHUTTLE  -> ~35-42 m  (Space Shuttle Orbiter scale)
+##   CORVETTE / FRIGATE -> ~65-125 m (Corvette / Defiant scale)
+##   DESTROYER          -> ~185 m    (Max mail-slot class with folded TIE-wings)
+##   CRUISER            -> ~355 m    (Orbit-moored Voyager / Intrepid-class scale)
+##   BATTLESHIP         -> ~640 m    (Orbit-moored Enterprise-D / Galaxy-class scale)
+const CLASS_SCALES := {
+	"FIGHTER": 1.55,
+	"INTERCEPTOR": 1.70,
+	"SHUTTLE": 1.85,
+	"GUNSHIP": 2.25,
+	"CORVETTE": 2.60,
+	"FRIGATE": 4.20,
+	"DESTROYER": 6.40,
+	"CRUISER": 11.50,
+	"BATTLESHIP": 18.50,
+}
+
+const CLASS_LENGTHS_M := {
+	"FIGHTER": 34,
+	"INTERCEPTOR": 39,
+	"SHUTTLE": 38,
+	"GUNSHIP": 54,
+	"CORVETTE": 70,
+	"FRIGATE": 120,
+	"DESTROYER": 190,
+	"CRUISER": 355,
+	"BATTLESHIP": 642,
+}
+
 const HULLS := [
 	# ==================== COALITION MULTIPURPOSE (NASA / SPACE — 9 CLASSES) ====================
 	{
@@ -336,6 +366,18 @@ static func find_by_id(list: Array, id: String) -> Dictionary:
 	return list[0]
 
 
+static func class_scale(hull_id: String) -> float:
+	var h := find_by_id(HULLS, hull_id)
+	var cls := String(h.get("class", "CORVETTE"))
+	return float(CLASS_SCALES.get(cls, 2.60))
+
+
+static func class_length_m(hull_id: String) -> int:
+	var h := find_by_id(HULLS, hull_id)
+	var cls := String(h.get("class", "CORVETTE"))
+	return int(CLASS_LENGTHS_M.get(cls, 70))
+
+
 static func compute_stats(cfg: Dictionary) -> Dictionary:
 	var h := find_by_id(HULLS, String(cfg.get("hull", "wedge")))
 	var c := find_by_id(CORES, String(cfg.get("core", "standard")))
@@ -366,8 +408,12 @@ static func compute_stats(cfg: Dictionary) -> Dictionary:
 			dr_v += int(adef["drones"]) * mult
 			cost_v += int(adef["cost"]) * mult
 
+	var cls := String(h.get("class", "CORVETTE"))
 	return {
 		"role": String(h["role"]),
+		"class": cls,
+		"length_m": roundi(float(CLASS_LENGTHS_M.get(cls, 70)) * hs.y),
+		"world_scale": float(CLASS_SCALES.get(cls, 2.60)),
 		"hull": maxi(50, hull_v),
 		"shield": maxi(50, shld_v),
 		"cargo": maxi(4, cargo_v),

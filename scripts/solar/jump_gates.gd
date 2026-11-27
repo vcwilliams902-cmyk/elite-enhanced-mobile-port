@@ -10,6 +10,8 @@ extends Node3D
 
 const GATE_SCENE := preload("res://assets/models/jump_gate.glb")
 const GLINT_SHADER := preload("res://shaders/planet_glint.gdshader")
+const VORTEX_SHADER := preload("res://shaders/jump_gate_vortex.gdshader")
+const VORTEX_TEX := preload("res://assets/models/jump_gate_vortex.png")
 
 ## Which gates a system has comes from StarSystems.GATE_LINKS.
 ## Past Neptune (30 AU), out where the Kuiper belt thins.
@@ -124,9 +126,11 @@ func draw_view(to_world: Basis) -> void:
 
 func spin(delta: float) -> void:
 	for g: Dictionary in gates:
-		var v := g["vortex"] as Node3D
-		if v != null:
-			v.rotate_object_local(Vector3.BACK, VORTEX_SPIN * delta)
+		var ang := wrapf(float(g.get("vortex_angle", 0.0)) + VORTEX_SPIN * delta, -PI, PI)
+		g["vortex_angle"] = ang
+		var vmat := g.get("vortex_mat", null) as ShaderMaterial
+		if vmat != null:
+			vmat.set_shader_parameter("vortex_angle", ang)
 
 
 ## Distance from the ship to the nearest gate's outer edge.
@@ -209,7 +213,15 @@ func _add_gate_nodes(g: Dictionary) -> void:
 				"emitter":
 					col = emitter_col
 				"vortex":
-					col = tint
+					var vmat := ShaderMaterial.new()
+					vmat.shader = VORTEX_SHADER
+					vmat.set_shader_parameter("vortex_tex", base.albedo_texture if base.albedo_texture != null else VORTEX_TEX)
+					vmat.set_shader_parameter("tint", tint)
+					vmat.set_shader_parameter("vortex_angle", 0.0)
+					mi.set_surface_override_material(si, vmat)
+					g["vortex_mat"] = vmat
+					g["vortex_angle"] = 0.0
+					continue
 				_:
 					continue
 			var mat := base.duplicate() as StandardMaterial3D
