@@ -248,7 +248,7 @@ def screws(b, m=7, c=(64, 74, 88)):
     x0, y0, x1, y1 = b
     for a in (x0 + m, x1 - m):
         for e in (y0 + m, y1 - m): dd.ellipse((a - 2, e - 2, a + 2, e + 2), fill=c)
-W1 = (184, 194, 204); W2 = (150, 164, 180); DK = (48, 58, 74); GR = (30, 37, 49)
+W1 = (214, 206, 194); W2 = (188, 178, 164); DK = (68, 62, 60); GR = (38, 36, 40)
 b = dcell("vent", 0, 0, 128, 64); plate(b, W2)
 for i in range(6): yy = b[1] + 9 + i * 8; dd.rectangle((b[0] + 12, yy, b[2] - 12, yy + 4), fill=(22, 28, 38)); dd.line((b[0] + 12, yy + 5, b[2] - 12, yy + 5), fill=(196, 206, 216))
 screws(b, 6)
@@ -307,14 +307,15 @@ for i in range(4):
         dd.rectangle((tx + 2, ty + 2, tx + 29, ty + 29), fill=(222, 232, 236) if (i + k) % 2 == 0 else (196, 212, 220))
 D.save(os.path.join(OUT, "ShipDetail.png"))
 
-# --- paint ---
-PAL = dict(wall=(190, 199, 207), wall2=(168, 180, 191), wall_lo=(140, 154, 170), rib=(150, 164, 180), rib_dk=(88, 102, 122), graphite=(52, 62, 78), black=(22, 27, 37), black2=(34, 41, 54),
-           steel=(128, 140, 154), steel_lt=(172, 182, 194), orange=(222, 112, 40), hazard=(226, 168, 44), red=(176, 48, 42), teal=(38, 108, 146), teal_lt=(62, 148, 186), navy=(36, 62, 104),
-           cream=(206, 192, 164), tan=(172, 150, 118), walnut=(128, 78, 44), walnut_dk=(64, 40, 27), burgundy=(116, 36, 46), white=(214, 220, 224), green=(62, 120, 72), leaf=(72, 142, 78),
-           rubber=(40, 44, 52), brass=(190, 150, 80), sheet=(206, 212, 216), blanket=(44, 96, 132), mustard=(196, 148, 56), olive=(104, 112, 84), bluecase=(60, 104, 160), ceil=(70, 82, 100),
-           d1_wall=(172, 184, 194), d1_wall2=(146, 160, 174), d1_rib=(124, 140, 158), d3_wall=(212, 204, 188), d3_wall2=(194, 180, 156), d3_rib=(160, 154, 148), d4_wall2=(188, 190, 186),
-           d5_wall=(182, 192, 204), d5_wall2=(150, 164, 184), d5_rib=(96, 110, 134),
-           tile_lt=(218, 228, 232), tile_dk=(142, 168, 182), chrome=(210, 220, 228))
+# --- paint (TNG Enterprise-D "Space Hilton" warm sand, camel, taupe, cherry & rose-mauve palette) ---
+PAL = dict(wall=(224, 213, 196), wall2=(204, 189, 168), wall_lo=(176, 162, 144), rib=(186, 172, 154), rib_dk=(114, 102, 94), graphite=(64, 62, 68), black=(22, 24, 32), black2=(38, 40, 48),
+           steel=(148, 148, 152), steel_lt=(192, 192, 196), orange=(222, 124, 48), hazard=(226, 168, 44), red=(178, 52, 48), teal=(52, 114, 138), teal_lt=(82, 152, 178), navy=(58, 74, 108),
+           cream=(232, 220, 198), tan=(192, 168, 138), walnut=(152, 84, 46), walnut_dk=(88, 46, 28), burgundy=(142, 52, 68), white=(236, 232, 224), green=(68, 128, 78), leaf=(78, 148, 82),
+           rubber=(44, 42, 46), brass=(204, 164, 92), sheet=(234, 228, 218), blanket=(138, 68, 84), mustard=(204, 154, 64), olive=(116, 118, 90), bluecase=(74, 112, 152), ceil=(194, 182, 166),
+           d1_wall=(206, 200, 190), d1_wall2=(180, 174, 164), d1_rib=(148, 142, 136), d3_wall=(230, 218, 200), d3_wall2=(210, 194, 170), d3_rib=(182, 166, 146), d4_wall2=(216, 212, 202),
+           d5_wall=(228, 216, 198), d5_wall2=(206, 188, 164), d5_rib=(174, 156, 138),
+           tile_lt=(230, 226, 218), tile_dk=(168, 164, 158), chrome=(218, 220, 224),
+           mauve=(164, 116, 128), champagne=(218, 202, 176))
 P = Image.new("RGB", (256, 256), (128, 128, 128)); pd = ImageDraw.Draw(P)
 for i, (n, c) in enumerate(PAL.items()):
     x, y = (i % 8) * 32, (i // 8) * 32; pd.rectangle((x, y, x + 31, y + 31), fill=c); cells["palette"][n] = [x, y, 32, 32]

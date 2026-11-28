@@ -334,6 +334,34 @@ def greedy_rects(cell_set: set[tuple[int, int]]) -> list[tuple[int, int, int, in
     return rects
 
 
+def stair_hole_filler(box_bl: tuple[float, float, float, float], edge_x: float, ox_m: float, z: float, mat: str,
+                      col: str | None, up: bool, add_col: bool) -> None:
+    """Floor / ceiling strip from the last whole 0.5 m cell kept beside a stairwell to the exact opening edge."""
+    g = ox_m + math.floor((edge_x - ox_m) / BP_CELL_M + 1e-6) * BP_CELL_M
+    if edge_x - g > 1e-3:
+        emit_floor_rect(g, box_bl[2], edge_x, box_bl[3], z, mat, col, up=up, add_col=add_col)
+
+
+def stair_hole_fascia(box_bl: tuple[float, float, float, float], edge_x: float, z_floor: float, inset: float = 0.09) -> None:
+    """Close the 0.18 m slab band around a stairwell opening. Each deck is a floor on top and a ceiling below with a
+    hollow slab between, and the shaft walls stop at ceiling height, so without these you looked into the gap
+    between decks from the stairs. Faces point into the opening; the walled sides sit flush with the shaft's inner
+    wall faces (`inset` inside the box line), the open side on the floor edge itself."""
+    x1 = box_bl[1] - inset
+    y0 = box_bl[2] + inset
+    y1 = box_bl[3] - inset
+    zb = z_floor - SLAB_H - 0.03   # dips just behind the wall-top cornice so no sliver shows
+    zt = z_floor
+    ex = edge_x
+    for verts in (
+        [(ex, y0, zb), (ex, y1, zb), (ex, y1, zt), (ex, y0, zt)],      # floor edge, facing +X
+        [(x1, y1, zb), (x1, y0, zb), (x1, y0, zt), (x1, y1, zt)],      # far wall, facing -X
+        [(x1, y0, zb), (ex, y0, zb), (ex, y0, zt), (x1, y0, zt)],      # facing +Y
+        [(ex, y1, zb), (x1, y1, zb), (x1, y1, zt), (ex, y1, zt)],      # facing -Y
+    ):
+        kit.emit(kit.P, verts, [(0, 1, 2, 3)], col="rib_dk")
+
+
 def emit_floor_rect(x0: float, y0: float, x1: float, y1: float, z: float, mat: str, col: str | None = None,
                     up: bool = True, add_col: bool = False) -> None:
     if x1 - x0 < 1e-4 or y1 - y0 < 1e-4:
@@ -481,17 +509,21 @@ def short_sign(name: str, fix: str) -> str:
 
 def floor_mat_for(rm: dict[str, Any] | None) -> tuple[str, str | None]:
     if rm is None:
-        return kit.CARPET_TEAL, None
+        return kit.CARPET_TAN, None
     fix = rm["fixture"]
     dept = rm["department"]
-    if fix in ("turbolift", "main_stairs", "aux_stairs"):
+    if fix == "turbolift":
         return kit.GRATE, None
+    if fix in ("main_stairs", "aux_stairs", "corridor"):
+        return kit.CARPET_TAN, None
     if fix in ("head", "showers"):
         return kit.P, "tile_lt"
-    if dept in ("engineering", "hangar", "utility", "locker", "security"):
+    if dept in ("engineering", "hangar", "utility", "locker", "security") or fix in ("cargo", "shuttle_bay", "airlock"):
         return kit.GRATE, None
-    if dept in ("lounge", "crew", "command"):
+    if fix in ("bridge", "lounge", "mess") or dept == "lounge":
         return kit.CARPET_CRIMSON, None
+    if fix in ("bunk4", "bunk2", "officer_cabin") or dept in ("crew", "command"):
+        return kit.CARPET_TAN, None
     return kit.CARPET_TEAL, None
 
 
@@ -522,24 +554,43 @@ class RoomPlacer:
         self.outer_poly_bl = outer_poly_bl
         self.placed: list[tuple[float, float, float, float]] = []  # (x0, y0, x1, y1)
 
-    def can_place(self, bx: float, by: float, rx: float, ry: float) -> bool:
-        # Must stay inside floor rects AND strictly >= 0.35m inside curved outer hull wall at center & 4 corners
-        for sx, sy in ((bx, by), (bx - rx, by - ry), (bx + rx, by - ry), (bx - rx, by + ry), (bx + rx, by + ry)):
-            if self.outer_poly_bl is not None and not point_in_convex_poly(sx, sy, self.outer_poly_bl, margin=0.35):
+    def _check_footprint(self, pts: list[tuple[float, float]], bx: float, by: float,
+                         aabb: tuple[float, float, float, float],
+                         hull_margin: float = 0.24, pad: float = 0.28) -> bool:
+        for sx, sy in pts:
+            if self.outer_poly_bl is not None and not point_in_convex_poly(sx, sy, self.outer_poly_bl, margin=hull_margin):
                 return False
             if not any(x0 - 0.05 <= sx <= x1 + 0.05 and y0 - 0.05 <= sy <= y1 + 0.05 for x0, y0, x1, y1 in self.floor_rects):
                 return False
+        ax0, ay0, ax1, ay1 = aabb
         for kx, ky, kr in self.keepouts:
-            if abs(bx - kx) < (rx + kr) and abs(by - ky) < (ry + kr):
-                # More exact circle-AABB check
-                cx = max(bx - rx, min(kx, bx + rx))
-                cy = max(by - ry, min(ky, by + ry))
-                if math.hypot(kx - cx, ky - cy) < kr:
-                    return False
+            cx = max(ax0, min(kx, ax1))
+            cy = max(ay0, min(ky, ay1))
+            if math.hypot(kx - cx, ky - cy) < kr:
+                return False
         for px0, py0, px1, py1 in self.placed:
-            if not (bx + rx + 0.35 <= px0 or px1 + 0.35 <= bx - rx or by + ry + 0.35 <= py0 or py1 + 0.35 <= by - ry):
+            if not (ax1 + pad <= px0 or px1 + pad <= ax0 or ay1 + pad <= py0 or py1 + pad <= ay0):
                 return False
         return True
+
+    def can_place(self, bx: float, by: float, rx: float, ry: float, hull_margin: float = 0.35) -> bool:
+        pts = [(bx, by), (bx - rx, by - ry), (bx + rx, by - ry), (bx - rx, by + ry), (bx + rx, by + ry)]
+        return self._check_footprint(pts, bx, by, (bx - rx, by - ry, bx + rx, by + ry), hull_margin=hull_margin, pad=0.35)
+
+    def can_place_oriented(self, bx: float, by: float, hx: float, hy: float, rz: float = 0.0,
+                           local_y_min: float | None = None, local_y_max: float | None = None,
+                           hull_margin: float = 0.22, pad: float = 0.26) -> tuple[bool, tuple[float, float, float, float]]:
+        ly0 = -hy if local_y_min is None else local_y_min
+        ly1 = hy if local_y_max is None else local_y_max
+        c, s = math.cos(rz), math.sin(rz)
+        local_corners = [(-hx, ly0), (hx, ly0), (-hx, ly1), (hx, ly1)]
+        world_corners = [(bx + lx * c - ly * s, by + lx * s + ly * c) for lx, ly in local_corners]
+        xs = [p[0] for p in world_corners]
+        ys = [p[1] for p in world_corners]
+        aabb = (min(xs), min(ys), max(xs), max(ys))
+        pts = [(bx, by)] + world_corners
+        ok = self._check_footprint(pts, bx, by, aabb, hull_margin=hull_margin, pad=pad)
+        return ok, aabb
 
     def find_spot(self, bbox_bl: tuple[float, float, float, float], rx: float, ry: float,
                   prefer: tuple[float, float] | None = None, margin: float = 0.45) -> tuple[float, float] | None:
@@ -565,6 +616,133 @@ class RoomPlacer:
         self.placed.append((bx - rx, by - ry, bx + rx, by + ry))
         return bx, by
 
+    def find_hull_spot(
+        self,
+        bbox_bl: tuple[float, float, float, float],
+        hx: float,
+        hy: float,
+        back_dir_local: tuple[float, float],
+        prefer: tuple[float, float] | None = None,
+        hull_margin: float = 0.24,
+        wall_margin: float = 0.20,
+        local_y_min: float | None = None,
+        local_y_max: float | None = None,
+    ) -> tuple[float, float, float] | None:
+        """Snap a prop flush against the curved outer hull wall inside bbox_bl, rotated to face inward."""
+        if not self.outer_poly_bl or len(self.outer_poly_bl) < 3:
+            return None
+        x0, y0, x1, y1 = bbox_bl
+        px, py = prefer if prefer is not None else ((x0 + x1) * 0.5, (y0 + y1) * 0.5)
+        bdx, bdy = back_dir_local
+        back_ang = math.atan2(bdy, bdx)
+        if abs(bdx) > abs(bdy):
+            back_d = hx
+        else:
+            back_d = (local_y_max if (bdy > 0 and local_y_max is not None)
+                      else (-local_y_min if (bdy < 0 and local_y_min is not None) else hy))
+
+        cands: list[tuple[float, float, float, float, tuple[float, float, float, float]]] = []
+        n_pts = len(self.outer_poly_bl)
+        for idx in range(n_pts):
+            ax, ay = self.outer_poly_bl[idx]
+            bx_e, by_e = self.outer_poly_bl[(idx + 1) % n_pts]
+            ex, ey = bx_e - ax, by_e - ay
+            L = math.hypot(ex, ey)
+            if L < 0.8:
+                continue
+            # CCW polygon: inward normal is (-ey/L, ex/L), outward normal is (ey/L, -ex/L)
+            nx_in, ny_in = -ey / L, ex / L
+            rz = math.atan2(-ny_in, -nx_in) - back_ang
+            steps = max(2, int(L / 0.40) + 1)
+            for s_i in range(steps):
+                t = (s_i + 0.5) / steps
+                ex_p = ax + ex * t
+                ey_p = ay + ey * t
+                # Try snug against hull, then slight inward nudges for curved corners
+                for extra in (0.04, 0.16, 0.30):
+                    cx_p = ex_p + nx_in * (hull_margin + back_d + extra)
+                    cy_p = ey_p + ny_in * (hull_margin + back_d + extra)
+                    if not (x0 + wall_margin <= cx_p <= x1 - wall_margin and y0 + wall_margin <= cy_p <= y1 - wall_margin):
+                        continue
+                    ok, aabb = self.can_place_oriented(
+                        cx_p, cy_p, hx, hy, rz,
+                        local_y_min=local_y_min, local_y_max=local_y_max,
+                        hull_margin=hull_margin,
+                    )
+                    if ok:
+                        # Ensure rotated AABB stays inside room's partition walls
+                        if (aabb[0] >= x0 + wall_margin - 0.05 and aabb[2] <= x1 - wall_margin + 0.05
+                                and aabb[1] >= y0 + wall_margin - 0.05 and aabb[3] <= y1 - wall_margin + 0.05):
+                            score = math.hypot(cx_p - px, cy_p - py) + extra * 1.5
+                            cands.append((score, cx_p, cy_p, rz, aabb))
+                            break
+        if not cands:
+            return None
+        cands.sort(key=lambda c: c[0])
+        _, bx, by, rz, aabb = cands[0]
+        self.placed.append(aabb)
+        return bx, by, rz
+
+    def find_wall_spot(
+        self,
+        bbox_bl: tuple[float, float, float, float],
+        hx: float,
+        hy: float,
+        wall_side: str,
+        back_dir_local: tuple[float, float],
+        prefer_t: float = 0.5,
+        wall_margin: float = 0.18,
+        hull_margin: float = 0.24,
+        local_y_min: float | None = None,
+        local_y_max: float | None = None,
+    ) -> tuple[float, float, float] | None:
+        """Snap a prop flush against a straight partition wall ('-X', '+X', '-Y', '+Y') of bbox_bl."""
+        x0, y0, x1, y1 = bbox_bl
+        out_dirs = {"-X": (-1.0, 0.0), "+X": (1.0, 0.0), "-Y": (0.0, -1.0), "+Y": (0.0, 1.0)}
+        ox, oy = out_dirs[wall_side]
+        bdx, bdy = back_dir_local
+        rz = math.atan2(oy, ox) - math.atan2(bdy, bdx)
+        if abs(bdx) > abs(bdy):
+            back_d = hx
+            span_h = max(abs(local_y_min) if local_y_min is not None else hy,
+                         abs(local_y_max) if local_y_max is not None else hy)
+        else:
+            back_d = (local_y_max if (bdy > 0 and local_y_max is not None)
+                      else (-local_y_min if (bdy < 0 and local_y_min is not None) else hy))
+            span_h = hx
+
+        cands: list[tuple[float, float, float, tuple[float, float, float, float]]] = []
+        if wall_side in ("-X", "+X"):
+            fx = (x0 + wall_margin + back_d) if wall_side == "-X" else (x1 - wall_margin - back_d)
+            sy0, sy1 = y0 + wall_margin + span_h, y1 - wall_margin - span_h
+            if sy0 > sy1:
+                return None
+            target_y = sy0 + (sy1 - sy0) * prefer_t
+            steps = max(1, int((sy1 - sy0) / 0.35) + 1)
+            for i in range(steps):
+                yy = sy0 + (sy1 - sy0) * i / max(1, steps - 1) if steps > 1 else (sy0 + sy1) * 0.5
+                ok, aabb = self.can_place_oriented(fx, yy, hx, hy, rz, local_y_min=local_y_min, local_y_max=local_y_max, hull_margin=hull_margin)
+                if ok:
+                    cands.append((abs(yy - target_y), fx, yy, aabb))
+        else:
+            fy = (y0 + wall_margin + back_d) if wall_side == "-Y" else (y1 - wall_margin - back_d)
+            sx0, sx1 = x0 + wall_margin + span_h, x1 - wall_margin - span_h
+            if sx0 > sx1:
+                return None
+            target_x = sx0 + (sx1 - sx0) * prefer_t
+            steps = max(1, int((sx1 - sx0) / 0.35) + 1)
+            for i in range(steps):
+                xx = sx0 + (sx1 - sx0) * i / max(1, steps - 1) if steps > 1 else (sx0 + sx1) * 0.5
+                ok, aabb = self.can_place_oriented(xx, fy, hx, hy, rz, local_y_min=local_y_min, local_y_max=local_y_max, hull_margin=hull_margin)
+                if ok:
+                    cands.append((abs(xx - target_x), xx, fy, aabb))
+        if not cands:
+            return None
+        cands.sort(key=lambda c: c[0])
+        _, bx, by, aabb = cands[0]
+        self.placed.append(aabb)
+        return bx, by, rz
+
 
 def furnish_deck_rooms(
     dn: int,
@@ -580,7 +758,7 @@ def furnish_deck_rooms(
     meta_trinkets: list[dict[str, Any]],
     meta_warp_core_pos: list[float] | None = None,
 ) -> None:
-    """Populate rooms with pre-block-kit smooth v2 furniture respecting doorway & spawn keepouts."""
+    """Populate rooms with smooth v2 furniture snapped sensibly against hull/partition walls."""
     cy_floor = z0
     for rm in sorted(rooms, key=lambda r: -float(r.get("area_m2", 0.0))):
         rid = int(rm["id"])
@@ -593,10 +771,11 @@ def furnish_deck_rooms(
         bx0_g, bz0_g, bx1_g, bz1_g = [float(v) for v in rm["bbox_m"]]
         # Blender coords: by in [-bz1_g, -bz0_g]
         bbox_bl = (bx0_g, -bz1_g, bx1_g, -bz0_g)
-        cx = (bbox_bl[0] + bbox_bl[2]) * 0.5
-        cy = (bbox_bl[1] + bbox_bl[3]) * 0.5
-        w_m = bbox_bl[2] - bbox_bl[0]
-        d_m = bbox_bl[3] - bbox_bl[1]
+        x0, y0, x1, y1 = bbox_bl
+        cx = (x0 + x1) * 0.5
+        cy = (y0 + y1) * 0.5
+        w_m = x1 - x0
+        d_m = y1 - y0
 
         # Warp Core (Decks 1..2 tall atrium)
         if fix == "warp_core":
@@ -609,31 +788,33 @@ def furnish_deck_rooms(
                 meta_warp_core_pos[:] = [round(spot[0], 2), round(z0 + DECK_HEIGHT, 2), round(-spot[1], 2)]
             continue
 
-        # Cargo Hold
+        # Cargo Hold: manifest console against partition wall, freight crates lined along outer hull
         if fix == "cargo":
             if rm["name"] == "MAIN CARGO HOLD":
                 sp_cr = placer.find_spot(bbox_bl, 1.8, 1.3, prefer=(cx, cy), margin=0.5)
                 cr_x, cr_y = sp_cr if sp_cr else (cx, cy)
                 if meta_crates_pos is not None:
                     meta_crates_pos[:] = [round(cr_x, 2), round(cy_floor, 2), round(-cr_y, 2)]
-                sp_cons = placer.find_spot(bbox_bl, 0.90, 0.50, prefer=(cx - 2.2, cy - 0.5), margin=0.4)
-                st_x, st_y = sp_cons if sp_cons else (cr_x - 1.5, cr_y + 0.8)
+                sp_cons = (placer.find_wall_spot(bbox_bl, 0.85, 0.36, "-X", (0.0, -1.0), prefer_t=0.35, local_y_min=0.0, local_y_max=0.65)
+                           or placer.find_hull_spot(bbox_bl, 0.85, 0.36, (0.0, -1.0), prefer=(x0 + 3.0, y1), local_y_min=0.0, local_y_max=0.65))
                 if sp_cons:
-                    with kit.at(st_x, st_y, z0, rz=PI):
+                    st_x, st_y, st_rz = sp_cons
+                    with kit.at(st_x, st_y, z0, rz=st_rz):
                         kit.console(1.6, "cargo", "keysA", 1.75)
+                else:
+                    st_x, st_y = (cr_x - 1.5, cr_y + 0.8)
                 meta_stations.append({
                     "id": "cargo_trade",
                     "label": "CARGO BAY MANIFEST CONSOLE\n[E] Commodities Market & Hold",
                     "pos": [round(st_x, 2), round(cy_floor + 1.0, 2), round(-st_y, 2)],
                     "radius": 2.9,
                 })
-            # Place tall strapped freight containers along periphery
-            for k in range(2):
-                pref = (cx + (-2.4 if k == 0 else 2.4), cy + (1.2 if k == 0 else -1.0))
-                sp = placer.find_spot(bbox_bl, 0.58, 0.52, prefer=pref, margin=0.45)
+            # Line tall strapped freight containers neatly along the curved outer hull wall
+            for k, pref in enumerate(((cx - 2.0, y1), (cx + 2.5, y1), (x1, cy))):
+                sp = placer.find_hull_spot(bbox_bl, 0.52, 0.46, (0.0, -1.0), prefer=pref)
                 if sp:
-                    with kit.at(sp[0], sp[1], z0, rz=0.15 if k == 0 else -0.22):
-                        kit.crate((0.95, 0.85, 0.85), "crate" if k == 0 else "darkhatch", "tan" if k == 0 else "bluecase")
+                    with kit.at(sp[0], sp[1], z0, rz=sp[2]):
+                        kit.crate((0.95, 0.85, 0.85), "crate" if k % 2 == 0 else "darkhatch", "tan" if k % 2 == 0 else "bluecase")
             continue
 
         # 2-Deck Shuttle Bay
@@ -650,37 +831,44 @@ def furnish_deck_rooms(
                 })
             continue
 
-        # Berth A-1 Airlock
+        # Berth A-1 Airlock: console against inner partition wall, crate tucked against hull
         if fix == "airlock":
-            sp_c = placer.find_spot(bbox_bl, 0.85, 0.45, prefer=(cx - 1.5, cy + 0.6), margin=0.50)
+            sp_c = (placer.find_wall_spot(bbox_bl, 0.82, 0.36, "-X", (0.0, -1.0), prefer_t=0.45, local_y_min=0.0, local_y_max=0.65)
+                    or placer.find_hull_spot(bbox_bl, 0.82, 0.36, (0.0, -1.0), prefer=(cx, y1), local_y_min=0.0, local_y_max=0.65))
             if sp_c:
-                with kit.at(sp_c[0], sp_c[1], z0, rz=PI):
+                with kit.at(sp_c[0], sp_c[1], z0, rz=sp_c[2]):
                     kit.console(1.5, "warn", "keysA", 1.6)
-            sp_cr = placer.find_spot(bbox_bl, 0.55, 0.50, prefer=(cx - 2.6, cy - 0.8), margin=0.50)
+            sp_cr = placer.find_hull_spot(bbox_bl, 0.48, 0.44, (0.0, -1.0), prefer=(cx - 2.0, y1))
             if sp_cr:
-                with kit.at(sp_cr[0], sp_cr[1], z0, rz=0.25):
+                with kit.at(sp_cr[0], sp_cr[1], z0, rz=sp_cr[2]):
                     kit.crate((0.85, 0.75, 0.70), "crate", "bluecase")
             continue
 
-        # Ten-Forward Lounge / Mess / Galley
+        # Ten-Forward Lounge: curved bar + overhead canopy, panoramic window sofa & intimate window cocktail tables!
         if fix == "lounge":
-            sp_b = placer.find_spot(bbox_bl, 1.85, 0.95, prefer=(cx, cy - 0.5), margin=0.45)
+            sp_b = placer.find_spot(bbox_bl, 1.90, 0.98, prefer=(cx, cy - 0.8), margin=0.45)
             if sp_b:
                 with kit.at(sp_b[0], sp_b[1], z0):
                     kit.prop_bar()
-            sp_s = placer.find_spot(bbox_bl, 1.35, 0.55, prefer=(cx - 1.5, cy + 1.2), margin=0.40)
+            sp_s = placer.find_hull_spot(bbox_bl, 1.32, 0.52, (0.0, -1.0), prefer=(cx - 2.2, y1))
             if sp_s:
-                with kit.at(sp_s[0], sp_s[1], z0, rz=PI):
+                with kit.at(sp_s[0], sp_s[1], z0, rz=sp_s[2]):
                     kit.prop_sofa(2.4)
-            sp_p = placer.find_spot(bbox_bl, 0.35, 0.35, prefer=(cx + 2.2, cy + 1.1), margin=0.35)
-            if sp_p:
-                with kit.at(sp_p[0], sp_p[1], z0):
-                    kit.plant(1.05, 0.25, seed=dn * 11)
-                    kit.col_cyl((0, 0, 0.4), 0.25, 0.8, 8)
+            # Intimate round Ten-Forward cocktail table + glowing lamp + armchairs near forward starboard windows
+            sp_ct = placer.find_spot(bbox_bl, 1.05, 0.56, prefer=(cx + 2.4, y1 - 1.45), margin=0.42)
+            if sp_ct:
+                with kit.at(sp_ct[0], sp_ct[1], z0):
+                    kit.prop_cocktail_table()
+            for px_pref in (cx + 4.2, cx - 4.4):
+                sp_p = placer.find_hull_spot(bbox_bl, 0.34, 0.34, (0.0, -1.0), prefer=(px_pref, y1))
+                if sp_p:
+                    with kit.at(sp_p[0], sp_p[1], z0):
+                        kit.plant(1.10, 0.25, seed=dn * 11 + int(abs(px_pref)))
+                        kit.col_cyl((0, 0, 0.4), 0.25, 0.8, 8)
             continue
 
         if fix == "mess":
-            sp_t = placer.find_spot(bbox_bl, 0.85, 1.15, prefer=(cx - 0.8, cy + 0.4), margin=0.40)
+            sp_t = placer.find_spot(bbox_bl, 0.95, 1.25, prefer=(cx - 0.6, cy), margin=0.45)
             if sp_t:
                 with kit.at(sp_t[0], sp_t[1], z0):
                     kit.prop_ops_table()
@@ -694,24 +882,32 @@ def furnish_deck_rooms(
                     "pos": [round(sp_t[0], 2), round(cy_floor + 1.0, 2), round(-sp_t[1], 2)],
                     "radius": 2.9,
                 })
-            sp_s = placer.find_spot(bbox_bl, 1.35, 0.55, prefer=(cx + 1.8, cy + 1.1), margin=0.40)
+            sp_s = placer.find_hull_spot(bbox_bl, 1.32, 0.52, (0.0, -1.0), prefer=(cx + 1.5, y1))
             if sp_s:
-                with kit.at(sp_s[0], sp_s[1], z0, rz=PI):
+                with kit.at(sp_s[0], sp_s[1], z0, rz=sp_s[2]):
                     kit.prop_sofa(2.4)
             continue
 
+        # Galley Kitchen: replicator/galley wall flush against inner partition wall (or outer hull)
         if fix == "galley":
-            sp_g = placer.find_spot(bbox_bl, 1.75, 0.45, prefer=(cx, cy), margin=0.20)
+            sp_g = (placer.find_wall_spot(bbox_bl, 1.74, 0.42, "+X", (0.0, -1.0), prefer_t=0.55, local_y_min=0.0, local_y_max=0.72)
+                    or placer.find_hull_spot(bbox_bl, 1.74, 0.42, (0.0, -1.0), prefer=(cx, y1), local_y_min=0.0, local_y_max=0.72))
             if sp_g:
-                with kit.at(sp_g[0], sp_g[1], z0, rz=PI):
+                with kit.at(sp_g[0], sp_g[1], z0, rz=sp_g[2]):
                     kit.prop_galley_wall()
             continue
 
-        # Sickbay
+        # Sickbay: biobed headboard against outer hull/wall, med cabinet flush against partition wall
         if fix == "sickbay":
-            sp_m = placer.find_spot(bbox_bl, 0.72, 1.45, prefer=(cx - 0.6, cy + 0.3), margin=0.40)
+            sp_cab = (placer.find_wall_spot(bbox_bl, 1.04, 0.34, "+X", (0.0, -1.0), prefer_t=0.55, local_y_min=-0.14, local_y_max=0.45)
+                      or placer.find_hull_spot(bbox_bl, 1.04, 0.34, (0.0, -1.0), prefer=(cx + 1.8, y1), local_y_min=-0.14, local_y_max=0.45))
+            if sp_cab:
+                with kit.at(sp_cab[0], sp_cab[1], z0, rz=sp_cab[2]):
+                    kit.prop_med_cabinet()
+            sp_m = (placer.find_hull_spot(bbox_bl, 0.80, 1.42, (0.0, -1.0), prefer=(cx - 0.5, y1), local_y_min=-1.48, local_y_max=1.18)
+                    or placer.find_wall_spot(bbox_bl, 0.80, 1.42, "+X", (0.0, -1.0), prefer_t=0.30, local_y_min=-1.48, local_y_max=1.18))
             if sp_m:
-                with kit.at(sp_m[0], sp_m[1], z0):
+                with kit.at(sp_m[0], sp_m[1], z0, rz=sp_m[2]):
                     kit.prop_biobed()
                 meta_stations.append({
                     "id": "capt_codex",
@@ -719,23 +915,32 @@ def furnish_deck_rooms(
                     "pos": [round(sp_m[0], 2), round(cy_floor + 1.0, 2), round(-sp_m[1], 2)],
                     "radius": 2.8,
                 })
-            sp_cab = placer.find_spot(bbox_bl, 1.05, 0.35, prefer=(cx + 1.2, cy + 1.2), margin=0.30)
-            if sp_cab:
-                with kit.at(sp_cab[0], sp_cab[1], z0, rz=PI):
-                    kit.prop_med_cabinet()
             continue
 
-        # Crew Bunks & Officer / Captain Suites
+        # Crew Bunks & Officer / Captain Suites: bunks snapped flush against the outer hull wall!
         if fix in ("bunk4", "bunk2", "officer_cabin"):
             is_captain = ("CAPTAIN" in rm["name"].upper()) or (dn in (deck_count - 1, deck_count - 2) and fix == "officer_cabin")
-            sp_b = placer.find_spot(bbox_bl, 0.80, 1.28, prefer=(cx + w_m * 0.25, cy), margin=0.35)
+            # Prefer port hull for port suites, starboard hull for starboard suites, forward hull for center suite
+            bunk_pref = (x0 + 1.5, y1 - 1.5) if cx < -2.0 else ((x1 - 1.5, y1 - 1.5) if cx > 2.0 else (cx + 1.5, y1))
+            sp_b = (placer.find_hull_spot(bbox_bl, 0.76, 1.24, (1.0, 0.0), prefer=bunk_pref, hull_margin=0.22)
+                    or placer.find_wall_spot(bbox_bl, 0.76, 1.24, "+X" if cx >= 0 else "-X", (1.0, 0.0), prefer_t=0.65))
             if sp_b:
-                with kit.at(sp_b[0], sp_b[1], z0):
+                with kit.at(sp_b[0], sp_b[1], z0, rz=sp_b[2]):
                     kit.prop_bunk_unit(doubles=(fix in ("bunk4", "bunk2")),
                                        sign_name="sign_quarters" if fix == "officer_cabin" else "sign_bunk")
-            sp_d = placer.find_spot(bbox_bl, 0.90, 0.55, prefer=(cx - w_m * 0.20, cy + 0.3), margin=0.35)
+            # For 4-berth suites, place a second double bunk along the opposite side of the hull/partition
+            if fix == "bunk4":
+                sp_b2 = (placer.find_hull_spot(bbox_bl, 0.76, 1.24, (1.0, 0.0), prefer=(cx - 2.5, y1), hull_margin=0.22)
+                         or placer.find_wall_spot(bbox_bl, 0.76, 1.24, "-X", (1.0, 0.0), prefer_t=0.60))
+                if sp_b2:
+                    with kit.at(sp_b2[0], sp_b2[1], z0, rz=sp_b2[2]):
+                        kit.prop_bunk_unit(doubles=True, sign_name="sign_bunk")
+            # Desk snapped neatly against an interior partition wall (back at +Y, chair at -Y)
+            desk_wall = "+X" if cx < -2.0 else "-X"
+            sp_d = (placer.find_wall_spot(bbox_bl, 0.90, 0.52, desk_wall, (0.0, 1.0), prefer_t=0.45, local_y_min=-1.08, local_y_max=0.48)
+                    or placer.find_hull_spot(bbox_bl, 0.90, 0.52, (0.0, 1.0), prefer=(cx, y1), local_y_min=-1.08, local_y_max=0.48))
             if sp_d:
-                with kit.at(sp_d[0], sp_d[1], z0):
+                with kit.at(sp_d[0], sp_d[1], z0, rz=sp_d[2]):
                     kit.prop_captain_desk()
                     with kit.at(0.0, -0.78, 0.0):
                         kit.chair("burgundy", "walnut_dk")
@@ -744,8 +949,9 @@ def furnish_deck_rooms(
                     "id": f"desk_d{dn}_{rid}",
                     "room": rm["name"],
                     "deck": dn,
-                    "pos": [round(sp_d[0] - 0.45, 2), round(cy_floor + 0.85, 2), round(-sp_d[1], 2)],
-                    "rot_y": 0.0,
+                    "pos": [round(sp_d[0] - 0.45 * math.cos(sp_d[2]), 2), round(cy_floor + 0.85, 2),
+                            round(-(sp_d[1] - 0.45 * math.sin(sp_d[2])), 2)],
+                    "rot_y": round(sp_d[2], 3),
                 })
                 if is_captain:
                     meta_stations.append({
@@ -756,38 +962,46 @@ def furnish_deck_rooms(
                     })
             continue
 
-        # Heads & Showers
+        # Heads & Showers: snapped flush against the aft/outer hull wall facing toward the door
         if fix in ("head", "showers"):
-            sp_h = placer.find_spot(bbox_bl, 0.92, 0.65, prefer=(cx - 0.6, cy), margin=0.25)
+            # Bridge Head (Deck 8) has outer hull on +X; all other heads/showers have outer hull on -Y
+            head_pref = (x1, cy) if (dn == deck_count and x0 > 4.0) else (cx - 1.2, y0)
+            sp_h = (placer.find_hull_spot(bbox_bl, 0.90, 0.55, (0.0, -1.0), prefer=head_pref, hull_margin=0.22, local_y_min=-0.35, local_y_max=0.60)
+                    or placer.find_wall_spot(bbox_bl, 0.90, 0.55, "-Y", (0.0, -1.0), prefer_t=0.35, local_y_min=-0.35, local_y_max=0.60))
             if sp_h:
-                with kit.at(sp_h[0], sp_h[1], z0):
+                with kit.at(sp_h[0], sp_h[1], z0, rz=sp_h[2]):
                     kit.prop_head_unit()
             if fix == "showers" or w_m > 3.5:
-                sp_sh = placer.find_spot(bbox_bl, 0.62, 0.62, prefer=(cx + 1.0, cy), margin=0.25)
+                sh_pref = (x1 - 0.8, y0) if not (dn == deck_count and x0 > 4.0) else (cx, y0)
+                sp_sh = (placer.find_hull_spot(bbox_bl, 0.58, 0.58, (0.0, -1.0), prefer=sh_pref, hull_margin=0.22)
+                         or placer.find_wall_spot(bbox_bl, 0.58, 0.58, "-Y", (0.0, -1.0), prefer_t=0.78))
                 if sp_sh:
-                    with kit.at(sp_sh[0], sp_sh[1], z0):
+                    with kit.at(sp_sh[0], sp_sh[1], z0, rz=sp_sh[2]):
                         kit.prop_shower_unit()
             continue
 
-        # Labs / Astrometrics / Hydroponics / Tactical / Flight Ctrl / Briefing / EPS / Workshop
+        # Labs / Astrometrics / Hydroponics: lab bench flush against outer hull wall (facing hull/window)
         if fix in ("lab", "astrometrics", "hydroponics"):
-            sp_l = placer.find_spot(bbox_bl, 1.10, 0.48, prefer=(cx, cy + 0.4), margin=0.35)
+            lab_pref = (cx, y0) if cy < 0.0 else (cx, y1)
+            sp_l = (placer.find_hull_spot(bbox_bl, 1.08, 0.45, (0.0, 1.0), prefer=lab_pref, local_y_min=-1.08, local_y_max=0.45)
+                    or placer.find_wall_spot(bbox_bl, 1.08, 0.45, "-Y" if cy < 0.0 else "+Y", (0.0, 1.0), prefer_t=0.5, local_y_min=-1.08, local_y_max=0.45))
             if sp_l:
-                with kit.at(sp_l[0], sp_l[1], z0):
+                with kit.at(sp_l[0], sp_l[1], z0, rz=sp_l[2]):
                     kit.prop_lab_bench()
                     with kit.at(0.0, -0.78, 0.0):
                         kit.chair("teal", "graphite")
                         kit.col_cyl((0, 0, 0.45), 0.26, 0.9, 8)
-            sp_p = placer.find_spot(bbox_bl, 0.35, 0.35, prefer=(cx - 1.2, cy - 0.6), margin=0.30)
+            sp_p = placer.find_hull_spot(bbox_bl, 0.34, 0.34, (0.0, 1.0), prefer=(cx - 2.2, lab_pref[1]))
             if sp_p:
                 with kit.at(sp_p[0], sp_p[1], z0):
                     kit.plant(1.15, 0.25, seed=dn * 19 + rid)
                     kit.col_cyl((0, 0, 0.4), 0.25, 0.8, 8)
             continue
 
+        # Briefing / Tactical / Flight Ctrl / EPS / Workshop / Life Support: consoles against walls/hull
         if fix in ("briefing", "tactical", "drone_ctrl", "flight_ctrl", "avionics", "eps", "workshop", "lifesupport"):
             if fix == "briefing":
-                sp_b = placer.find_spot(bbox_bl, 0.85, 1.15, prefer=(cx, cy), margin=0.35)
+                sp_b = placer.find_spot(bbox_bl, 0.95, 1.25, prefer=(cx, cy), margin=0.45)
                 if sp_b:
                     with kit.at(sp_b[0], sp_b[1], z0):
                         kit.prop_ops_table()
@@ -796,17 +1010,22 @@ def furnish_deck_rooms(
                                 kit.chair("teal", "graphite")
                                 kit.col_cyl((0, -0.04, 0.45), 0.26, 0.9, 8)
             else:
-                sp_w = placer.find_spot(bbox_bl, 0.85, 0.42, prefer=(cx, cy), margin=0.30)
+                scr = "reactor" if fix in ("eps", "lifesupport") else ("tactical" if fix == "tactical" else "nav")
+                cons_pref = (cx, y0) if cy < 0.0 else (cx, y1)
+                sp_w = (placer.find_hull_spot(bbox_bl, 0.82, 0.36, (0.0, -1.0), prefer=cons_pref, local_y_min=0.0, local_y_max=0.65)
+                        or placer.find_wall_spot(bbox_bl, 0.82, 0.36, "-Y" if cy < 0.0 else "+Y", (0.0, -1.0), prefer_t=0.5, local_y_min=0.0, local_y_max=0.65))
                 if sp_w:
-                    scr = "reactor" if fix in ("eps", "lifesupport") else ("tactical" if fix == "tactical" else "nav")
-                    with kit.at(sp_w[0], sp_w[1], z0, rz=PI):
+                    with kit.at(sp_w[0], sp_w[1], z0, rz=sp_w[2]):
                         kit.console(1.5, scr, ("keysA", "keysB", "keysC")[(dn + rid) % 3], 1.75)
             continue
 
-        # Fallback: plant or cargo crate if room is tiny storage/locker/gym/etc.
-        sp_f = placer.find_spot(bbox_bl, 0.50, 0.50, prefer=(cx, cy), margin=0.30)
+        # Fallback: crate tucked neatly against outer hull wall for storage/armory/eva rooms
+        fb_pref = (cx, y0) if cy < 0.0 else (cx, y1)
+        sp_f = (placer.find_hull_spot(bbox_bl, 0.45, 0.42, (0.0, -1.0), prefer=fb_pref)
+                or placer.find_spot(bbox_bl, 0.50, 0.50, prefer=(cx, cy), margin=0.30))
         if sp_f:
-            with kit.at(sp_f[0], sp_f[1], z0):
+            rz_f = sp_f[2] if len(sp_f) == 3 else 0.0
+            with kit.at(sp_f[0], sp_f[1], z0, rz=rz_f):
                 kit.crate((0.75, 0.70, 0.65), "darkhatch" if fix in ("armory", "brig") else "crate", "bluecase")
 
 
@@ -926,15 +1145,31 @@ def build_interior(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool
                 continue
             if rid == rid_tl and dn > 1:
                 continue
-            if rid == rid_ms and dn > 1 and cx_m >= ms_bl[0] + stair_land_w:
+            if rid == rid_ms and dn > 1 and cx_m + BP_CELL_M * 0.5 > ms_bl[0] + stair_land_w + 1e-3:
                 continue
-            if rid == rid_aux and dn > 2 and aux_bl is not None and cx_m >= aux_bl[0] + 1.0:
+            if rid == rid_aux and dn > 2 and aux_bl is not None and cx_m + BP_CELL_M * 0.5 > aux_bl[0] + 1.0 + 1e-3:
                 continue
             fm = floor_mat_for(rbyid.get(rid))
             cells_by_mat.setdefault(fm, set()).add((ix, iz))
             floor_cells_all.add((ix, iz))
 
         deck_floor_rects_bl: list[tuple[float, float, float, float]] = []
+        # The stairwell opening ends exactly where the flight tops out, not on the 0.5 m cell grid: a grid edge
+        # left a 0.22 m lip of slab over the top flight that the walker's head and body ran into.
+        if rid_ms is not None and dn > 1:
+            fm_ms = floor_mat_for(rbyid.get(rid_ms))
+            stair_hole_filler(ms_bl, ms_bl[0] + stair_land_w, ox_m, z0, fm_ms[0], fm_ms[1], up=True, add_col=True)
+            stair_hole_fascia(ms_bl, ms_bl[0] + stair_land_w, z0)
+        if dn > 1 and tl_bl is not None:
+            # Same slab band above each turbolift doorway (the shaft opens to the south, -Y): close it toward the deck.
+            ty = tl_bl[2] - 0.09
+            zb, zt = z0 - SLAB_H - 0.03, z0
+            kit.emit(kit.P, [(tl_bl[0], ty, zb), (tl_bl[1], ty, zb), (tl_bl[1], ty, zt), (tl_bl[0], ty, zt)],  # winding faces -Y
+                     [(0, 1, 2, 3)], col="rib_dk")
+        if rid_aux is not None and dn > 2 and aux_bl is not None:
+            fm_aux = floor_mat_for(rbyid.get(rid_aux))
+            stair_hole_filler(aux_bl, aux_bl[0] + 1.0, ox_m, z0, fm_aux[0], fm_aux[1], up=True, add_col=True)
+            stair_hole_fascia(aux_bl, aux_bl[0] + 1.0, z0)
         for (fmat, fcol), cset in cells_by_mat.items():
             emit_clipped_strips(cset, g2d, ox_m, oz_m, occ_ix_min, occ_ix_max, z0, fmat, fcol, lp_out, up=True, add_col=True)
             for ix0, iz0, ix1, iz1 in greedy_rects(cset):
@@ -959,9 +1194,9 @@ def build_interior(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool
             cx_m = ox_m + (ix + 0.5) * BP_CELL_M
             if rid == rid_tl and dn < deck_count:
                 continue
-            if rid == rid_ms and dn < deck_count and cx_m >= ms_bl[0] + stair_land_w:
+            if rid == rid_ms and dn < deck_count and cx_m + BP_CELL_M * 0.5 > ms_bl[0] + stair_land_w + 1e-3:
                 continue
-            if rid == rid_aux and dn in aux_decks_set and (dn + 1) in aux_decks_set and aux_bl is not None and cx_m >= aux_bl[0] + 1.0:
+            if rid == rid_aux and dn in aux_decks_set and (dn + 1) in aux_decks_set and aux_bl is not None and cx_m + BP_CELL_M * 0.5 > aux_bl[0] + 1.0 + 1e-3:
                 continue
             if next_g is not None:
                 n_rid = int(next_g[iz][ix])
@@ -971,34 +1206,54 @@ def build_interior(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool
                         continue  # Open atrium above Warp Core and Shuttle Bay!
             ceil_cells.add((ix, iz))
 
+        if rid_ms is not None and dn < deck_count:
+            stair_hole_filler(ms_bl, ms_bl[0] + stair_land_w, ox_m, z0 + WALL_H, kit.P, "ceil", up=False, add_col=False)
+        if rid_aux is not None and aux_bl is not None and dn in aux_decks_set and (dn + 1) in aux_decks_set:
+            stair_hole_filler(aux_bl, aux_bl[0] + 1.0, ox_m, z0 + WALL_H, kit.P, "ceil", up=False, add_col=False)
         emit_clipped_strips(ceil_cells, g2d, ox_m, oz_m, occ_ix_min, occ_ix_max, z0 + WALL_H, kit.P, "ceil", lp_out, up=False, add_col=(dn == deck_count))
         if dn == deck_count:
             emit_clipped_strips(ceil_cells, g2d, ox_m, oz_m, occ_ix_min, occ_ix_max, z0 + DECK_HEIGHT, kit.P, "graphite", lp_out, up=True, add_col=False)
 
-        # --- 3. Ceiling Light Coffers & Warm/Cool Deck Lighting ---
-        warm_deck = (tier in ("living", "med"))
+        # --- 3. Space Hilton Recessed Ceiling Skylight Coffers & Warm Deck Lighting ---
+        warm_deck = (tier in ("living", "med", "cmd"))
         cove_col = "warm" if warm_deck else "white"
         xs_c = [ox_m + ix * BP_CELL_M for ix, _ in ceil_cells]
-        if xs_c:
+        ys_c = [-(oz_m + iz * BP_CELL_M) for _, iz in ceil_cells]
+        if xs_c and ys_c:
             min_x, max_x = min(xs_c), max(xs_c)
+            min_y, max_y = min(ys_c), max(ys_c)
+            n_cx = max(3, min(7, int((max_x - min_x) / 3.9)))
+            n_cy = max(1, min(4, int((max_y - min_y) / 3.6)))
+            for cj in range(n_cy):
+                ly = min_y + (max_y - min_y) * (cj + 0.5) / n_cy
+                for ci in range(n_cx):
+                    lx = min_x + (max_x - min_x) * (ci + 0.5) / n_cx
+                    # Leave room around the central Elliptical Bridge Skylight Dome on Bridge deck
+                    if dn == bridge_dn and math.hypot(lx - bridge_chair_xy[0], ly - (bridge_chair_xy[1] + 0.35)) < 3.4:
+                        continue
+                    if tl_bl[0] - 0.6 <= lx <= tl_bl[1] + 0.6 and tl_bl[2] - 0.6 <= ly <= tl_bl[3] + 0.6:
+                        continue
+                    ix_l = int(math.floor((lx - ox_m) / BP_CELL_M))
+                    iz_l = int(math.floor(((-ly) - oz_m) / BP_CELL_M))
+                    has_ceil_patch = all((ix_l + dx, iz_l + dz) in ceil_cells for dx in (-2, -1, 0, 1, 2) for dz in (-1, 0, 1))
+                    if has_ceil_patch:
+                        # Champagne outer coffer bezel + cherry-wood inner trim + unobstructed glowing frosted diffuser on bottom!
+                        kit.box((lx, ly, z0 + WALL_H - 0.026), (1.88, 0.90, 0.048), "rib", 0.014)
+                        if warm_deck:
+                            kit.box((lx, ly, z0 + WALL_H - 0.044), (1.72, 0.74, 0.022), None, 0.008, kit.WOOD)
+                        kit.glow(cove_col, (lx, ly, z0 + WALL_H - 0.060), (1.54, 0.58, 0.014))
             n_c = max(3, min(6, int((max_x - min_x) / 4.2)))
             for ci in range(n_c):
                 lx = min_x + (max_x - min_x) * (ci + 0.5) / n_c
-                ix_l = int(math.floor((lx - ox_m) / BP_CELL_M))
-                iz_l = int(math.floor((0.0 - oz_m) / BP_CELL_M))
-                has_ceil_patch = all((ix_l + dx, iz_l + dz) in ceil_cells for dx in (-1, 0, 1) for dz in (-1, 0, 1))
-                if has_ceil_patch and not (tl_bl[0] - 0.5 <= lx <= tl_bl[1] + 0.5):
-                    kit.box((lx, 0.0, z0 + WALL_H - 0.04), (1.6, 0.72, 0.07), "rib", 0.015)
-                    kit.glow(cove_col, (lx, 0.0, z0 + WALL_H - 0.014), (1.40, 0.54, 0.02))
                 # Always emit well-distributed Omni lights across Port/Center/Stbd inside the curved deck
                 if lp_out is None or point_in_convex_poly(lx, 0.0, lp_out, margin=1.0):
                     meta_lights.append({
                         "deck": dn,
                         "color": "warm" if warm_deck else "cool",
                         "pos": [round(lx, 2), round(z0 + 3.05, 2), 0.0],
-                        "col": [1.0, 0.90, 0.78] if warm_deck else [0.80, 0.92, 1.0],
-                        "range": 18.0,
-                        "energy": 1.35 if warm_deck else 1.28,
+                        "col": [1.0, 0.92, 0.82] if warm_deck else [0.88, 0.94, 1.0],
+                        "range": 19.0,
+                        "energy": 1.40 if warm_deck else 1.28,
                     })
         if dn <= (deck_count // 2) and rid_void is None:
             kit.tube([(-3.5, -1.15, z0 + WALL_H - 0.08), (4.5, -1.15, z0 + WALL_H - 0.08)], 0.045, "orange" if dn <= 2 else "steel_lt", 7, cap=False)
@@ -1012,9 +1267,11 @@ def build_interior(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool
                         (wx1 - wx0, wy1 - wy0, WALL_H))
 
         if dn < deck_count and rid_ms is not None:
-            kit.prop_uturn_stairs(z0, ms_bl[0], ms_bl[2], ms_bl[1] - ms_bl[0], ms_bl[3] - ms_bl[2], DECK_HEIGHT)
+            kit.prop_uturn_stairs(z0, ms_bl[0], ms_bl[2], ms_bl[1] - ms_bl[0], ms_bl[3] - ms_bl[2], DECK_HEIGHT,
+                                  close_under=(dn == 1))
         if dn in aux_decks_set and (dn + 1) in aux_decks_set and aux_bl is not None and rid_aux is not None:
-            kit.prop_uturn_stairs(z0, aux_bl[0], aux_bl[2], aux_bl[1] - aux_bl[0], aux_bl[3] - aux_bl[2], DECK_HEIGHT)
+            kit.prop_uturn_stairs(z0, aux_bl[0], aux_bl[2], aux_bl[1] - aux_bl[0], aux_bl[3] - aux_bl[2], DECK_HEIGHT,
+                                  close_under=(dn == min(aux_decks_set)))
 
         # --- 5. Sweeping Curved Exterior Bulkheads & Panoramic Live Windows (`TNG_Glass`) ---
         win_allowed_deck = (dn >= boarding_dn)
@@ -1186,6 +1443,9 @@ def build_interior(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool
 
             if fix_a in ("hangar_void", "core_void") or fix_b in ("hangar_void", "core_void"):
                 other_fix = fix_b if fix_a in ("hangar_void", "core_void") else fix_a
+                if other_fix in ("head", "showers", "bunk2", "bunk4", "officer_cabin", "sickbay"):
+                    kit.partition_run(z0, p0, p1, door_slots=[], wall_col="wall")
+                    return
                 kit.prop_catwalk_railing(p0, p1, z0)
                 if other_fix == "flight_ctrl":
                     kit.emit(kit.PART_GLASS,

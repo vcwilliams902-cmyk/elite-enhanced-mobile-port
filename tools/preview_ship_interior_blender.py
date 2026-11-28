@@ -98,13 +98,20 @@ def to_image(name, a):
 def s2l(c):
     return tuple(((v/12.92) if v <= .04045 else ((v+.055)/1.055)**2.4) for v in c[:3])
 
-# ---- lights, in Blender space (x, -z_godot, y_godot) ----------------------------------------------
+# ---- lights, in Blender space (x, -z_godot, y_godot) across all 8-14 decks ------------------------
 OMNIS = [
-    ((0, -2.4, 1.85), (.32, .88, 1.0), 1.65, 11.0), ((0, 1.3, 2.8), (1.0, .92, .82), 1.15, 10.0),
-    ((0, 0, 6.6), (1.0, .94, .84), 1.25, 12.0), ((0, 0, 10.4), (1.0, .88, .76), 1.25, 12.0),
-    ((0, 0, 14.2), (1.0, .90, .80), 1.20, 11.0), ((0, 0, 18.0), (1.0, .93, .86), 1.35, 12.0)]
-SUN = ((0.353553, 0.612372 * -1, 0.707107), (1.0, .95, .86), .65)   # direction to light
-AMBIENT = tuple(c * .72 for c in s2l((.74, .72, .68)))
+    ((0, -2.4, 1.85), (.32, .88, 1.0), 1.35, 11.5),
+    ((0,  2.5, 2.95), (1.0, .93, .84), 1.05, 12.5),
+    ((0,  1.5, 6.70), (1.0, .94, .85), 1.05, 13.5),
+    ((-9, 1.0, 10.45), (1.0, .93, .84), 1.00, 13.5), ((9, 1.0, 10.45), (1.0, .93, .84), 1.00, 13.5),
+    ((-9, 1.0, 14.20), (1.0, .93, .84), 1.02, 14.0), ((9, 1.0, 14.20), (1.0, .93, .84), 1.02, 14.0),
+    ((-6, 2.0, 17.95), (1.0, .92, .82), 1.02, 14.0), ((6, 2.0, 17.95), (1.0, .92, .82), 1.02, 14.0),
+    ((0,  5.2, 21.70), (1.0, .91, .80), 1.08, 13.5), ((-8, 0.5, 21.70), (1.0, .92, .82), 0.95, 13.0), ((8, 0.5, 21.70), (1.0, .92, .82), 0.95, 13.0),
+    ((0,  2.0, 25.45), (1.0, .93, .84), 1.05, 14.0),
+    ((-1, 2.2, 29.20), (1.0, .94, .86), 1.12, 14.5),
+]
+SUN = ((0.353553, -0.612372, 0.707107), (1.0, .95, .88), .44)   # direction to light
+AMBIENT = tuple(c * .58 for c in s2l((.78, .74, .69)))
 
 def light_group(tint, omnis=OMNIS, sun=SUN, ambient=AMBIENT):
     key = "PS2Light_%d" % (hash((tint, tuple(omnis), sun, ambient)) & 0xffffff)
@@ -135,8 +142,12 @@ def light_group(tint, omnis=OMNIS, sun=SUN, ambient=AMBIENT):
         L.new(v, n.inputs["Value"]); n.inputs["From Min"].default_value = a; n.inputs["From Max"].default_value = b
         return n.outputs["Result"]
     nrm = geo.outputs["Normal"]; pos = geo.outputs["Position"]
-    up = vm("DOT_PRODUCT", nrm, (0, 0, 1)); fill = m("MULTIPLY", sstep(up, -.30, .65), .30*.25)
-    st = tuple(c*.48 for c in s2l(tint))
+    up = vm("DOT_PRODUCT", nrm, (0, 0, 1))
+    # Give both floors (+Z) and Space Hilton cove ceilings (-Z) warm indirect room bounce fill!
+    fill_up = m("MULTIPLY", sstep(up, -.30, .65), .10)
+    fill_ceil = m("MULTIPLY", sstep(m("MULTIPLY", up, -1.0), .20, .85), .24)
+    fill = m("ADD", fill_up, fill_ceil, clamp=True)
+    st = tuple(c*.56 for c in s2l(tint))
     total = None
     def contribute(ldir, att, col, rng_mask):
         nonlocal total
@@ -159,7 +170,7 @@ def light_group(tint, omnis=OMNIS, sun=SUN, ambient=AMBIENT):
     return g
 
 def game_mat(name, color=(1, 1, 1), img=None, uv=(1, 1), em=(0, 0, 0), em_e=0.0, em_tex=0.0, refl=0.0,
-             alpha=None, vcol=False, tint=(.10, .22, .42), nearest=False, **lk):
+             alpha=None, vcol=False, tint=(.28, .24, .26), nearest=False, **lk):
     mat = bpy.data.materials.get("PV_" + name) or bpy.data.materials.new("PV_" + name)
     mat.use_nodes = True; nt = mat.node_tree; nt.nodes.clear(); N, L = nt.nodes, nt.links
     out = N.new("ShaderNodeOutputMaterial"); e = N.new("ShaderNodeEmission")
@@ -287,14 +298,21 @@ def v2_materials(texdir):
     import os
     G = game_mat; W = (1, 1, 1)
     def png(n):
+        p = os.path.join(texdir, n + ".png")
         im = bpy.data.images.get(n)
-        if im is None:
-            im = bpy.data.images.load(os.path.join(texdir, n + ".png")); im.name = n
+        if im is not None:
+            im.filepath = p
+            im.reload()
+        else:
+            im = bpy.data.images.load(p); im.name = n
         return im
     I = to_image; pal, det, scr = png("ShipPalette"), png("ShipDetail"), png("ShipScreens")
-    pad = I("pv2_pad", tex_padded((.13, .36, .50), (.07, .20, .31), (.24, .56, .74)))
-    c1 = I("pv2_c1", tex_carpet((.12, .34, .46), (.14, .40, .53))); c3 = I("pv2_c3", tex_carpet((.13, .25, .42), (.15, .31, .50))); c2 = I("pv2_c2", tex_carpet((.20, .31, .43), (.23, .37, .50)))
-    wood = I("pv_wood", tex_wood((.52, .32, .18), (.32, .18, .09), (.68, .45, .27))); grate = I("pv2_grate", tex_grid((.30, .36, .43), (.17, .22, .29)))
+    pad = I("pv2_pad", tex_padded((.24, .37, .46), (.14, .23, .30), (.34, .49, .59)))
+    c1 = I("pv2_c1", tex_carpet((.17, .35, .43), (.20, .41, .50)))
+    c3 = I("pv2_c3", tex_carpet((.42, .17, .22), (.48, .21, .27)))
+    c2 = I("pv2_c2", tex_carpet((.45, .38, .33), (.51, .43, .38)))
+    wood = I("pv_wood", tex_wood((.58, .33, .18), (.36, .18, .09), (.74, .48, .28)))
+    grate = I("pv2_grate", tex_grid((.34, .36, .40), (.20, .22, .26)))
     return {
         "SI_Paint": G("2Paint", W, pal, vcol=True), "SI_Gloss": G("2Gloss", W, pal, vcol=True, refl=.30), "SI_Detail": G("2Det", W, det, vcol=True),
         "SI_Screen": G("2Scr", (.35, .35, .35), scr, em=W, em_e=1.05, em_tex=1), "TNG_Slate_Pad": G("2Pad", W, pad, (2, 1), vcol=True),

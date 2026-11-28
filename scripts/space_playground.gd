@@ -16,8 +16,16 @@ const COLLISION_COOLDOWN_S := 0.75
 
 const PROMENADE_SCENE := preload("res://scenes/ONeillPromenade.tscn")
 const SHIP_SCENE := preload("res://scenes/TNGShipInterior.tscn")
-## The ship's rooms are bigger than the hull they are in, so they sit far below the flight sector.
-const SHIP_ZONE_OFFSET := Vector3(0.0, -40000.0, 60000.0)
+## The ship's rooms are bigger than the hull they are in, so they live in their own spot of the sector, kept apart
+## by layers rather than distance: they draw only on ShipWindows.ROOM_LAYER (hidden when not aboard), sector lights
+## leave that layer alone, and their bodies sit on physics layer ROOM_BODY_BIT, which only the walker touches while
+## aboard. Kept within ~2 km of the origin on purpose: at 72 km (the old offset) 32-bit positions only resolve ~4 mm,
+## so 2-3 mm trim offsets z-fought and the walker's contacts on the stairs were just as coarse. Here they resolve ~0.1 mm.
+const SHIP_ZONE_OFFSET := Vector3(0.0, -1500.0, 0.0)
+const ROOM_BODY_BIT := 10     # physics layer 11: everything solid in the ship's rooms
+const ROOM_WALKER_BIT := 11   # physics layer 12: the walker while aboard (room areas look for this)
+const WALKER_LAYER := 2       # the walker's usual layer / mask (Player.tscn)
+const WALKER_MASK := 1
 ## Station orbit around Earth (see OrbitFrame). Off holds it at its place at orbit time 0.
 const ORBIT_ENABLED := true
 const SOL_HULL_BURN_TOAST_S := 4.0
@@ -431,7 +439,37 @@ func _ensure_ship_zone() -> Node3D:
 		(node as VisualInstance3D).layers |= ShipWindows.ROOM_LAYER
 	zone.call("set_active", false)
 	_zones[Zone.SHIP] = zone
+	_isolate_room_node(zone, zone)
+	for light in get_tree().root.find_children("*", "Light3D", true, false):
+		_isolate_room_node(light as Node, zone)
+	get_tree().node_added.connect(_isolate_room_node.bind(zone))
 	return zone
+
+
+## Keeps the ship's rooms to themselves now that they sit near the sector: their bodies move to the room physics
+## layers, and any light outside them (bar the walker's own) stops lighting the room layer.
+func _isolate_room_node(node: Node, zone: Node3D) -> void:
+	if not is_instance_valid(zone):
+		return
+	var inside := node == zone or zone.is_ancestor_of(node)
+	if inside:
+		for n in [node] + node.find_children("*", "CollisionObject3D", true, false):
+			if n is CollisionObject3D:
+				var co := n as CollisionObject3D
+				if co.collision_layer & 1:
+					co.collision_layer = (co.collision_layer & ~1) | (1 << ROOM_BODY_BIT)
+				if co.collision_mask & 1:
+					co.collision_mask = (co.collision_mask & ~1) | (1 << ROOM_BODY_BIT)
+				if co.collision_mask & WALKER_LAYER:
+					co.collision_mask = (co.collision_mask & ~WALKER_LAYER) | (1 << ROOM_WALKER_BIT)
+	elif node is Light3D and not (walk_player != null and walk_player.is_ancestor_of(node)):
+		ShipWindows.keep_out_of_room(node as Light3D)
+
+
+## The walker touches the rooms only while aboard, and the sector only while not.
+func _set_walker_in_rooms(aboard: bool) -> void:
+	walk_player.collision_layer = (1 << ROOM_WALKER_BIT) if aboard else WALKER_LAYER
+	walk_player.collision_mask = (1 << ROOM_BODY_BIT) if aboard else WALKER_MASK
 
 
 ## Flying and walking the promenade share the sector. Walking the ship keeps it running too, because its windows
@@ -439,6 +477,7 @@ func _ensure_ship_zone() -> Node3D:
 func _activate_zone(kind: int) -> void:
 	promenade.call("set_active", kind == Zone.PROMENADE)
 	_zone_kind = kind
+	_set_walker_in_rooms(kind == Zone.SHIP)
 	hud_layer.visible = kind == Zone.FLIGHT
 	_refresh_view()
 	_update_region(0.0, true)

@@ -323,30 +323,30 @@ func _instantiate_tng_glb() -> void:
 		_glb_root.name = "TNG_ShipModel"
 		add_child(_glb_root)
 
-	var st_tint := Color(0.10, 0.22, 0.42)
-	var rib_panel_tex := PS2MaterialLib.make_panel_texture(Color(0.70, 0.80, 0.88), Color(0.46, 0.58, 0.70), Color(0.32, 0.44, 0.58))
+	var st_tint := Color(0.28, 0.24, 0.26)
+	var rib_panel_tex := PS2MaterialLib.make_panel_texture(Color(0.84, 0.78, 0.70), Color(0.60, 0.54, 0.48), Color(0.46, 0.40, 0.36))
 	var locker_wall_tex := PS2TextureGen.make_tng_Lockers_wall_texture(
-		Color(0.84, 0.90, 0.94), Color(0.56, 0.68, 0.78), Color(0.24, 0.88, 1.0), 128
+		Color(0.89, 0.84, 0.77), Color(0.68, 0.62, 0.54), Color(0.92, 0.66, 0.28), 128
 	)
 	var padded_cyan_tex := PS2TextureGen.make_tng_padded_wall_texture(
-		Color(0.13, 0.36, 0.50), Color(0.07, 0.20, 0.31), Color(0.24, 0.56, 0.74), 16, 128
+		Color(0.24, 0.37, 0.46), Color(0.14, 0.23, 0.30), Color(0.34, 0.49, 0.59), 16, 128
 	)
 	var carpet_cyan_tex := PS2TextureGen.make_tng_carpet_texture(
-		Color(0.12, 0.34, 0.46), Color(0.14, 0.40, 0.53), 128
+		Color(0.17, 0.35, 0.43), Color(0.20, 0.41, 0.50), 128
 	)
 	var carpet_slate_tex := PS2TextureGen.make_tng_carpet_texture(
-		Color(0.20, 0.31, 0.43), Color(0.23, 0.37, 0.50), 128
+		Color(0.45, 0.38, 0.33), Color(0.51, 0.43, 0.38), 128
 	)
 	var carpet_bridge_tex := PS2TextureGen.make_tng_carpet_texture(
-		Color(0.13, 0.25, 0.42), Color(0.15, 0.31, 0.50), 128
+		Color(0.42, 0.17, 0.22), Color(0.48, 0.21, 0.27), 128
 	)
 	var wood_walnut_tex := PS2TextureGen.make_tng_wood_grain_texture(
-		Color(0.52, 0.32, 0.18), Color(0.32, 0.18, 0.09), Color(0.68, 0.45, 0.27), 128
+		Color(0.58, 0.33, 0.18), Color(0.36, 0.18, 0.09), Color(0.74, 0.48, 0.28), 128
 	)
 	var door_xbrace_tex := PS2TextureGen.make_tng_door_panel_texture(
-		Color(0.22, 0.52, 0.72), Color(0.12, 0.28, 0.42), Color(0.32, 0.94, 1.0), 128
+		Color(0.74, 0.67, 0.58), Color(0.56, 0.46, 0.38), Color(1.0, 0.78, 0.42), 128
 	)
-	var grate_tex := PS2MaterialLib.make_grid_texture(Color(0.30, 0.36, 0.43), Color(0.17, 0.22, 0.29), 128, 16)
+	var grate_tex := PS2MaterialLib.make_grid_texture(Color(0.34, 0.36, 0.40), Color(0.20, 0.22, 0.26), 128, 16)
 	var lcars_amber_tex := PS2TextureGen.make_lcars_panel_texture(Color(1.0, 0.64, 0.18), Color(0.32, 0.88, 1.0))
 	var lcars_cyan_tex := PS2TextureGen.make_lcars_panel_texture(Color(0.24, 0.86, 1.0), Color(1.0, 0.64, 0.18))
 	var lcars_pink_tex := PS2TextureGen.make_lcars_panel_texture(Color(0.96, 0.38, 0.68), Color(0.28, 0.88, 1.0))

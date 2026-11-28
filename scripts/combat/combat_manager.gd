@@ -368,7 +368,7 @@ func _on_destroyed(s: Saucer) -> void:
 	_spawn_blast(s.sol, Saucer.RADIUS_M * 3.2)
 	var d := s.sol.minus(_ship_sol()).length()
 	Sfx.play("impact", clampf(-3.0 - d / 600.0, -24.0, -3.0), 0.55)
-	host.call("_show_toast", "SAUCER DESTROYED — BOUNTY %d CR" % s.bounty, 3.0)
+	host.call("_show_toast", "%s DESTROYED — BOUNTY %d CR" % [s.label, s.bounty], 3.0)
 	hostile_destroyed.emit(s)
 	_remove_hostile(s)
 

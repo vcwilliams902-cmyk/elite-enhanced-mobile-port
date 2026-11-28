@@ -57,6 +57,9 @@ var _burst_gap := 1.0
 var _side := false
 var _rng := RandomNumberGenerator.new()
 var _rim: Node3D = null
+var _rotor_z: Node3D = null
+var _rotor_x: Node3D = null
+var _faction := "UFO"
 var _model: Node3D = null
 var _beacon: MeshInstance3D = null
 var _beacon_mat: StandardMaterial3D = null
@@ -70,6 +73,7 @@ func configure(id: String) -> void:
 	archetype_id = id
 	var def := ShipArchetypes.get_def(id)
 	label = String(def["label"])
+	_faction = String(def.get("faction", "UFO"))
 	max_hp = float(def["hp"])
 	hp = max_hp
 	hit_radius = float(def["radius_m"])
@@ -98,16 +102,20 @@ func _ready() -> void:
 			scene = MODEL
 		_model = scene.instantiate() as Node3D
 		add_child(_model)
-	_rim = _model.find_child("Saucer_Rim", true, false) as Node3D
+	_rim = _model.find_child("Saucer_Rim*", true, false) as Node3D
+	_rotor_z = _model.find_child("Saucer_RotorZ*", true, false) as Node3D
+	_rotor_x = _model.find_child("Saucer_RotorX*", true, false) as Node3D
 	_orbit_dir = 1.0 if _rng.randf() < 0.5 else -1.0
 	_weave = _rng.randf() * TAU
 	_next_strafe = _rng.randf_range(5.0, 9.0)
 	_build_beacon()
 
 
-## A soft red glow that grows with distance, so a saucer far off is still a dot you can see and follow, and a red light
-## that picks it out of the dark when it is near.
+## A soft faction-tinted glow that grows with distance, so a hostile far off is still a dot you can see and follow.
 func _build_beacon() -> void:
+	var is_ancient := (_faction == "ANCIENT")
+	var b_col := Color(0.20, 0.96, 0.88, 0.62) if is_ancient else Color(1.0, 0.3, 0.18, 0.6)
+	var l_col := Color(0.22, 0.95, 0.88) if is_ancient else Color(1.0, 0.3, 0.2)
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
 	grad.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
@@ -124,7 +132,7 @@ func _build_beacon() -> void:
 	_beacon_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_beacon_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_beacon_mat.albedo_texture = tex
-	_beacon_mat.albedo_color = Color(1.0, 0.3, 0.18, 0.6)
+	_beacon_mat.albedo_color = b_col
 	_beacon_mat.disable_receive_shadows = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -135,7 +143,7 @@ func _build_beacon() -> void:
 	_beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_beacon)
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.3, 0.2)
+	light.light_color = l_col
 	light.light_energy = 2.5
 	light.omni_range = 80.0
 	light.position = Vector3(0.0, 5.0, 0.0)
@@ -269,6 +277,10 @@ func place(to_world: Basis, ship_sol: Vec3D, origin: Vector3 = Vector3.ZERO) -> 
 	basis = (to_world * facing).orthonormalized()
 	if _rim != null:
 		_rim.rotation.y = fposmod(_t * RIM_SPIN, TAU)
+	if _rotor_z != null:
+		_rotor_z.rotation.z = fposmod(-_t * RIM_SPIN * 1.25, TAU)
+	if _rotor_x != null:
+		_rotor_x.rotation.x = fposmod(_t * RIM_SPIN * 0.9, TAU)
 	if _beacon != null:
 		var dist := position.distance_to(origin)
 		_beacon.scale = Vector3.ONE * clampf(dist * 0.014, 34.0, 500.0)

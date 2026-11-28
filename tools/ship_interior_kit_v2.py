@@ -627,11 +627,13 @@ def bay_window(w: float, seed: int, d: int) -> None:
     h = w / 2
     bay_base(w)
     extrude([(0, 0.36), (0.14, 0.36), (0.14, 0.88), (0.30, 0.96), (0.32, 1.00), (0.30, 1.04), (-0.06, 1.06), (-0.06, 0.36)], -h, h, "wall2", caps=False)
+    if w > 0.36 and d >= 5:
+        box((0, 0.26, 1.035), (w - 0.06, 0.12, 0.038), None, 0.012, WOOD)
     if w > 0.40:
         box((0, 0.155, 0.62), (w - 0.16, 0.03, 0.40), "wall", 0.012)
         decal("vent", (0, 0.172, 0.62), min(0.34, w * 0.4), 0.17, "detail")
     extrude([(-0.06, 2.84), (0.10, 2.86), (0.22, 2.92), (0.40, 3.14), (0.40, 3.20), (-0.06, 3.20)], -h, h, "wall2", caps=False)
-    glow("warm" if 7 <= d <= 11 else "white", (0, 0.06, 2.842), (max(0.12, w - 0.12), 0.05, 0.02))
+    glow("warm" if d >= 4 else "white", (0, 0.06, 2.842), (max(0.12, w - 0.12), 0.05, 0.02))
     extrude([(-0.06, 3.20), (0.30, 3.20), (0.46, 3.36), (0.46, WALL_H), (-0.06, WALL_H)], -h, h, "rib_dk", caps=False)
     emit(GLASS, [(-h, 0.0, 1.04), (h, 0.0, 1.04), (h, 0.0, 2.85), (-h, 0.0, 2.85)], [(0, 1, 2, 3)], uvs=[[(0, 0), (1, 0), (1, 1), (0, 1)]], shade=False)
 
@@ -685,8 +687,8 @@ def bay(kind: str, w: float, seed: int = 0, d: int = 1) -> None:
         return
     h = w / 2
     rd = random.Random(seed * 7 + d)
-    warm = 7 <= d <= 11
-    pad = "teal" if d <= 6 else ("burgundy" if d in (8, 9, 11) else ("navy" if d >= 12 else "teal"))
+    warm = d >= 4
+    pad = "teal" if d <= 3 else ("burgundy" if d >= 8 else ("mauve" if d in (5, 6, 7) else "champagne"))
     bay_base(w)
     if kind in ("pad", "screen"):
         box((0, 0.06, 1.40), (w, 0.12, 2.08), "wall", 0)
@@ -696,18 +698,21 @@ def bay(kind: str, w: float, seed: int = 0, d: int = 1) -> None:
         if pw > 0.18:
             if kind == "pad":
                 for i in range(n):
-                    pillow((-h + 0.06 + pw * (i + 0.5), 0.13, 1.00), (pw - 0.03, 0.72, 0.11), pad, 0.022, 2, 2, rx=-PI / 2, mat=PADM if pad == "teal" else P, r=0.05)
-                    pillow((-h + 0.06 + pw * (i + 0.5), 0.13, 1.72), (pw - 0.03, 0.64, 0.11), pad, 0.022, 2, 2, rx=-PI / 2, mat=PADM if pad == "teal" else P, r=0.05)
+                    pillow((-h + 0.06 + pw * (i + 0.5), 0.13, 1.00), (pw - 0.03, 0.72, 0.11), pad, 0.024, 2, 2, rx=-PI / 2, mat=PADM if pad == "teal" else P, r=0.05)
+                    pillow((-h + 0.06 + pw * (i + 0.5), 0.13, 1.72), (pw - 0.03, 0.64, 0.11), "champagne" if d >= 5 else pad, 0.022, 2, 2, rx=-PI / 2, mat=P, r=0.05)
                 if w > 0.45:
-                    tube([(-h + 0.10, 0.16, 1.385), (-h + 0.10, 0.235, 1.385), (h - 0.10, 0.235, 1.385), (h - 0.10, 0.16, 1.385)],
-                         0.018, "orange" if d <= 6 else "steel_lt", 6, P if d <= 6 else GLOSS)
+                    if d >= 5:
+                        box((0, 0.155, 1.385), (w - 0.12, 0.05, 0.055), None, 0.012, WOOD)
+                    else:
+                        tube([(-h + 0.10, 0.16, 1.385), (-h + 0.10, 0.235, 1.385), (h - 0.10, 0.235, 1.385), (h - 0.10, 0.16, 1.385)],
+                             0.018, "orange" if d <= 2 else "steel_lt", 6, P if d <= 2 else GLOSS)
                 box((0, 0.13, 2.20), (w - 0.06, 0.03, 0.28), "wall2", 0.01)
                 if w > 0.45:
                     decal(rd.choice(("bandA", "bandB", "bandC")), (0, 0.148, 2.20), w - 0.30, 0.045)
             else:
                 sw = min(max(0.35, w - 0.34), 1.25)
                 for i in range(n):
-                    pillow((-h + 0.06 + pw * (i + 0.5), 0.12, 0.92), (pw - 0.03, 0.56, 0.10), pad, 0.02, 2, 2, rx=-PI / 2, mat=PADM if pad == "teal" else P, r=0.05)
+                    pillow((-h + 0.06 + pw * (i + 0.5), 0.124, 0.92), (pw - 0.03, 0.56, 0.10), pad, 0.02, 2, 2, rx=-PI / 2, mat=PADM if pad == "teal" else P, r=0.05)
                 box((0, 0.13, 1.70), (max(0.25, w - 0.10), 0.05, 0.84), "rib_dk", 0.02)
                 scr = rd.choice(("reactor", "cargo", "nav", "systems_14", "tactical", "chart"))
                 screen_on(scr, (0, 0.20, 1.74), sw, sw / 2)
@@ -848,10 +853,12 @@ def portal_tng(w: float = 1.6, h: float = 2.48, wall_h: float = WALL_H, jamb_w: 
         ]
         emit(P, v, outward(v, [(0, 1, 2, 3), (1, 4, 2), (0, 3, 5), (3, 2, 4, 5)]), col="rib")
         for sy in (-1, 1):
-            box((s * (hw + jamb_w * 0.5), sy * (jd * 0.5 + 0.012), 1.24), (0.14, 0.02, 1.65), "rib_dk", 0.01)
+            # Sleek recessed TNG LCARS door-chime bezel instead of huge neon pillar bar
+            box((s * (hw + jamb_w * 0.5), sy * (jd * 0.5 + 0.012), 1.38), (0.13, 0.022, 0.68), "black", 0.008, GLOSS)
+            glow(accent, (s * (hw + jamb_w * 0.5), sy * (jd * 0.5 + 0.025), 1.24), (0.075, 0.006, 0.32))
             if deck_num is not None and 1 <= deck_num <= 14:
-                decal("num%d" % deck_num, (s * (hw + jamb_w * 0.5), sy * (jd * 0.5 + 0.025), 1.72), 0.15, 0.15, rz=PI if sy < 0 else 0.0)
-        glow(accent, (s * (hw - 0.008), 0.0, 1.15), (0.014, jd * 0.36, 1.75))
+                decal("num%d" % deck_num, (s * (hw + jamb_w * 0.5), sy * (jd * 0.5 + 0.026), 1.56), 0.12, 0.12, rz=PI if sy < 0 else 0.0)
+        glow("warm", (s * (hw - 0.008), 0.0, 1.25), (0.010, jd * 0.28, 1.45))
     # Header fascia above doorway
     p_head = [(-jd * 0.5, h), (jd * 0.38, h), (jd * 0.52, h + 0.14), (jd * 0.52, h + 0.58),
               (jd * 0.40, h + 0.72), (jd * 0.40, wall_h), (-jd * 0.5, wall_h)]
@@ -927,20 +934,49 @@ def partition_run(z0: float, p0: tuple[float, float], p1: tuple[float, float],
                 )
         else:
             with at(mid.x, mid.y, z0, rz=rz):
-                # Core bulkhead + both face wainscots + cove rails
+                is_hilton = (cur["tier"] in ("living", "med", "cmd"))
+                # Core bulkhead + Space Hilton cambered bolsters, cherry dado rail & warm ceiling cove
                 box((0, 0, WALL_H * 0.5), (slen, T_WALL, WALL_H), wall_col, 0.0)
                 for sy in (-1, 1):
-                    box((0, sy * (T_WALL * 0.5 + 0.015), 0.16), (slen, 0.03, 0.32), "rib_dk", 0.01)
-                    glow("soft", (0, sy * (T_WALL * 0.5 + 0.032), 0.18), (max(0.10, slen - 0.12), 0.010, 0.016))
-                    # Raised mid panel plates on walls >= 0.7 m long
-                    n_pan = max(1, int(round(slen / 1.5)))
+                    # Baseboard kickplate + warm floor cove strip
+                    box((0, sy * (T_WALL * 0.5 + 0.014), 0.14), (slen, 0.028, 0.28), "rib_dk", 0.01)
+                    glow("warm" if is_hilton else "soft", (0, sy * (T_WALL * 0.5 + 0.030), 0.275), (max(0.10, slen - 0.10), 0.008, 0.016))
+                    # Lower chamfered sand wainscot (z = 0.29..0.98)
+                    box((0, sy * (T_WALL * 0.5 + 0.010), 0.635), (max(0.08, slen - 0.04), 0.020, 0.66), "wall2", 0.01)
+                    # Honey-cherry wood chair-rail dado on living/med/cmd decks (champagne rib on eng)
+                    if is_hilton:
+                        box((0, sy * (T_WALL * 0.5 + 0.022), 1.03), (slen, 0.042, 0.065), None, 0.012, WOOD)
+                    else:
+                        box((0, sy * (T_WALL * 0.5 + 0.020), 1.03), (slen, 0.038, 0.065), "rib", 0.01)
+                    # Upholstered mid-wall TNG bolsters + rhythmic vertical pilasters + intermittent LCARS access pads
+                    n_pan = max(1, int(round(slen / 1.55)))
                     pw = slen / n_pan
-                    if pw > 0.45:
+                    if pw > 0.42:
                         for i in range(n_pan):
                             px = -slen * 0.5 + pw * (i + 0.5)
-                            box((px, sy * (T_WALL * 0.5 + 0.014), 1.38), (pw - 0.10, 0.026, 1.72), "wall2", 0.012)
-                    box((0, sy * (T_WALL * 0.5 + 0.022), 2.42), (slen, 0.044, 0.10), "rib", 0.012)
-                    box((0, sy * (T_WALL * 0.5 + 0.030), WALL_H - 0.14), (slen, 0.06, 0.28), "rib_dk", 0.01)
+                            has_lcars = (slen >= 2.6 and n_pan >= 2 and i == n_pan // 2)
+                            if has_lcars and pw >= 0.85:
+                                box((px, sy * (T_WALL * 0.5 + 0.014), 1.66), (pw - 0.12, 0.024, 1.12), "wall2", 0.012)
+                                box((px, sy * (T_WALL * 0.5 + 0.028), 1.68), (min(0.66, pw - 0.24), 0.022, 0.52), "black", 0.008, GLOSS)
+                                decal("systems_14" if cur["tier"] == "cmd" else "comms",
+                                      (px, sy * (T_WALL * 0.5 + 0.041), 1.74), min(0.54, pw - 0.30), 0.27,
+                                      rz=0.0 if sy > 0 else PI)
+                                decal("keysA", (px, sy * (T_WALL * 0.5 + 0.041), 1.50), min(0.54, pw - 0.30), 0.10,
+                                      rz=0.0 if sy > 0 else PI)
+                            elif is_hilton:
+                                pad_c = "champagne" if cur["tier"] != "cmd" else ("cream" if i % 2 == 0 else "mauve")
+                                pillow((px, sy * (T_WALL * 0.5 + 0.018), 1.66), (pw - 0.12, 1.08, 0.045),
+                                       pad_c, 0.016, 2, 2, rx=-PI * 0.5 if sy > 0 else PI * 0.5, r=0.04)
+                            else:
+                                box((px, sy * (T_WALL * 0.5 + 0.014), 1.66), (pw - 0.12, 0.026, 1.12), "wall2", 0.012)
+                            if i > 0:
+                                rx_p = -slen * 0.5 + pw * i
+                                box((rx_p, sy * (T_WALL * 0.5 + 0.024), 1.76), (0.09, 0.046, 2.90), "rib", 0.012)
+                    # Recessed warm upper cove light strip + canted TNG Space Hilton crown valence
+                    box((0, sy * (T_WALL * 0.5 + 0.022), 2.34), (slen, 0.044, 0.08), "rib", 0.012)
+                    glow("warm" if is_hilton else "white", (0, sy * (T_WALL * 0.5 + 0.028), 2.405), (max(0.10, slen - 0.10), 0.018, 0.022))
+                    box((0, sy * (T_WALL * 0.5 + 0.028), 2.90), (max(0.08, slen - 0.04), 0.052, 0.88), "wall2", 0.016)
+                    box((0, sy * (T_WALL * 0.5 + 0.034), WALL_H - 0.10), (slen, 0.064, 0.20), "rib", 0.01)
                 if col:
                     col_box((0, 0, WALL_H * 0.5), (slen, T_WALL + 0.06, WALL_H))
 
@@ -1001,7 +1037,9 @@ def build_spine_14deck(tx0: float, tx1: float, ty0: float, ty1: float, deck_coun
 
 # ---------------------------------------------------------------- U-turn companionway stairs & catwalk
 def prop_uturn_stairs(z0: float, x_min: float, y_min: float, w_x: float = 3.5, d_y: float = 2.0,
-                      deck_h: float = DECK_HEIGHT, dir_sign: int = 1) -> None:
+                      deck_h: float = DECK_HEIGHT, dir_sign: int = 1,
+                      landing_m: float | None = None, steps: int | None = None,
+                      close_under: bool = False) -> None:
     """
     Walkable smooth v2 companionway stair assembly in a (w_x x d_y) stairwell:
     - West strip [x_min .. x_min + left_land] is the Left Landing on Deck d & Deck d+1.
@@ -1012,6 +1050,8 @@ def prop_uturn_stairs(z0: float, x_min: float, y_min: float, w_x: float = 3.5, d
     """
     half_h = deck_h * 0.5
     left_land = min(1.30, w_x * 0.32) if w_x >= 3.8 else 1.0
+    if landing_m is not None:
+        left_land = landing_m  # 0 = the deck floors themselves are the landings (snap-kit stair)
     mid_land = min(1.10, w_x * 0.28) if w_x >= 3.8 else 1.0
     x_f0 = x_min + left_land
     x_f1 = x_min + w_x - mid_land
@@ -1020,47 +1060,70 @@ def prop_uturn_stairs(z0: float, x_min: float, y_min: float, w_x: float = 3.5, d
     y_s = y_min + lane_w * 0.5
     y_n = y_min + lane_w * 1.5
 
+    n_steps = steps if steps is not None else 8
+
     def build_flight(ax0: float, az0: float, ax1: float, az1: float, cy: float, w_lane: float) -> None:
-        steps = 8
+        steps = n_steps
         dx_f = ax1 - ax0
         dz_f = az1 - az0
         ang = math.atan2(dz_f, abs(dx_f))
         l3 = math.hypot(dx_f, dz_f)
-        # Paired bevelled side stringers
+        # Paired sculpted champagne-taupe Space Hilton cheek stringers + warm cove accent
         mx, mz = (ax0 + ax1) * 0.5, (az0 + az1) * 0.5
         s_yaw = 0.0 if dx_f > 0 else PI
         with at(mx, cy, mz - 0.06, rz=s_yaw, rx=0.0, ry=-ang):
             for sy in (-w_lane * 0.46, w_lane * 0.46):
-                box((0.0, sy, 0.0), (l3 + 0.10, 0.06, 0.16), "graphite", 0.015)
-        # Grated treads
+                box((0.0, sy, 0.0), (l3 + 0.10, 0.065, 0.18), "rib", 0.016)
+                glow("warm", (0.0, sy + (0.036 if sy < 0 else -0.036), 0.04), (l3 * 0.88, 0.008, 0.016))
+        # Plush camel-carpeted treads with brushed brass nosings
+        tw_step = abs(dx_f) / steps * 0.96
+        nosing_sign = 1.0 if dx_f > 0 else -1.0
         for i in range(steps):
             t = (i + 0.5) / steps
             tx = ax0 + dx_f * t
             tz = az0 + dz_f * t
-            box((tx, cy, tz - 0.025), (abs(dx_f) / steps * 0.96, w_lane - 0.12, 0.045), None, 0.01, GRATE)
-        # Tubular handrails
+            box((tx, cy, tz - 0.025), (tw_step, w_lane - 0.12, 0.045), None, 0.01, CARPET_TAN)
+            box((tx - nosing_sign * tw_step * 0.46, cy, tz - 0.006), (0.032, w_lane - 0.13, 0.018), "brass", 0.004, GLOSS)
+        # Sleek cherry-wood handrails + frosted glass balustrade infill on brushed chrome posts
         for sy in (-w_lane * 0.46, w_lane * 0.46):
             hy = cy + sy
-            tube([(ax0, hy, az0 + 0.88), (ax1, hy, az1 + 0.88)], 0.022, "orange", 6)
+            with at(mx, hy, mz + 0.90, rz=s_yaw, rx=0.0, ry=-ang):
+                box((0.0, 0.0, 0.0), (l3 + 0.08, 0.052, 0.038), None, 0.012, WOOD)
+            emit(PART_GLASS,
+                 [(ax0, hy, az0 + 0.12), (ax1, hy, az1 + 0.12), (ax1, hy, az1 + 0.84), (ax0, hy, az0 + 0.84)],
+                 [(0, 1, 2, 3)], uvs=[[(0, 0), (1, 0), (1, 1), (0, 1)]], shade=False)
             for px, pz in ((ax0, az0), (mx, mz), (ax1, az1)):
-                cyl((px, hy, pz + 0.44), 0.018, 0.88, "steel_lt", 6, GLOSS)
+                cyl((px, hy, pz + 0.45), 0.018, 0.88, "chrome", 8, GLOSS)
         # Smooth sloped collision ramp flush with tread nosings
         col_ramp((ax0, cy, az0), (ax1, cy, az1), w_lane - 0.06, thickness=0.14)
+        for sy in (-w_lane * 0.46, w_lane * 0.46):
+            with at(0.0, cy + sy + 0.03, 0.0, rx=PI * 0.5):
+                col_prism([(ax0, az0 - 0.05), (ax1, az1 - 0.05), (ax1, az1 + 1.0), (ax0, az0 + 1.0)], 0.0, 0.06)
 
     # Flight 1 (West -> East) & Flight 2 (East -> West)
     build_flight(x_f0, z0, x_f1, z0 + half_h, y_s, lane_w)
-    # Mid-landing platform + railings
+    # Carpeted mid-landing platform + cherry-wood & chrome guardrail
     lx = (x_f1 + x_min + w_x) * 0.5
     lw = x_min + w_x - x_f1
-    box((lx, mid_y, z0 + half_h - 0.07), (lw, d_y, 0.14), None, 0.015, GRATE)
-    box((lx, mid_y, z0 + half_h - 0.16), (lw - 0.06, d_y - 0.06, 0.06), "graphite", 0.01)
+    box((lx, mid_y, z0 + half_h - 0.07), (lw, d_y, 0.14), None, 0.015, CARPET_TAN)
+    box((lx, mid_y, z0 + half_h - 0.16), (lw - 0.04, d_y - 0.04, 0.06), "rib", 0.01)
     col_box((lx, mid_y, z0 + half_h - 0.07), (lw, d_y, 0.14))
-    # East wall guard rail along mid-landing
     gx = x_min + w_x - 0.06
-    tube([(gx, y_min + 0.06, z0 + half_h + 0.90), (gx, y_min + d_y - 0.06, z0 + half_h + 0.90)], 0.022, "steel_lt", 6, GLOSS)
+    box((gx, mid_y, z0 + half_h + 0.90), (0.052, d_y - 0.10, 0.038), None, 0.012, WOOD)
     build_flight(x_f1, z0 + half_h, x_f0, z0 + deck_h, y_n, lane_w)
-    # Center guardrail divider between opposing lanes on upper deck landing
-    tube([(x_f0, mid_y, z0 + 0.05), (x_f1, mid_y, z0 + half_h + 0.90)], 0.02, "steel_lt", 6, GLOSS)
+    tube([(x_f0, mid_y, z0 + 0.05), (x_f1, mid_y, z0 + half_h + 0.90)], 0.02, "chrome", 8, GLOSS)
+    # Closed space under the upper flight: solid collision plus skirt panels, so nobody walks into its underside.
+    # Only for the lowest flight of a stack: higher up, that space is the headroom of the flight below.
+    if not close_under:
+        return
+    y_top = y_min + d_y
+    z_hi, z_lo = z0 + deck_h - 0.14, z0 + half_h - 0.14
+    with at(0.0, y_top, 0.0, rx=PI * 0.5):
+        col_prism([(x_f0, z0), (x_f1, z0), (x_f1, z_lo), (x_f0, z_hi)], 0.0, lane_w)
+    emit(P, [(x_f0, mid_y + 0.004, z0), (x_f1, mid_y + 0.004, z0), (x_f1, mid_y + 0.004, z_lo), (x_f0, mid_y + 0.004, z_hi)],
+         [(0, 1, 2, 3)], col="rib_dk")
+    emit(P, [(x_f0 - 0.004, mid_y, z0), (x_f0 - 0.004, mid_y, z_hi), (x_f0 - 0.004, y_top, z_hi), (x_f0 - 0.004, y_top, z0)],
+         [(0, 1, 2, 3)], col="rib_dk")
 
 
 def prop_catwalk_railing(p0: tuple[float, float], p1: tuple[float, float], z0: float) -> None:
@@ -1172,12 +1235,17 @@ def prop_warp_core(height_m: float = 7.30) -> None:
             box((0, 0.01, 0), (0.62, 0.05, 0.38), "rib", 0.02)
             for xx in (-0.16, 0, 0.16):
                 glow("cyan", (xx, 0.038, 0), (0.08, 0.012, 0.20))
-    # Twin lateral plasma injectors at Deck 1 ceiling level
+    # Twin horizontal Matter/Antimatter Transfer Conduits bridging directly from core injector collar into Port/Stbd pit walls!
+    lathe([(0.56, 1.88), (0.76, 1.92), (0.76, 2.24), (0.56, 2.28)], 20, "rib_dk", P)
     for s in (-1, 1):
-        p = [(s * 0.96, 0, 2.15), (s * 1.42, 0, 2.15)] + arc((s * 1.42, 0, 2.15), (s * 1.75, 0, 2.15), (s * 1.75, 0, 2.55), 4)[1:] + [(s * 1.75, 0, 2.86)]
-        tube(p, 0.22, "graphite", 10)
-        cyl((s * 1.28, 0, 2.15), 0.28, 0.12, "steel", 12, GLOSS, axis="x", bev=0.02)
-        glow("pink", (s * 1.40, 0, 2.50), (0.28, 0.28, 0.06))
+        p = [(s * 0.68, 0, 2.08), (s * 2.22, 0, 2.08)]
+        tube(p, 0.21, "rib_dk", 12)
+        for rx_c in (0.98, 1.56):
+            cyl((s * rx_c, 0, 2.08), 0.27, 0.10, "chrome", 14, GLOSS, axis="x", bev=0.02)
+        # Wall manifold socket flush against atrium pit bulkheads + glowing cyan plasma sight-glass!
+        cyl((s * 2.08, 0, 2.08), 0.42, 0.22, "rib", 16, P, axis="x", bev=0.03)
+        glow("cyan", (s * 1.27, 0.205, 2.08), (0.38, 0.016, 0.08))
+        glow("cyan", (s * 1.27, -0.205, 2.08), (0.38, 0.016, 0.08))
     col_cyl((0, 0, height_m * 0.5), 1.24, height_m, 12)
     col_cyl((0, 0, 0.08), 1.54, 0.16, 12)
 
@@ -1207,22 +1275,54 @@ def prop_situation_table() -> None:
 
 
 def prop_bar() -> None:
-    extrude([(-0.34, 0), (0.26, 0), (0.26, 0.14), (0.36, 0.20), (0.36, 0.92), (0.42, 1.06), (-0.40, 1.06), (-0.40, 0.12), (-0.34, 0.10)],
-            -1.70, 1.70, "cream")
+    """Ten-Forward Space Hilton Bar: curved-end cream/burgundy counter + suspended cherry/warm-cove canopy."""
+    # Curved/chamfered bar base + tufted burgundy front bolsters
+    extrude([(-0.34, 0), (0.26, 0), (0.26, 0.14), (0.36, 0.20), (0.36, 0.92), (0.44, 1.06), (-0.42, 1.06), (-0.42, 0.12), (-0.34, 0.10)],
+            -1.60, 1.60, "cream")
+    for sx in (-1.60, 1.60):
+        cyl((sx, -0.02, 0.53), 0.40, 1.06, "cream", 12, P, bev=0.03)
+        cyl((sx, -0.02, 1.10), 0.52, 0.07, None, 14, WOOD, bev=0.02)
     for i in range(5):
-        pillow((-1.3 + i * 0.65, 0.375, 0.56), (0.58, 0.56, 0.06), "burgundy", 0.025, 2, 2, rx=-PI / 2, r=0.05)
-    box((0, 0, 1.10), (3.65, 1.04, 0.07), None, 0.03, WOOD)
-    box((0, 0, 1.055), (3.55, 0.94, 0.03), "brass", 0.008, GLOSS)
-    tube([(-1.6, 0.52, 0.20), (1.6, 0.52, 0.20)], 0.025, "brass", 8, GLOSS)
-    glow("warm", (0, 0.415, 0.985), (3.3, 0.02, 0.03))
-    for x, c in ((-1.2, "green"), (-1.05, "brass"), (1.0, "bluecase")):
-        bottle(x, -0.2, 1.135, c)
-    col_box((0, 0, 0.57), (3.65, 0.98, 1.14))
-    for x in (-1.15, -0.38, 0.38, 1.15):
-        with at(x, 0.96, 0):
-            lathe([(0, 0), (0.20, 0), (0.20, 0.02), (0.05, 0.06), (0.04, 0.62), (0.10, 0.66)], 10, "steel_lt", GLOSS)
-            lathe([(0.10, 0.64), (0.20, 0.66), (0.21, 0.70), (0.20, 0.74), (0.12, 0.765), (0, 0.77)], 12, "burgundy")
+        pillow((-1.3 + i * 0.65, 0.38, 0.56), (0.58, 0.56, 0.06), "burgundy", 0.025, 2, 2, rx=-PI / 2, r=0.05)
+    box((0, -0.02, 1.10), (3.25, 1.04, 0.07), None, 0.03, WOOD)
+    box((0, -0.02, 1.055), (3.35, 0.94, 0.03), "brass", 0.008, GLOSS)
+    tube([(-1.65, 0.52, 0.20), (1.65, 0.52, 0.20)], 0.025, "brass", 8, GLOSS)
+    glow("warm", (0, 0.42, 0.985), (3.3, 0.02, 0.03))
+    # Illuminated Ten-Forward bottle & glassware display tray + colorful Aldebaran/ Saurian bottles
+    box((0, -0.24, 1.15), (2.20, 0.24, 0.04), "black", 0.01, GLOSS)
+    glow("cyan", (0, -0.24, 1.172), (2.06, 0.16, 0.008))
+    for x, c, bh in ((-0.92, "green", 0.30), (-0.68, "teal_lt", 0.27), (-0.44, "brass", 0.24),
+                     (0.42, "burgundy", 0.28), (0.68, "bluecase", 0.31), (0.92, "orange", 0.25)):
+        bottle(x, -0.24, 1.175, c, h=bh)
+    # Overhead suspended Ten-Forward cherry-wood & frosted warm-light canopy soffit (supported on slender end brass columns)
+    for sx in (-1.48, 1.48):
+        cyl((sx, -0.24, 1.82), 0.028, 1.38, "brass", 8, GLOSS)
+    box((0, -0.04, 2.52), (3.55, 0.98, 0.12), None, 0.025, WOOD)
+    box((0, -0.04, 2.61), (3.35, 0.82, 0.08), "rib", 0.015)
+    glow("warm", (0, -0.04, 2.452), (3.25, 0.72, 0.016))
+    col_box((0, 0, 0.57), (3.68, 1.00, 1.14))
+    for x in (-1.20, -0.40, 0.40, 1.20):
+        with at(x, 0.94, 0):
+            lathe([(0, 0), (0.20, 0), (0.20, 0.02), (0.05, 0.06), (0.04, 0.62), (0.10, 0.66)], 10, "chrome", GLOSS)
+            lathe([(0.10, 0.64), (0.21, 0.66), (0.22, 0.70), (0.21, 0.74), (0.12, 0.765), (0, 0.77)], 12, "burgundy")
             col_cyl((0, 0, 0.36), 0.20, 0.72, 8)
+
+
+def prop_cocktail_table() -> None:
+    """Intimate Ten-Forward panoramic window cocktail table + warm table lamp + 2 low lounge armchairs."""
+    # Pedestal cocktail table
+    lathe([(0, 0), (0.26, 0), (0.24, 0.03), (0.07, 0.08), (0.06, 0.64), (0.18, 0.70)], 12, "chrome", GLOSS)
+    cyl((0, 0, 0.72), 0.48, 0.045, None, 18, WOOD, bev=0.015)
+    cyl((0, 0, 0.748), 0.36, 0.014, "black", 18, GLOSS, bev=0.004)
+    # Iconic glowing Ten-Forward mushroom table lamp at center
+    lathe_at((0, 0, 0.755), [(0, 0), (0.06, 0), (0.025, 0.03), (0.02, 0.16)], 10, "brass", GLOSS)
+    lathe_at((0, 0, 0.90), [(0.12, 0), (0.10, 0.07), (0.0, 0.09)], 14, "cream", P)
+    glow_ring("warm", 0.01, 0.11, 0.895, 12)
+    col_cyl((0, 0, 0.38), 0.48, 0.76, 10)
+    for sx, yaw in ((-0.74, -PI * 0.42), (0.74, PI * 0.42)):
+        with at(sx, -0.06, 0, rz=yaw):
+            chair("burgundy", "champagne", head=False, arms=True, base="chrome")
+            col_cyl((0, 0, 0.42), 0.26, 0.84, 8)
 
 
 def prop_galley_wall() -> None:
@@ -1430,37 +1530,60 @@ def prop_lab_bench() -> None:
 
 
 def prop_shuttle_bay(w_m: float = 6.5, d_m: float = 4.6) -> None:
-    """2-deck Shuttle Bay dressing: landing perimeter hazard lines, overhead gantry rail, stern blast doors & parked shuttlepod."""
+    """2-deck Shuttle Bay dressing: unobstructed hazard pad, ceiling-hung crane gantry & sleek Coalition Type-6/Ares Shuttlepod."""
     pw = min(w_m - 1.0, 5.4)
     pd = min(d_m - 1.0, 3.6)
-    # Deck hazard landing perimeter
+    # Deck hazard landing perimeter + recessed pad guide lights (zero floor-piercing pillars!)
     for sy in (-pd * 0.45, pd * 0.45):
         flat("hazard", (0, sy, 0.022), pw, 0.16, "detail", 0, max(2, int(round(pw / 0.8))))
     for sx in (-pw * 0.48, pw * 0.48):
         flat("hazard", (sx, 0, 0.022), pd * 0.9, 0.16, "detail", PI * 0.5, max(2, int(round(pd / 0.8))))
-    # Overhead steel crane gantry beam at Z = 5.8 (inside Deck 6 atrium void!)
-    for sx in (-pw * 0.45, pw * 0.45):
-        box((sx, 0, 2.9), (0.16, 0.16, 5.8), "rib_dk", 0.02)
-        col_box((sx, 0, 2.9), (0.20, 0.20, 5.8))
-    box((0, 0, 5.85), (pw * 0.96, 0.24, 0.24), "orange", 0.025)
-    box((0, 0, 5.62), (0.55, 0.40, 0.24), "graphite", 0.02)
-    glow("amber", (0, -0.21, 5.62), (0.36, 0.012, 0.06))
-    # Compact sleek Coalition Shuttlepod in the center of the pad (plenty of walkway margin around it)
+    for sx in (-pw * 0.42, 0.0, pw * 0.42):
+        for sy in (-pd * 0.40, pd * 0.40):
+            glow("amber", (sx, sy, 0.016), (0.18, 0.06, 0.012))
+
+    # Overhead crane gantry suspended from upper atrium ceiling (Z = 5.6..7.28m — completely clear of floor!)
+    for sx in (-pw * 0.44, pw * 0.44):
+        box((sx, 0, 6.55), (0.18, 0.24, 1.45), "rib_dk", 0.02)
+        box((sx, 0, 5.82), (0.22, 1.65, 0.16), "graphite", 0.02)
+    box((0, 0, 5.95), (pw * 0.96, 0.26, 0.24), "hazard", 0.025)
+    box((0, 0, 5.70), (0.62, 0.44, 0.24), "graphite", 0.02)
+    glow("amber", (0, -0.23, 5.70), (0.40, 0.012, 0.06))
+
+    # Sleek Coalition Type-6 / Ares Shuttlepod parked in center of pad (+X = nose, ±Y = outboard nacelles)
     with at(0, 0, 0.02):
-        # Landing skids
-        for sy in (-0.65, 0.65):
-            box((0, sy, 0.09), (2.2, 0.14, 0.14), "graphite", 0.02)
-        # Beveled aerodynamic fuselage
-        extrude([(-1.25, 0.18), (1.15, 0.18), (1.55, 0.42), (1.35, 0.82), (0.60, 1.15), (-0.95, 1.15), (-1.35, 0.68)],
-                -0.62, 0.62, "steel_lt")
-        box((0.92, 0, 0.82), (0.68, 0.96, 0.34), None, 0.03, PART_GLASS)
-        # Outboard warp nacelles
-        for sy in (-0.86, 0.86):
-            cyl((0.0, sy, 0.72), 0.18, 1.95, "navy", 12, axis="x", bev=0.04)
-            cyl((0.98, sy, 0.72), 0.16, 0.18, "red", 10, axis="x", bev=0.03)
-            glow("cyan", (-0.98, sy, 0.72), (0.04, 0.18, 0.18))
-        box((-0.15, -0.66, 1.56), (1.4, 0.04, 0.24), "black", 0.01, GLOSS)
-        decal("sign_shuttle", (-0.15, -0.685, 1.56), 1.25, 0.18, rz=PI)
+        for sy in (-0.62, 0.62):
+            box((-0.05, sy, 0.08), (2.15, 0.13, 0.14), "graphite", 0.02)
+        # Sculpted tapered TNG/Coalition ceramic shuttle hull (extrude profile is (y,z), so rotate -90 deg around Z so nose = +X!)
+        with at(0, 0, 0, rz=-PI * 0.5):
+            extrude([
+                (-1.38, 0.20), (1.18, 0.18), (1.52, 0.36), (1.44, 0.58),
+                (0.95, 1.06), (0.42, 1.24), (-0.98, 1.22), (-1.36, 0.86), (-1.44, 0.48),
+            ], -0.66, 0.66, "white")
+        # Matte-graphite nose bumper, dorsal radiator louver hump & crimson livery pinstripe
+        box((1.42, 0, 0.44), (0.28, 1.18, 0.26), "graphite", 0.03)
+        box((-0.62, 0, 1.26), (0.98, 0.62, 0.12), "graphite", 0.02)
+        box((0.05, 0, 1.255), (2.10, 0.12, 0.03), "red", 0.008)
+        # Recessed wraparound dark-tinted cockpit visor + glowing interior LCARS flight console
+        with at(1.06, 0, 0.84, ry=0.46):
+            box((0, 0, 0), (0.10, 1.08, 0.54), "graphite", 0.015)
+            box((0.045, 0, 0), (0.04, 0.98, 0.44), None, 0.01, PART_GLASS)
+        glow("cyan", (0.86, 0, 0.72), (0.18, 0.62, 0.06))
+        # Recessed aft impulse grille
+        box((-1.40, 0, 0.66), (0.12, 0.88, 0.36), "graphite", 0.02)
+        glow("amber", (-1.465, 0, 0.66), (0.016, 0.72, 0.18))
+        # Canted outboard Alcubierre/Warp Nacelles on swept pylons with crimson Bussard domes & cyan warp grilles
+        for sy in (-1.0, 1.0):
+            box((-0.18, sy * 0.72, 0.46), (1.10, 0.26, 0.12), "rib_dk", 0.02, rx=sy * 0.18)
+            ny = sy * 0.88
+            box((-0.10, ny, 0.52), (2.10, 0.30, 0.30), "white", 0.05)
+            box((-0.15, ny + sy * 0.152, 0.52), (1.42, 0.02, 0.11), "graphite", 0.004)
+            glow("cyan", (-0.15, ny + sy * 0.164, 0.52), (1.28, 0.008, 0.065))
+            # Crimson Bussard collector nose cap + aft cyan nozzle
+            cyl((0.98, ny, 0.52), 0.14, 0.18, "red", 12, GLOSS, axis="x", bev=0.04)
+            glow("red", (1.075, ny, 0.52), (0.016, 0.16, 0.16))
+            cyl((-1.18, ny, 0.52), 0.13, 0.12, "graphite", 12, P, axis="x", bev=0.02)
+            glow("cyan", (-1.245, ny, 0.52), (0.016, 0.16, 0.16))
         col_box((0.05, 0, 0.65), (2.9, 1.95, 1.30))
 
 
@@ -1495,12 +1618,15 @@ def prop_bridge_command(z0: float, chair_xy: tuple[float, float] = (-0.5, 0.58),
     - Aft curved LCARS banks & overhead round command luminaire
     """
     cx, cy = chair_xy
-    # Round command luminaire centered above the bridge
-    with at(cx, cy + 0.35, z0 + WALL_H - 0.02):
-        lathe([(1.38, 0), (1.38, -0.14), (1.22, -0.18), (1.14, -0.02)], 24, "rib", P)
-        glow_ring_down("white", 0.86, 1.12, -0.03, 24)
-        lathe([(0.84, 0), (0.84, -0.09), (0.70, -0.09), (0.70, 0)], 24, "rib_dk", P)
-        glow_ring_down("warm", 0.0, 0.32, -0.04, 16)
+    # Grand Elliptical Enterprise-D Skylight Dome above the bridge
+    with at(cx, cy + 0.35, z0 + WALL_H - 0.015):
+        lathe([(2.25, 0), (2.25, -0.10), (2.02, -0.16), (1.88, -0.02)], 32, "rib", P, sx=1.18, sy=0.92)
+        with at(0, 0, 0):
+            lathe([(1.86, -0.02), (1.86, -0.08), (1.76, -0.10), (1.72, -0.02)], 32, None, WOOD, sx=1.18, sy=0.92)
+        glow_ring_down("warm", 1.18, 1.72, -0.025, 32)
+        lathe([(1.16, 0), (1.16, -0.10), (0.98, -0.12), (0.94, -0.02)], 28, "rib", P, sx=1.12, sy=0.92)
+        glow_ring_down("warm", 0.34, 0.92, -0.03, 24)
+        lathe([(0.34, 0), (0.34, -0.08), (0.0, -0.08)], 20, "champagne", P)
 
     # Aft bridge LCARS banks
     banks = aft_banks if aft_banks is not None else [
@@ -1519,50 +1645,70 @@ def prop_bridge_command(z0: float, chair_xy: tuple[float, float] = (-0.5, 0.58),
             vv = [(x, y, z_0) for x, y in p_a] + [(x, y, z_1) for x, y in p_b]
             emit(m_n, vv, [(i, (i + 1) % 8, (i + 1) % 8 + 8, i + 8) for i in range(8)], col=c_n)
         vv_top = [(x, y, 0.07) for x, y in pc] + [(0, 0, 0.07)]
-        emit(CARPET_TEAL, vv_top, [(i, (i + 1) % 8, 8) for i in range(8)])
-        col_prism([(cx + x, cy + y) for x, y in pr(1.08, 0.92, 0.35)], z0 - 0.10, z0 + 0.06)
+        emit(CARPET_CRIMSON, vv_top, [(i, (i + 1) % 8, 8) for i in range(8)])
+        col_prism(pr(1.08, 0.92, 0.35), -0.10, 0.06)  # local: already inside at(cx, cy, z0)
 
-        # Command Chair at local (0, 0, 0.07) facing +Y
+        # Command Chair at local (0, 0, 0.07) facing +Y + XO & Counselor side chairs tucked cleanly inside dais arc
         with at(0, 0, 0.07):
-            lathe([(0, 0), (0.40, 0), (0.36, 0.06), (0.18, 0.10), (0.14, 0.28), (0.22, 0.32)], 16, "graphite", P)
-            glow_ring("cyan", 0.365, 0.395, 0.044, 16)
-            box((0, 0.02, 0.36), (0.74, 0.68, 0.10), "rib_dk", 0.04)
+            lathe([(0, 0), (0.40, 0), (0.36, 0.06), (0.18, 0.10), (0.14, 0.28), (0.22, 0.32)], 16, "rib_dk", P)
+            glow_ring("warm", 0.365, 0.395, 0.044, 16)
+            box((0, 0.02, 0.36), (0.74, 0.68, 0.10), "champagne", 0.04)
             pillow((0, 0.04, 0.45), (0.58, 0.62, 0.12), "burgundy", 0.03, 3, 3, r=0.07)
             with at(0, -0.30, 0.42, rx=-0.14):
-                extrude([(-0.09, -0.06), (0, -0.06), (0, 0.72), (-0.04, 0.78), (-0.10, 0.68), (-0.12, 0.30)], -0.35, 0.35, "rib_dk")
+                extrude([(-0.09, -0.06), (0, -0.06), (0, 0.72), (-0.04, 0.78), (-0.10, 0.68), (-0.12, 0.30)], -0.35, 0.35, "champagne")
                 pillow((0, 0.03, 0.22), (0.56, 0.36, 0.11), "burgundy", 0.035, 3, 2, rx=-PI / 2, r=0.06)
                 pillow((0, 0.03, 0.56), (0.56, 0.32, 0.11), "burgundy", 0.035, 3, 2, rx=-PI / 2, r=0.06)
-                box((0, -0.125, 0.34), (0.46, 0.03, 0.44), "graphite", 0.02)
+                box((0, -0.125, 0.34), (0.46, 0.03, 0.44), "rib_dk", 0.02)
                 glow("amber", (0, -0.143, 0.34), (0.18, 0.012, 0.03))
             for s in (-1, 1):
                 extrude([(-0.28, 0.34), (0.32, 0.34), (0.36, 0.52), (0.38, 0.62), (0.32, 0.66), (-0.26, 0.64), (-0.30, 0.56)],
-                        *sorted((s * 0.33, s * 0.48)), "rib")
-                box((s * 0.40, -0.04, 0.665), (0.14, 0.42, 0.04), "walnut_dk", 0.015)
+                        *sorted((s * 0.33, s * 0.48)), "champagne")
+                box((s * 0.40, -0.04, 0.665), (0.14, 0.42, 0.04), None, 0.015, WOOD)
+                decal("keysC", (s * 0.40, 0.10, 0.688), 0.10, 0.16, "screen")
             col_cyl((0, 0, 0.5), 0.44, 1.0, 10)
+            # XO & Counselor low-profile contoured TNG side seats (tucking cleanly below the cherry horseshoe crest!)
+            for s_xo in (-1, 1):
+                with at(s_xo * 0.72, -0.04, 0.0, rz=-s_xo * 0.16):
+                    lathe([(0, 0), (0.24, 0), (0.22, 0.03), (0.06, 0.08), (0.05, 0.34), (0.14, 0.38)], 10, "chrome", GLOSS)
+                    pillow((0, 0.02, 0.44), (0.46, 0.46, 0.09), "mauve" if s_xo < 0 else "burgundy", 0.025, 2, 2, r=0.05)
+                    with at(0, -0.20, 0.44, rx=-0.12):
+                        box((0, -0.03, 0.18), (0.42, 0.04, 0.36), "champagne", 0.015)
+                        pillow((0, 0.02, 0.18), (0.40, 0.32, 0.08), "mauve" if s_xo < 0 else "burgundy", 0.025, 2, 2, rx=-PI / 2, r=0.05)
 
-        # Compact horseshoe tactical rail wrapping aft around chair (radius ~1.18m so spawns stay clear!)
+        # Smooth 24-seg Enterprise-D Cherry-Wood Horseshoe Tactical Arch (with flush aft-facing LCARS tactical strip!)
         R = 1.18
-        n = 14
-        a0, a1 = math.radians(200), math.radians(340)
-        pts = [(R * 1.12 * math.cos(a0 + (a1 - a0) * i / n), -0.05 + R * 0.85 * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
-        def sweep(prof: list[tuple[float, float]], col: str | None, mat: str = P) -> None:
+        n = 24
+        a0, a1 = math.radians(194), math.radians(346)
+        pts = [(R * 1.14 * math.cos(a0 + (a1 - a0) * i / n), -0.05 + R * 0.86 * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+        def sweep(prof: list[tuple[float, float]], col: str | None, mat: str = P, sm: bool = True) -> None:
             v, f = [], []
             m = len(prof)
             for x, y in pts:
-                nrm = Vector((x / 1.12, (y + 0.05) / 0.85)).normalized()
+                nrm = Vector((x / 1.14, (y + 0.05) / 0.86)).normalized()
                 v += [(x + nrm.x * o, y + nrm.y * o, zz) for o, zz in prof]
             for i in range(n):
                 for k in range(m):
                     k2 = (k + 1) % m
                     f.append((i * m + k, i * m + k2, (i + 1) * m + k2, (i + 1) * m + k))
             f += [tuple(range(m)), tuple(n * m + k for k in range(m))[::-1]]
-            emit(mat, v, [q[::-1] for q in f], col=col)
-        sweep([(-0.08, 0.03), (0.08, 0.03), (0.08, 0.12), (0.06, 0.86), (-0.06, 0.86), (-0.06, 0.12)], "cream")
-        sweep([(-0.12, 0.86), (0.14, 0.86), (0.17, 0.93), (0.14, 1.0), (-0.13, 1.0), (-0.15, 0.93)], None, WOOD)
-        sweep([(0.065, 0.50), (0.078, 0.50), (0.078, 0.56), (0.065, 0.56)], "brass", GLOSS)
-        for i in range(n):
-            x, y = (pts[i][0] + pts[i + 1][0]) * 0.5, (pts[i][1] + pts[i + 1][1]) * 0.5
-            dx, dy = pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]
+            emit(mat, v, [q[::-1] for q in f], col=col, smooth=sm)
+        # Sculpted canted sand/cream base + smooth sweeping honey-cherry wood arch crest
+        sweep([(-0.09, 0.02), (0.09, 0.02), (0.10, 0.14), (0.08, 0.76), (0.12, 0.86), (-0.09, 0.86), (-0.07, 0.14)], "cream", P, sm=False)
+        sweep([(-0.14, 0.85), (0.04, 0.85), (0.06, 0.96), (-0.02, 1.02), (-0.15, 0.98), (-0.17, 0.90)], None, WOOD, sm=False)
+        sweep([(0.085, 0.12), (0.105, 0.12), (0.105, 0.16), (0.085, 0.16)], "brass", GLOSS, sm=False)
+        # Flush Worf-style Tactical LCARS touch panels along the aft bevel of the horseshoe!
+        for ti, scr_t in ((6, "keysA"), (11, "tactical"), (16, "keysB")):
+            p_m = ((pts[ti][0] + pts[ti + 2][0]) * 0.5, (pts[ti][1] + pts[ti + 2][1]) * 0.5)
+            dx_t, dy_t = pts[ti + 2][0] - pts[ti][0], pts[ti + 2][1] - pts[ti][1]
+            nrm_t = Vector((p_m[0] / 1.14, (p_m[1] + 0.05) / 0.86)).normalized()
+            with at(p_m[0] + nrm_t.x * 0.085, p_m[1] + nrm_t.y * 0.085, 0.905,
+                    rz=math.atan2(dy_t, dx_t) + PI, rx=0.45):
+                box((0, 0, -0.008), (0.34, 0.13, 0.016), "black", 0.004, GLOSS)
+                flat(scr_t, (0, 0, 0.002), 0.30, 0.10, "screen", 0, 1)
+        for i in range(0, n, 2):
+            i2 = min(n, i + 2)
+            x, y = (pts[i][0] + pts[i2][0]) * 0.5, (pts[i][1] + pts[i2][1]) * 0.5
+            dx, dy = pts[i2][0] - pts[i][0], pts[i2][1] - pts[i][1]
             col_box((x, y, 0.52), (math.hypot(dx, dy) + 0.05, 0.20, 1.0), rz=math.atan2(dy, dx))
 
         # Twin angled Helm & Ops desks forward (straddling holographic projector at (0, 1.22))
@@ -1695,38 +1841,39 @@ def _local_bvh_for_group(g_name: str) -> tuple[Any, list[bool]]:
 
 def _shade_vertex(bvh: Any, isglow: list[bool], o: Any, n: Any) -> tuple[float, float, float]:
     if bvh is None:
-        return (0.90, 0.92, 0.96)
+        return (0.96, 0.95, 0.93)
     t = n.orthogonal().normalized()
     b = n.cross(t)
     occ = 0.0
-    R = 1.15
+    R = 1.05
     for x, y, z in DIRS:
         h = bvh.ray_cast(o, t * x + b * y + n * z, R)
         if h[0] is None:
             continue
         if isglow[h[2]]:
-            occ += 0.15 * (1.0 - h[3] / R)
+            occ += 0.10 * (1.0 - h[3] / R)
         else:
-            occ += (1.0 - h[3] / R) ** 0.8
-    a = 1.0 - occ / len(DIRS)
-    a = 0.34 + 0.66 * max(0.0, min(1.0, a)) ** 1.12
-    # Cobalt-tinted soft AO
-    return (a ** 1.06, a, a ** 0.93)
+            occ += (1.0 - h[3] / R) ** 0.85
+    raw = max(0.0, min(1.0, 1.0 - occ / len(DIRS)))
+    # Keep ceilings airy and bright, and give walls/floors warm Space Hilton soft bounce instead of dark cobalt crush
+    lo = 0.78 if n.z < -0.45 else 0.54
+    a = lo + (1.0 - lo) * (raw ** 0.95)
+    return (a ** 0.95, a ** 0.99, a ** 1.04)
 
 
 MATDEF = {
-    P: ("ShipPalette", 0.6, 0.0),
-    GLOSS: ("ShipPalette", 0.25, 0.4),
-    DET: ("ShipDetail", 0.6, 0.0),
-    SCR: ("ShipScreens", 0.4, 0.0),
+    P: ("ShipPalette", 0.55, 0.0),
+    GLOSS: ("ShipPalette", 0.25, 0.35),
+    DET: ("ShipDetail", 0.55, 0.0),
+    SCR: ("ShipScreens", 0.35, 0.0),
 }
 FLATDEF = {
-    "TNG_Slate_Pad": (0.15, 0.42, 0.60),
-    "TNG_Wood_Walnut": (0.46, 0.28, 0.16),
-    "TNG_Deck_Grate": (0.32, 0.36, 0.44),
-    "TNG_Carpet_Teal": (0.20, 0.37, 0.45),
-    "TNG_Carpet_Crimson": (0.13, 0.30, 0.50),
-    "TNG_Carpet_Tan": (0.30, 0.40, 0.50),
+    "TNG_Slate_Pad": (0.24, 0.37, 0.46),
+    "TNG_Wood_Walnut": (0.58, 0.33, 0.18),
+    "TNG_Deck_Grate": (0.34, 0.36, 0.40),
+    "TNG_Carpet_Teal": (0.17, 0.35, 0.43),
+    "TNG_Carpet_Crimson": (0.42, 0.17, 0.22),
+    "TNG_Carpet_Tan": (0.45, 0.38, 0.33),
     "TNG_Warp_Core_Glow": (0.28, 0.88, 1.0),
     "TNG_Glass": (0.20, 0.58, 0.82),
     "TNG_Partition_Glass": (0.24, 0.64, 0.82),
@@ -1735,13 +1882,7 @@ FLATDEF = {
 
 def export_mat(name: str) -> Any:
     m = bpy.data.materials.get(name)
-    if m:
-        for t in m.node_tree.nodes:
-            if t.type == "TEX_IMAGE" and t.image is None:
-                bpy.data.materials.remove(m)
-                m = None
-                break
-    if m:
+    if m is not None:
         return m
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -1750,8 +1891,13 @@ def export_mat(name: str) -> Any:
     if name in MATDEF:
         f, ro, me = MATDEF[name]
         img_path = os.path.join(TEX, f + ".png")
-        img = bpy.data.images.get(f) or bpy.data.images.load(img_path)
-        img.name = f
+        img = bpy.data.images.get(f)
+        if img is not None:
+            img.filepath = img_path
+            img.reload()
+        else:
+            img = bpy.data.images.load(img_path)
+            img.name = f
         t = nt.nodes.new("ShaderNodeTexImage")
         t.image = img
         nt.links.new(t.outputs[0], b.inputs["Base Color"])
@@ -1771,6 +1917,255 @@ def export_mat(name: str) -> Any:
     return m
 
 
+def _drop_degenerate_corners(vs: list[Any], f: tuple[int, ...], uv: list[Any], smooth: bool) -> tuple[tuple[int, ...], list[Any]] | None:
+    """Remove repeated corners (lathe profiles repeat points) and, on flat n-gons, corners lying on a straight
+    rim, which the glTF fan triangulation turns into zero-area slivers. None if nothing with area is left."""
+    keep = []
+    n = len(f)
+    for k in range(n):
+        if (vs[f[k]] - vs[f[k - 1]]).length < 1e-6:
+            continue
+        keep.append(k)
+    if not smooth and len(keep) > 4:
+        changed = True
+        while changed and len(keep) > 3:
+            changed = False
+            for j in range(len(keep)):
+                a, b, c = vs[f[keep[j - 1]]], vs[f[keep[j]]], vs[f[keep[(j + 1) % len(keep)]]]
+                if (b - a).cross(c - b).length < 1e-9:
+                    keep.pop(j)
+                    changed = True
+                    break
+    if len(keep) < 3:
+        return None
+    nf = tuple(f[k] for k in keep)
+    a = vs[nf[0]]
+    area = sum(((vs[nf[i]] - a).cross(vs[nf[i + 1]] - a)).length for i in range(1, len(nf) - 1))
+    if area < 2e-9:
+        return None
+    return nf, [uv[k] for k in keep]
+
+
+def clean_group(g: str, eps: float = 0.0015) -> dict[str, int]:
+    """Geometric cleanup of one group before meshing (no visibility sampling, which removed visible faces once):
+      - degenerate corners / zero-area faces,
+      - faces pressed flat against an opposite-facing face over their whole area (two boxes touching),
+      - flat faces lying fully inside a larger coplanar face of the same facing (flicker), lifted 2 mm."""
+    if g not in G or os.environ.get("KIT_SKIP_CLEAN"):
+        return {}
+    stats = {"degenerate": 0, "hidden": 0, "lifted": 0}
+    items = []
+    for mat, vs, faces, uvs, sm, sh in G[g]:
+        vs = list(vs)
+        nf, nu = [], []
+        for f, uv in zip(faces, uvs):
+            r = _drop_degenerate_corners(vs, tuple(f), list(uv), sm)
+            if r is None:
+                stats["degenerate"] += 1
+                continue
+            nf.append(r[0])
+            nu.append(r[1])
+        items.append([mat, vs, nf, nu, sm, sh])
+
+    # Flat list of every face for one BVH over the whole group.
+    P, FL, ref = [], [], []
+    for pi, (mat, vs, faces, uvs, sm, sh) in enumerate(items):
+        base = len(P)
+        P += vs
+        for fi, f in enumerate(faces):
+            FL.append(tuple(i + base for i in f))
+            ref.append((pi, fi))
+    if not FL:
+        G[g] = [tuple(x) for x in items]
+        return stats
+    bvh = BVHTree.FromPolygons(P, FL, epsilon=0.0)
+    norms = [face_n(P, f) for f in FL]
+    see_through = (GLASS, PART_GLASS)
+
+    convex_cache: dict[int, bool] = {}
+
+    def convex(k: int) -> bool:
+        if k not in convex_cache:
+            f = FL[k]
+            n = norms[k]
+            m = len(f)
+            convex_cache[k] = m == 3 or all(
+                (P[f[(i + 1) % m]] - P[f[i]]).cross(P[f[(i + 2) % m]] - P[f[(i + 1) % m]]).dot(n) >= -1e-12 for i in range(m))
+        return convex_cache[k]
+
+    def cover(k: int, want: float) -> int | None:
+        """A single convex face, within eps and facing `want`, that contains every corner of face k (hence all of
+        it). Several faces each covering one sample is NOT enough: that deleted wall cores and floors between
+        panels and left holes."""
+        f = FL[k]
+        n = norms[k]
+        c = sum((P[i] for i in f), Vector((0, 0, 0))) / len(f)
+        cands = None
+        for p in [c] + [P[i].lerp(c, 0.001) for i in f]:
+            here = set()
+            for loc, nn, idx, dist in bvh.find_nearest_range(p, eps):
+                if idx is None or idx == k:
+                    continue
+                d = n.dot(norms[idx])
+                if (want < 0 and d > -0.999) or (want > 0 and d < 0.999):
+                    continue
+                off = loc - p
+                if off.length > 1e-7 and abs(off.normalized().dot(n)) < 0.995:
+                    continue  # p falls outside that face
+                if want < 0 and off.dot(n) > 1e-6:
+                    continue  # in FRONT of face k and turned away: back-face culled, so it hides nothing
+                here.add(idx)
+            cands = here if cands is None else (cands & here)
+            if not cands:
+                return None
+        for idx in cands:
+            if convex(idx):
+                return idx
+        return None
+
+    def area(k: int) -> float:
+        f = FL[k]
+        a = P[f[0]]
+        return sum(((P[f[i]] - a).cross(P[f[i + 1]] - a)).length for i in range(1, len(f) - 1)) * 0.5
+
+    drop: set[tuple[int, int]] = set()
+    lift: list[int] = []
+    for k in range(len(FL)):
+        pi, fi = ref[k]
+        if items[pi][0] in see_through:
+            continue
+        o = cover(k, -1.0)
+        if o is not None and items[ref[o][0]][0] not in see_through:
+            drop.add((pi, fi))
+            continue
+        if not items[pi][4]:
+            o = cover(k, 1.0)
+            if o is not None and area(k) < area(o) - 1e-9:
+                lift.append(k)
+    for k in lift:
+        pi, fi = ref[k]
+        if (pi, fi) in drop:
+            continue
+        mat, vs, faces, uvs, sm, sh = items[pi]
+        nrm = norms[k] * 0.002
+        base = len(vs)
+        vs += [vs[i] + nrm for i in faces[fi]]  # own copies, so neighbouring faces don't move
+        faces[fi] = tuple(range(base, base + len(faces[fi])))
+        stats["lifted"] += 1
+    stats["hidden"] = len(drop)
+    out = []
+    for pi, (mat, vs, faces, uvs, sm, sh) in enumerate(items):
+        keep = [i for i in range(len(faces)) if (pi, i) not in drop]
+        if keep:
+            out.append((mat, vs, [faces[i] for i in keep], [uvs[i] for i in keep], sm, sh))
+    G[g] = out
+    return stats
+
+
+def build_group_visuals(g: str, col: Any, root: Any, edge_split: float = SPLIT) -> dict[str, int]:
+    """Lift z-fights, clean hidden/degenerate faces, bake cobalt vertex AO and create one VIS_<g>_<mat>
+    object per material under root."""
+    stats: dict[str, int] = {}
+    moved = separate_deck(g)
+    if moved:
+        print(f"  {g}: lifted {moved} z-fight faces")
+    cs = clean_group(g)
+    if cs:
+        print(f"  {g}: cleanup {cs}")
+    bvh, AG = _local_bvh_for_group(g)
+    bymat: dict[str, list[Any]] = {}
+    for mat, vs, faces, uvs, sm, sh in G[g]:
+        bymat.setdefault(mat, []).append((vs, faces, uvs, sm, sh))
+    for mat, items in bymat.items():
+        V, F, UVS, SM, CO = [], [], [], [], []
+        for vs, faces, uvs, sm, sh in items:
+            if sm:
+                k = len(V)
+                V += vs
+                F += [tuple(i + k for i in f) for f in faces]
+                UVS += uvs
+                SM += [True] * len(faces)
+                CO += [sh] * len(faces)
+            else:
+                for f, uv in zip(faces, uvs):
+                    sp = split_quad(vs, f, uv, edge_split) if sh else None
+                    k = len(V)
+                    if sp:
+                        V += sp[0]
+                        for q in sp[1]:
+                            F.append(tuple(i + k for i in q))
+                            UVS.append([sp[2][i] for i in q])
+                            SM.append(False)
+                            CO.append(sh)
+                    else:
+                        V += [vs[i] for i in f]
+                        F.append(tuple(range(k, k + len(f))))
+                        UVS.append(uv)
+                        SM.append(False)
+                        CO.append(sh)
+        if not F:
+            continue
+        me = bpy.data.meshes.new(f"VIS_{g}_{mat}")
+        me.from_pydata([tuple(v) for v in V], [], F)
+        uvl = me.uv_layers.new(name="UVMap")
+        ca = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+        me.polygons.foreach_set("use_smooth", SM)
+        flat_uv = [c for fu in UVS for p in fu for c in p]
+        uvl.data.foreach_set("uv", flat_uv)
+        me.update()
+        vn = [v.normal.copy() for v in me.vertices]
+        cache: dict[tuple[float, ...], tuple[float, float, float]] = {}
+        buf: list[float] = []
+        for p in me.polygons:
+            fn = p.normal.copy()
+            ctr = p.center.copy()
+            for li in p.loop_indices:
+                if not CO[p.index] or mat in (GLASS, PART_GLASS, SCR, WARP_GLOW):
+                    buf += (1.0, 1.0, 1.0, 1.0)
+                    continue
+                vi = me.loops[li].vertex_index
+                v = V[vi]
+                n = vn[vi] if SM[p.index] else fn
+                o = v + (ctr - v) * 0.06 + n * 0.012
+                key = (round(o.x, 2), round(o.y, 2), round(o.z, 2), round(n.x, 1), round(n.y, 1), round(n.z, 1))
+                c_col = cache.get(key)
+                if c_col is None:
+                    c_col = cache[key] = _shade_vertex(bvh, AG, o, n)
+                buf += (c_col[0], c_col[1], c_col[2], 1.0)
+        ca.data.foreach_set("color", buf)
+        me.color_attributes.active_color = ca
+        me.color_attributes.render_color_index = 0
+        ob = bpy.data.objects.new(me.name, me)
+        col.objects.link(ob)
+        ob.parent = root
+        me.materials.append(export_mat(mat))
+        stats[me.name] = sum(len(p.vertices) - 2 for p in me.polygons)
+
+    return stats
+
+
+def build_group_collision(g: str, col: Any, root: Any) -> dict[str, int]:
+    """Create the merged COL_<g>-colonly collision object for group g under root."""
+    stats: dict[str, int] = {}
+    V, F = [], []
+    for vs, fs in COL[g]:
+        k = len(V)
+        V += vs
+        F += [tuple(i + k for i in f) for f in fs]
+    if not F:
+        return stats
+    me = bpy.data.meshes.new(f"COL_{g}")
+    me.from_pydata([tuple(v) for v in V], [], F)
+    ob = bpy.data.objects.new(f"COL_{g}-colonly", me)
+    col.objects.link(ob)
+    ob.parent = root
+    ob.hide_render = True
+    ob.display_type = "WIRE"
+    stats[ob.name] = sum(len(p.vertices) - 2 for p in me.polygons)
+
+    return stats
+
+
 def finalize_and_export(glb_path: str, fast: bool = False) -> dict[str, int]:
     """Merge G & COL per deck group, bake per-deck cobalt vertex AO, and export .glb."""
     _init_dirs(8 if fast else 22)
@@ -1784,6 +2179,10 @@ def finalize_and_export(glb_path: str, fast: bool = False) -> dict[str, int]:
     for m in list(bpy.data.meshes):
         if m.users == 0:
             bpy.data.meshes.remove(m)
+    for m_name in tuple(MATDEF.keys()) + tuple(FLATDEF.keys()):
+        old_m = bpy.data.materials.get(m_name)
+        if old_m is not None:
+            bpy.data.materials.remove(old_m)
 
     col = bpy.data.collections.new("SHIP_PROC_V2")
     bpy.context.scene.collection.children.link(col)
@@ -1792,94 +2191,9 @@ def finalize_and_export(glb_path: str, fast: bool = False) -> dict[str, int]:
 
     stats: dict[str, int] = {}
     for g in sorted(G):
-        moved = separate_deck(g)
-        if moved:
-            print(f"  {g}: lifted {moved} z-fight faces")
-        bvh, AG = _local_bvh_for_group(g)
-        bymat: dict[str, list[Any]] = {}
-        for mat, vs, faces, uvs, sm, sh in G[g]:
-            bymat.setdefault(mat, []).append((vs, faces, uvs, sm, sh))
-        for mat, items in bymat.items():
-            V, F, UVS, SM, CO = [], [], [], [], []
-            for vs, faces, uvs, sm, sh in items:
-                if sm:
-                    k = len(V)
-                    V += vs
-                    F += [tuple(i + k for i in f) for f in faces]
-                    UVS += uvs
-                    SM += [True] * len(faces)
-                    CO += [sh] * len(faces)
-                else:
-                    for f, uv in zip(faces, uvs):
-                        sp = split_quad(vs, f, uv, edge_split) if sh else None
-                        k = len(V)
-                        if sp:
-                            V += sp[0]
-                            for q in sp[1]:
-                                F.append(tuple(i + k for i in q))
-                                UVS.append([sp[2][i] for i in q])
-                                SM.append(False)
-                                CO.append(sh)
-                        else:
-                            V += [vs[i] for i in f]
-                            F.append(tuple(range(k, k + len(f))))
-                            UVS.append(uv)
-                            SM.append(False)
-                            CO.append(sh)
-            if not F:
-                continue
-            me = bpy.data.meshes.new(f"VIS_{g}_{mat}")
-            me.from_pydata([tuple(v) for v in V], [], F)
-            uvl = me.uv_layers.new(name="UVMap")
-            ca = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
-            me.polygons.foreach_set("use_smooth", SM)
-            flat_uv = [c for fu in UVS for p in fu for c in p]
-            uvl.data.foreach_set("uv", flat_uv)
-            me.update()
-            vn = [v.normal.copy() for v in me.vertices]
-            cache: dict[tuple[float, ...], tuple[float, float, float]] = {}
-            buf: list[float] = []
-            for p in me.polygons:
-                fn = p.normal.copy()
-                ctr = p.center.copy()
-                for li in p.loop_indices:
-                    if not CO[p.index] or mat in (GLASS, PART_GLASS, SCR, WARP_GLOW):
-                        buf += (1.0, 1.0, 1.0, 1.0)
-                        continue
-                    vi = me.loops[li].vertex_index
-                    v = V[vi]
-                    n = vn[vi] if SM[p.index] else fn
-                    o = v + (ctr - v) * 0.06 + n * 0.012
-                    key = (round(o.x, 2), round(o.y, 2), round(o.z, 2), round(n.x, 1), round(n.y, 1), round(n.z, 1))
-                    c_col = cache.get(key)
-                    if c_col is None:
-                        c_col = cache[key] = _shade_vertex(bvh, AG, o, n)
-                    buf += (c_col[0], c_col[1], c_col[2], 1.0)
-            ca.data.foreach_set("color", buf)
-            me.color_attributes.active_color = ca
-            me.color_attributes.render_color_index = 0
-            ob = bpy.data.objects.new(me.name, me)
-            col.objects.link(ob)
-            ob.parent = root
-            me.materials.append(export_mat(mat))
-            stats[me.name] = sum(len(p.vertices) - 2 for p in me.polygons)
-
+        stats.update(build_group_visuals(g, col, root, edge_split))
     for g in sorted(COL):
-        V, F = [], []
-        for vs, fs in COL[g]:
-            k = len(V)
-            V += vs
-            F += [tuple(i + k for i in f) for f in fs]
-        if not F:
-            continue
-        me = bpy.data.meshes.new(f"COL_{g}")
-        me.from_pydata([tuple(v) for v in V], [], F)
-        ob = bpy.data.objects.new(f"COL_{g}-colonly", me)
-        col.objects.link(ob)
-        ob.parent = root
-        ob.hide_render = True
-        ob.display_type = "WIRE"
-        stats[ob.name] = sum(len(p.vertices) - 2 for p in me.polygons)
+        stats.update(build_group_collision(g, col, root))
 
     os.makedirs(os.path.dirname(os.path.abspath(glb_path)), exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
