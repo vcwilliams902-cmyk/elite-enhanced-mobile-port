@@ -57,6 +57,58 @@ const SOL_ZONES := [
 		"hostile_chance": 0.90,
 		"seed": 1003,
 	},
+	{
+		"id": "jupiter_rings_gossamer",
+		"name": "JUPITER RINGS // GOSSAMER ALLOY FIELD",
+		"short": "JUPITER RING",
+		"kind": "ring_dust",
+		"primary": "Alloys",
+		"secondary": "Core Crystals",
+		"host_body": "Jupiter",
+		"orbit_au": 0.0,
+		"orbit_r_mult": 1.56,
+		"angle_deg": 125.0,
+		"radius_m": 6800.0,
+		"stop_m": 1700.0,
+		"risk": "MEDIUM",
+		"hostile_chance": 0.40,
+		"seed": 1004,
+	},
+	{
+		"id": "jupiter_rings_core",
+		"name": "JUPITER RINGS // IO TORUS CRYSTAL VEIN",
+		"short": "JUPITER CORE",
+		"kind": "ring_core",
+		"primary": "Core Crystals",
+		"secondary": "Alloys",
+		"host_body": "Jupiter",
+		"orbit_au": 0.0,
+		"orbit_r_mult": 1.38,
+		"angle_deg": 295.0,
+		"radius_m": 6000.0,
+		"stop_m": 1500.0,
+		"risk": "HIGH",
+		"hostile_chance": 0.80,
+		"seed": 1005,
+	},
+	{
+		"id": "halley_comet_wake",
+		"name": "HALLEY'S COMET // VOLATILE SILICATE WAKE",
+		"short": "HALLEY WAKE",
+		"kind": "comet_ice",
+		"primary": "Silicates",
+		"secondary": "Core Crystals",
+		"host_body": "Halley's Comet",
+		"orbit_au": 0.0,
+		"orbit_r_mult": 0.0,
+		"tail_offset_m": 18000.0,
+		"angle_deg": 0.0,
+		"radius_m": 5800.0,
+		"stop_m": 1500.0,
+		"risk": "MEDIUM",
+		"hostile_chance": 0.35,
+		"seed": 1006,
+	},
 ]
 
 
@@ -77,6 +129,10 @@ static func zone_rock_color(kind: String) -> Color:
 	match kind:
 		"ring_ice":
 			return Color(0.68, 0.84, 0.94)
+		"comet_ice":
+			return Color(0.58, 0.86, 0.98)
+		"ring_dust":
+			return Color(0.66, 0.56, 0.44)
 		"ring_core":
 			return Color(0.46, 0.42, 0.58)
 		_:
@@ -201,6 +257,13 @@ static func zone_sol_pos(zone: Dictionary, solar_bodies: Array[Dictionary]) -> V
 	if host != "":
 		for b: Dictionary in solar_bodies:
 			if String(b.get("name", "")) == host:
+				var tail_off := float(zone.get("tail_offset_m", 0.0))
+				if tail_off > 0.0:
+					var bp := b["pos"] as Vec3D
+					var away := Vector3(bp.x, bp.y, bp.z).normalized()
+					if away.length_squared() < 0.001:
+						away = Vector3.FORWARD
+					return bp.plus(away * tail_off)
 				var r := float(b.get("r", SolarBodies.EARTH_R_M)) * float(zone.get("orbit_r_mult", 1.8))
 				var local_off := Vector3(cos(ang) * r, 0.0, sin(ang) * r)
 				var def: Dictionary = b.get("def", {})

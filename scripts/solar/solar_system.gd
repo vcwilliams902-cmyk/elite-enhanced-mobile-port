@@ -6,8 +6,8 @@ extends Node3D
 ## by the same amount, which looks exactly the same. Close up the copy and the real body are one and the same.
 
 ## Anything nearer than this is drawn where it is. Everything else ends up between here and SHELL_M.
-const REAL_M := 170000.0  # all of Earth and the station, while the ship is near the station
-const SHELL_M := 235000.0       # inside the cameras' far plane (250 km)
+const REAL_M := 320000.0  # all of Earth and the station, while the ship is near the station
+const SHELL_M := 420000.0       # inside the cameras' far plane (450 km)
 const GLINT_ANGLE := 0.017      # rad, how wide a glint looks
 const GLINT_FULL_DEG := 0.12    # a disc smaller than this shows a full glint
 const GLINT_NONE_DEG := 0.60    # a disc larger than this shows none
@@ -15,6 +15,7 @@ const GLINT_NONE_DEG := 0.60    # a disc larger than this shows none
 const PLANET_SHADER := preload("res://shaders/planet.gdshader")
 const RING_SHADER := preload("res://shaders/planet_rings.gdshader")
 const GLINT_SHADER := preload("res://shaders/planet_glint.gdshader")
+const COMET_TAIL_SHADER := preload("res://shaders/comet_tail.gdshader")
 
 var sun_radius: float = SolarBodies.SUN_R_M
 ## The system's star first, then its bodies in order. Each: name, star (bool), def, r, pos (Vec3D, system frame with
@@ -50,6 +51,9 @@ func build(def: Dictionary = {}) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = PLANET_SHADER
 		mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + str(b["tex"])))
+		if b.has("tint"):
+			var c: Color = b["tint"]
+			mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
 		_add_body(b, SolarBodies.radius_m(b), sphere, mat)
 	set_time_days(0.0)
 
@@ -79,8 +83,9 @@ func _star_material(color: Color) -> StandardMaterial3D:
 
 ## Move the planets along their orbits. `days` after J2000, the same for everyone.
 func set_time_days(days: float) -> void:
+	var body_defs: Array = system.get("bodies", SolarBodies.BODIES)
 	for e: Dictionary in bodies:
-		e["pos"] = Vec3D.new() if e == bodies[0] else SolarBodies.position(e["def"], days)
+		e["pos"] = Vec3D.new() if e == bodies[0] else SolarBodies.position(e["def"], days, body_defs)
 
 
 ## Spin the bodies on their axes. Call every frame with the frame time.
@@ -104,7 +109,7 @@ func draw_view(to_world: Basis, earth_extent: float = 0.0) -> float:
 	for e: Dictionary in bodies:
 		var dist: float = e["dist"]
 		var r: float = e["r"]
-		var extent := visible_extent(dist, r, bool(e["rings"]))
+		var extent := visible_extent(dist, r, bool(e["rings"]), float(e.get("ring_outer_r", SolarBodies.RING_OUTER_R)))
 		if e["name"] == "Earth":
 			extent = maxf(extent, earth_extent)
 		var s := render_scale(extent)
@@ -118,6 +123,14 @@ func draw_view(to_world: Basis, earth_extent: float = 0.0) -> float:
 			(e["mat"] as ShaderMaterial).set_shader_parameter("sun_dir", sun_dir)
 			if e["ring_mat"] != null:
 				(e["ring_mat"] as ShaderMaterial).set_shader_parameter("sun_dir", sun_dir)
+			var tail_node: Node3D = e.get("comet_tail", null)
+			if tail_node != null:
+				var away := -sun_dir
+				var up := Vector3.UP if absf(away.y) < 0.92 else Vector3.RIGHT
+				var side := up.cross(away).normalized()
+				var ortho_up := away.cross(side).normalized()
+				var tail_basis := Basis(side, ortho_up, away).scaled(Vector3.ONE * s)
+				tail_node.transform = Transform3D(tail_basis, at)
 		var glint := e["glint"] as MeshInstance3D
 		var strength := glint_strength(rad_to_deg(2.0 * r / maxf(dist, r)))
 		glint.visible = strength > 0.01
@@ -135,9 +148,9 @@ func body(body_name: String) -> Dictionary:
 
 
 ## The furthest part of a body that can be seen: its horizon, or the far side of its rings.
-static func visible_extent(dist: float, r: float, rings: bool) -> float:
+static func visible_extent(dist: float, r: float, rings: bool, ring_outer: float = SolarBodies.RING_OUTER_R) -> float:
 	if rings:
-		return dist + r * SolarBodies.RING_OUTER_R
+		return dist + r * ring_outer
 	return sqrt(maxf(0.0, dist * dist - r * r))
 
 
@@ -167,13 +180,24 @@ func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material, is_star: bo
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	spin_node.add_child(mesh)
 	var ring_mat: ShaderMaterial = null
+	var ring_outer := SolarBodies.ring_outer_r(b)
 	if b.get("rings", false):
 		ring_mat = ShaderMaterial.new()
 		ring_mat.shader = RING_SHADER
 		ring_mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + "2k_saturn_ring_alpha.png"))
-		var rings := _build_rings()
+		if b.has("ring_tint"):
+			var rt: Color = b["ring_tint"]
+			ring_mat.set_shader_parameter("tint", Vector3(rt.r, rt.g, rt.b))
+		if b.has("ring_alpha"):
+			ring_mat.set_shader_parameter("alpha_scale", float(b["ring_alpha"]))
+		var rings := _build_rings(SolarBodies.ring_inner_r(b), ring_outer, str(b["name"]))
 		rings.material_override = ring_mat
 		spin_node.add_child(rings)
+
+	var comet_tail: Node3D = null
+	if String(b.get("kind", "")) == "comet":
+		comet_tail = _build_comet_tail(b)
+		add_child(comet_tail)
 
 	var glint := MeshInstance3D.new()
 	glint.name = "%sGlint" % b["name"]
@@ -186,14 +210,13 @@ func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material, is_star: bo
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(glint)
 
-	bodies.append({"name": str(b["name"]), "star": is_star, "def": b, "r": r, "rings": bool(b.get("rings", false)), "pos": Vec3D.new(),
-		"rel": Vector3.ZERO, "dist": 0.0, "root": root, "spin": spin_node, "mat": mat, "ring_mat": ring_mat, "glint": glint})
+	bodies.append({"name": str(b["name"]), "star": is_star, "def": b, "r": r, "rings": bool(b.get("rings", false)),
+		"ring_outer_r": ring_outer, "pos": Vec3D.new(), "rel": Vector3.ZERO, "dist": 0.0, "root": root,
+		"spin": spin_node, "mat": mat, "ring_mat": ring_mat, "comet_tail": comet_tail, "glint": glint})
 
 
 ## In units of the planet's radius.
-func _build_rings() -> MeshInstance3D:
-	var inner := SolarBodies.RING_INNER_R
-	var outer := SolarBodies.RING_OUTER_R
+func _build_rings(inner: float = SolarBodies.RING_INNER_R, outer: float = SolarBodies.RING_OUTER_R, body_name: String = "Saturn") -> MeshInstance3D:
 	var segs := 128
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -209,7 +232,50 @@ func _build_rings() -> MeshInstance3D:
 			st.set_uv(Vector2(v[1], 0.5))
 			st.add_vertex(v[0])
 	var mi := MeshInstance3D.new()
-	mi.name = "SaturnRings"
+	mi.name = "%sRings" % body_name
 	mi.mesh = st.commit()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+## Crossed volumetric planes extending along +Z (oriented away from the Sun each frame in draw_view).
+func _build_comet_tail(b: Dictionary) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "%sTail" % str(b["name"])
+	var length := float(b.get("tail_len_m", 95000.0))
+	var half_w := float(b.get("tail_width_m", 20000.0)) * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# 3 crossed planes at 0, 60, 120 deg around +Z so the tail reads volumetrically from every angle.
+	for k in 3:
+		var ang := deg_to_rad(60.0 * float(k))
+		var rx := cos(ang)
+		var ry := sin(ang)
+		var w0 := half_w * 0.35
+		var w1 := half_w
+		var p00 := Vector3(-rx * w0, -ry * w0, 0.0)
+		var p01 := Vector3(rx * w0, ry * w0, 0.0)
+		var p10 := Vector3(-rx * w1, -ry * w1, length)
+		var p11 := Vector3(rx * w1, ry * w1, length)
+		var verts := [
+			[p00, Vector2(0.0, 0.0)], [p01, Vector2(0.0, 1.0)], [p10, Vector2(1.0, 0.0)],
+			[p01, Vector2(0.0, 1.0)], [p11, Vector2(1.0, 1.0)], [p10, Vector2(1.0, 0.0)],
+		]
+		for v: Array in verts:
+			st.set_uv(v[1])
+			st.add_vertex(v[0])
+	var mi := MeshInstance3D.new()
+	mi.name = "TailPlume"
+	mi.mesh = st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = COMET_TAIL_SHADER
+	if b.has("tail_dust"):
+		var dc: Color = b["tail_dust"]
+		mat.set_shader_parameter("dust_color", Vector3(dc.r, dc.g, dc.b))
+	if b.has("tail_ion"):
+		var ic: Color = b["tail_ion"]
+		mat.set_shader_parameter("ion_color", Vector3(ic.r, ic.g, ic.b))
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(mi)
+	return holder

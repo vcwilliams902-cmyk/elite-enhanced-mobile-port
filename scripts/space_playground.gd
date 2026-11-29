@@ -1141,11 +1141,21 @@ func _put_ship_at(sol: Vec3D) -> void:
 	_locate_ship()
 
 
-## Planets, the Moon, the Sun, jump gates, and resource zones as targets, after the station's own.
+## Planets, moons, dwarf planets, comets, the Sun, jump gates, and resource zones as targets, after the station's own.
 func _add_body_waypoints() -> void:
 	for e: Dictionary in _solar.bodies:
-		var n := String(e["name"]).to_upper()
-		waypoints.append({"name": n, "short": n, "body": e["name"], "is_dock": false})
+		var raw := String(e["name"])
+		var n := raw.to_upper()
+		var def: Dictionary = e.get("def", {})
+		var label := n
+		var kind := String(def.get("kind", ""))
+		if def.has("parent") and raw != "Moon":
+			label = "%s // %s MOON" % [n, String(def["parent"]).to_upper()]
+		elif kind == "dwarf":
+			label = "%s // DWARF PLANET" % n
+		elif kind == "comet":
+			label = "%s // COMET" % n
+		waypoints.append({"name": label, "short": n, "body": raw, "is_dock": false})
 		_buoy_nodes.append(null)
 	if asteroid_field != null:
 		for i in asteroid_field.zones.size():

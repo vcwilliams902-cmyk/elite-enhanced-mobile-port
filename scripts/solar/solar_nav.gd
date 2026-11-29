@@ -24,11 +24,13 @@ static func station_cap(clearance_m: float) -> float:
 	return near + CRUISE_RATE * maxf(0.0, clearance_m - 4200.0)
 
 
-## Where the cruise autopilot stops, from a body's centre: near enough to fill the view, outside Saturn's rings and
-## the Sun's heat.
+## Where the cruise autopilot stops, from a body's centre: near enough to fill the view, outside rings and
+## the Sun's heat. Small moons, dwarf planets, and comets pull in closer so they still fill the screen.
 static func stop_distance(radius_m: float, is_sun: bool) -> float:
 	if is_sun:
 		return radius_m * SolarBodies.ARRIVAL_SUN_RADII
+	if radius_m < 12000.0:
+		return maxf(radius_m * 4.0, 5500.0)
 	return maxf(radius_m * 3.0, radius_m + 40000.0)
 
 

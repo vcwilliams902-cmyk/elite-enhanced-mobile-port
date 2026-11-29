@@ -27,16 +27,30 @@ func _initialize() -> void:
 
 	# One scale for everything
 	var planets := 0
+	var moons := 0
+	var dwarfs := 0
+	var comets := 0
 	var last_orbit := 0.0
 	for b: Dictionary in SolarBodies.BODIES:
 		_check("%s has a texture file" % b["name"], ResourceLoader.exists(SolarBodies.TEX_DIR + str(b["tex"])))
+		var kind := String(b.get("kind", ""))
 		if b.has("parent"):
+			moons += 1
+			continue
+		if kind == "dwarf":
+			dwarfs += 1
+			continue
+		if kind == "comet":
+			comets += 1
 			continue
 		planets += 1
 		var orbit := SolarBodies.orbit_m(b)
-		_check("%s orbits further out than the last body" % b["name"], orbit > last_orbit)
+		_check("%s orbits further out than the last planet" % b["name"], orbit > last_orbit)
 		last_orbit = orbit
-	_check("eight planets", planets == 8, str(planets))
+	_check("eight major planets", planets == 8, str(planets))
+	_check("major moons populated (>= 10)", moons >= 10, str(moons))
+	_check("dwarf planets populated (>= 3)", dwarfs >= 3, str(dwarfs))
+	_check("well-known comets populated (>= 3)", comets >= 3, str(comets))
 	var au_km := SolarBodies.AU_M / 1000.0
 	_check("1 AU is about 704,400 km", absf(au_km - 704432.0) < 100.0, "%.0f km" % au_km)
 	_check("Sun and orbits share Earth's scale", absf(sun_r / SolarBodies.EARTH_R_M - 695700.0 / 6371.0) < 0.01)
@@ -92,14 +106,29 @@ func _initialize() -> void:
 	_check("Sun hidden behind a planet", SolarNav.eclipse(Vector3.DOWN, Vector3(0, -40000, 0), 30000.0) > 0.99)
 	_check("Sun in the clear", SolarNav.eclipse(Vector3.UP, Vector3(0, -40000, 0), 30000.0) < 0.01)
 
-	# Rings and kinds
+	# Rings, moons, dwarf planets, comets and kinds
 	var saturn := SolarBodies.find("Saturn")
+	var jupiter := SolarBodies.find("Jupiter")
 	_check("Saturn has rings", saturn.get("rings", false))
+	_check("Jupiter has gossamer rings", jupiter.get("rings", false))
 	_check("Saturn is a gas giant", saturn["kind"] == "gas")
 	_check("Jupiter, Saturn, Uranus, Neptune are gas giants", ["Jupiter", "Saturn", "Uranus", "Neptune"].all(
 		func(n: String) -> bool: return SolarBodies.find(n)["kind"] == "gas"))
+	_check("Galilean moons orbit Jupiter", ["Io", "Europa", "Ganymede", "Callisto"].all(
+		func(n: String) -> bool: return String(SolarBodies.find(n).get("parent", "")) == "Jupiter"))
+	_check("Saturnian moons orbit Saturn", ["Enceladus", "Rhea", "Titan"].all(
+		func(n: String) -> bool: return String(SolarBodies.find(n).get("parent", "")) == "Saturn"))
+	_check("Triton orbits Neptune", String(SolarBodies.find("Triton").get("parent", "")) == "Neptune")
+	_check("Charon orbits Pluto", String(SolarBodies.find("Charon").get("parent", "")) == "Pluto")
+	var halley_pos := SolarBodies.position(SolarBodies.find("Halley's Comet"), 0.0)
+	var halley_au := halley_pos.length() / SolarBodies.AU_M
+	_check("Halley's Comet is active in the inner/mid system", halley_au > 0.6 and halley_au < 4.5, "%.2f AU" % halley_au)
+	_check("Halley's Comet has an inclined 3D orbit", absf(halley_pos.y) > 1000.0, "%.0f m" % halley_pos.y)
+	var halley_entry := sys.body("Halley's Comet")
+	_check("Halley's Comet has a rendered tail node", halley_entry.get("comet_tail", null) != null)
 	_check("Earth is the size reference", is_equal_approx(SolarBodies.radius_m(SolarBodies.find("Earth")), SolarBodies.EARTH_R_M))
 	_check("Saturn rings reach outside the planet", SolarBodies.RING_OUTER_R > SolarBodies.RING_INNER_R and SolarBodies.RING_INNER_R > 1.0)
+	_check("Jupiter rings reach outside the planet", SolarBodies.ring_outer_r(jupiter) > SolarBodies.ring_inner_r(jupiter) and SolarBodies.ring_inner_r(jupiter) > 1.0)
 
 	if failures == 0:
 		print("solar_system tests: all passed")

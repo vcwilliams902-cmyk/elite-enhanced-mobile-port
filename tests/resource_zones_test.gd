@@ -21,16 +21,24 @@ func _sol_zones() -> void:
 	solar.set_time_days(OrbitFrame.FROZEN_DAY)
 
 	var zones := ResourceZones.zones_for_system(solar.system)
-	_check("Sol has 3 hand-crafted resource zones", zones.size() == 3, str(zones.size()))
+	_check("Sol has 6 hand-crafted resource zones", zones.size() == 6, str(zones.size()))
 
 	var saturn := solar.body("Saturn")
-	_check("Saturn exists in Sol", not saturn.is_empty())
+	var jupiter := solar.body("Jupiter")
+	var halley := solar.body("Halley's Comet")
+	_check("Saturn, Jupiter, and Halley's Comet exist in Sol", not saturn.is_empty() and not jupiter.is_empty() and not halley.is_empty())
 	var sat_pos := saturn["pos"] as Vec3D
 	var sat_r := float(saturn["r"])
+	var jup_pos := jupiter["pos"] as Vec3D
+	var jup_r := float(jupiter["r"])
+	var hal_pos := halley["pos"] as Vec3D
 
 	var found_ice := false
 	var found_core := false
 	var found_belt := false
+	var found_jup_ring := false
+	var found_jup_core := false
+	var found_halley := false
 	for z: Dictionary in zones:
 		var pos := ResourceZones.zone_sol_pos(z, solar.bodies)
 		if String(z["id"]) == "saturn_rings_ice":
@@ -41,12 +49,24 @@ func _sol_zones() -> void:
 			found_core = true
 			var d := pos.minus(sat_pos).length() / sat_r
 			_check("Saturn Core Pocket sits inside Saturn's rings", d > SolarBodies.RING_INNER_R and d < SolarBodies.RING_OUTER_R, "%.2f R" % d)
+		elif String(z["id"]) == "jupiter_rings_gossamer":
+			found_jup_ring = true
+			var d := pos.minus(jup_pos).length() / jup_r
+			_check("Jupiter Gossamer Field sits inside Jupiter's rings", d > SolarBodies.JUPITER_RING_INNER_R and d < SolarBodies.JUPITER_RING_OUTER_R, "%.2f R" % d)
+		elif String(z["id"]) == "jupiter_rings_core":
+			found_jup_core = true
+			var d := pos.minus(jup_pos).length() / jup_r
+			_check("Jupiter Core Vein sits inside Jupiter's rings", d > SolarBodies.JUPITER_RING_INNER_R and d < SolarBodies.JUPITER_RING_OUTER_R, "%.2f R" % d)
+		elif String(z["id"]) == "halley_comet_wake":
+			found_halley = true
+			var off := pos.minus(hal_pos)
+			_check("Halley Wake sits in Halley's anti-solar tail", absf(off.length() - 18000.0) < 10.0 and off.x * hal_pos.x + off.y * hal_pos.y + off.z * hal_pos.z > 0.0)
 		elif String(z["id"]) == "sol_main_belt":
 			found_belt = true
 			var au := pos.length() / SolarBodies.AU_M
 			_check("Main Asteroid Belt sits between Mars and Jupiter", au > 1.6 and au < 5.0, "%.2f AU" % au)
 
-	_check("All 3 Sol zones found", found_ice and found_core and found_belt)
+	_check("All 6 Sol zones found", found_ice and found_core and found_belt and found_jup_ring and found_jup_core and found_halley)
 	solar.queue_free()
 
 
