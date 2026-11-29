@@ -416,61 +416,19 @@ func _refresh_terminal() -> void:
 	match active_terminal_id:
 		"goods":
 			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_EMERALD, "TRD-24")
-			_terminal_shell.title_label.text = "COMMODITIES // PROVISIONS 24H"
-			for item in Economy.COMMODITIES:
-				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 8)
-				var lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_WHITE, 2)
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "%s  BUY %d / SELL %d CR  [HELD: %d]" % [String(item).to_upper(), GameState.buy_price(item), GameState.sell_price(item), GameState.cargo[item]]
-				row.add_child(lbl)
-
-				var buy_btn := Button.new()
-				buy_btn.text = "+1 BUY"
-				buy_btn.disabled = GameState.credits < GameState.buy_price(item) or GameState.total_cargo() >= GameState.cargo_cap
-				ShibuyaLcarsUI.style_lcars_button(buy_btn, ShibuyaLcarsUI.COL_EMERALD)
-				buy_btn.pressed.connect(func() -> void:
-					GameState.credits -= GameState.buy_price(item)
-					GameState.cargo[item] += 1
-					_sync_ship_systems()
-					_refresh_terminal()
-				)
-				row.add_child(buy_btn)
-
-				var sell_btn := Button.new()
-				sell_btn.text = "-1 SELL"
-				sell_btn.disabled = int(GameState.cargo[item]) <= 0
-				ShibuyaLcarsUI.style_lcars_button(sell_btn, ShibuyaLcarsUI.COL_PEACH)
-				sell_btn.pressed.connect(func() -> void:
-					GameState.credits += GameState.sell_price(item)
-					GameState.cargo[item] -= 1
-					_sync_ship_systems()
-					_refresh_terminal()
-				)
-				row.add_child(sell_btn)
-				list.add_child(row)
+			_terminal_shell.title_label.text = "COMMODITIES // %s EXCHANGE" % GameState.station_name.to_upper()
+			TradeTerminalUI.build_market(list, true, func() -> void:
+				_sync_ship_systems()
+				_refresh_terminal()
+			)
 
 		"bar":
 			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_PINK, "BBS-09")
 			_terminal_shell.title_label.text = "STARPORT LOUNGE // BBS CONTRACTS"
-			for m in GameState.missions:
-				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 8)
-				var lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_WHITE, 2)
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "%s  (%d CR)" % [m["title"], m["reward"]]
-				row.add_child(lbl)
-
-				var btn := Button.new()
-				btn.text = "ACCEPTED" if m["accepted"] else "ACCEPT"
-				btn.disabled = bool(m["accepted"])
-				ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_PINK)
-				btn.pressed.connect(func() -> void:
-					m["accepted"] = true
-					_refresh_terminal()
-				)
-				row.add_child(btn)
-				list.add_child(row)
+			TradeTerminalUI.build_contracts(list, func() -> void:
+				_sync_ship_systems()
+				_refresh_terminal()
+			)
 
 		"parts":
 			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_CYAN, "OUT-02")

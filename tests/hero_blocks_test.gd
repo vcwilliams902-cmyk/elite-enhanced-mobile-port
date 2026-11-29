@@ -39,7 +39,11 @@ func _run() -> void:
 	var col_bodies := zone.find_children("*", "StaticBody3D", true, false)
 	var spawns: Array = zone.call("deck_spawns_array")
 	var d_count: int = spawns.size()
-	_check(d_count == 8, "8 deck spawns loaded (%d)" % d_count)
+	var meta: Dictionary = zone.get("_meta")
+	var trek := String(meta.get("orientation", "")) == "trek_horizontal"
+	var want_decks := int(meta.get("deck_count", 8))
+	var dh := float(meta.get("deck_height_m", 3.75))
+	_check(d_count == want_decks, "%d deck spawns loaded (%d)" % [want_decks, d_count])
 	_check(vis_decks.size() >= d_count, "VIS_Deck* meshes built (%d)" % vis_decks.size())
 	_check(col_bodies.size() >= d_count, "GLB collision bodies built (%d)" % col_bodies.size())
 	var space := zone.get_world_3d().direct_space_state
@@ -55,23 +59,38 @@ func _run() -> void:
 		q.shape = cap
 		q.transform = Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.95)
 		_check(space.intersect_shape(q, 4).is_empty(), "deck %d spawn has room to stand" % (i + 1))
-	# lift: a ray straight up the shaft from deck 1 to the top
+	# lift: a ray straight up the shaft from its lowest deck to the top
 	var tl_c: Vector2 = zone.call("turbolift_center")
-	var shaft := zone.to_global(Vector3(tl_c.x, 0.3, tl_c.y))
-	var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(shaft, shaft + Vector3.UP * (3.75 * float(d_count - 1) + 2.5)))
-	_check(up.is_empty(), "lift shaft is open from deck 1 to the top")
-	# doorway from the shaft south into each deck at chest height
-	for d in d_count:
-		var a := zone.to_global(Vector3(tl_c.x, d * 3.75 + 1.2, tl_c.y + 0.5))
-		var b := zone.to_global(Vector3(tl_c.x, d * 3.75 + 1.2, tl_c.y + 1.8))
+	var lift_y0 := 0.0
+	var lift_levels := range(d_count)
+	if trek:
+		var tb: Dictionary = (meta["turbolift_boxes"] as Array)[1]
+		lift_y0 = float(tb["y_min_m"])
+		lift_levels = range(int(round(lift_y0 / dh)), int(round(float(tb["y_max_m"]) / dh)) + 1)
+	var shaft := zone.to_global(Vector3(tl_c.x, lift_y0 + 0.3, tl_c.y))
+	var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(shaft, shaft + Vector3.UP * (dh * float(lift_levels.size() - 1) + 2.5)))
+	_check(up.is_empty(), "lift shaft is open from its lowest deck to the top")
+	# doorway out of the shaft into each deck at chest height (tower: south; Trek: aft onto the mid spoke)
+	var door_dz := 0.5 if not trek else 1.0
+	for d in lift_levels:
+		var a := zone.to_global(Vector3(tl_c.x, d * dh + 1.2, tl_c.y + door_dz))
+		var b := zone.to_global(Vector3(tl_c.x, d * dh + 1.2, tl_c.y + door_dz + 1.8))
 		_check(space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty(), "deck %d lift doorway is open" % (d + 1))
 	# main_stairs bottom landing & sloped mid-flight ramp have floor/ramp support
-	var stair_p := zone.to_global(Vector3(1.25, 0.5, -2.5))
+	var stair_at := Vector3(1.25, 0.5, -2.5)
+	var ramp_at := Vector3(2.80, 1.8, -1.9)
+	if trek:
+		var sb: Dictionary = meta["main_stairs_box"]
+		var x0 := -float(sb["x_max_m"])
+		var lv0 := float(((meta["turbolift_boxes"] as Array)[1] as Dictionary)["y_min_m"])
+		stair_at = Vector3(x0 + 1.5, lv0 + 0.5, float(sb["z_min_m"]) + 0.7)
+		ramp_at = Vector3(x0 + 0.75, lv0 + 1.4, (float(sb["z_min_m"]) + float(sb["z_max_m"])) * 0.5 + 0.4)
+	var stair_p := zone.to_global(stair_at)
 	var stair_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(stair_p, stair_p + Vector3.DOWN * 1.0))
 	_check(not stair_hit.is_empty(), "main_stairs bottom landing has floor below it")
-	var ramp_p := zone.to_global(Vector3(2.80, 1.8, -1.9))
+	var ramp_p := zone.to_global(ramp_at)
 	var ramp_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(ramp_p, ramp_p + Vector3.DOWN * 1.5))
-	_check(not ramp_hit.is_empty() and float((ramp_hit.get("position", Vector3.ZERO) as Vector3).y) > 0.25, "main_stairs Deck 1 mid-flight ramp supports walker")
+	_check(not ramp_hit.is_empty() and zone.to_local(ramp_hit.get("position", Vector3.ZERO) as Vector3).y > stair_at.y - 0.25, "main_stairs lowest mid-flight ramp supports walker")
 
 	# --- TNG sliding doors
 	var doors_root := zone.get_node_or_null("SlidingDoors")
@@ -118,7 +137,10 @@ func _run() -> void:
 	root.add_child(win)
 	win.setup(zone, ship, env, 1000.0, zone.call("windows_config"))
 	var panes: Dictionary = win.get("_panes")
-	_check(panes.has(8) and panes.has(6) and panes.has(4), "windows found on decks 8, 6 and 4 (%s)" % [panes.keys()])
+	if trek:
+		_check(panes.has(5) and panes.has(4) and panes.has(3), "windows found in the bridge dome, the Deck 2 canopy and the Deck 3 window line (%s)" % [panes.keys()])
+	else:
+		_check(panes.has(8) and panes.has(6) and panes.has(4), "windows found on decks 8, 6 and 4 (%s)" % [panes.keys()])
 	var portal_meshes := zone.find_children("Window_*", "MeshInstance3D", true, false).size()
 	_check(portal_meshes > 0, "portal panes made (%d)" % portal_meshes)
 	var vis_kept := 0

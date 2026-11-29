@@ -20,6 +20,11 @@ func _initialize() -> void:
 func _run() -> void:
 	await _wait(60)
 	pg._zones[2]._spawn_player_at_deck(5)
+	# Trek interior (2026-11-29): the lifts open aft of the bridge, so walk up to the chair's standing spot
+	var anchor: Dictionary = pg._zones[2].bridge_anchor()
+	if anchor.has("stand_pos"):
+		var sp: Array = anchor["stand_pos"]
+		pg.walk_player.global_position = pg._zones[2].to_global(Vector3(sp[0], sp[1], sp[2]))
 	await _wait(30)
 	_check("prompt at the chair", String(pg._zones[2]._nearby_station.get("id", "")) == "captain_chair")
 	_check("no holograms while standing", pg._bridge.power() < 0.01 and pg._zones[2].starmap().visible)
@@ -97,7 +102,8 @@ func _run() -> void:
 	var p0: Vector3 = pg.sector_root.position
 	await _wait(60)
 	_check("on foot beside the chair", int(pg._zone_kind) == 2 and pg.walk_player.is_physics_processing() and not pg.walk_player.cam.top_level)
-	_check("player stands on the deck", pg.walk_player.is_on_floor() and absf(pg._zones[2].to_local(pg.walk_player.global_position).y - 15.25) < 0.2,
+	var bridge_floor := float((pg._zones[2].bridge_anchor()["stand_pos"] as Array)[1]) - 0.15
+	_check("player stands on the deck", pg.walk_player.is_on_floor() and absf(pg._zones[2].to_local(pg.walk_player.global_position).y - bridge_floor) < 0.2,
 		"%.2f" % pg._zones[2].to_local(pg.walk_player.global_position).y)
 	_check("autopilot carries on", ship.autopilot == HeroShip.AutopilotMode.APPROACH_DOCK and ship.linear_velocity.length() > 20.0 and v0 > 20.0)
 	_check("the sector moves past", p0.distance_to(pg.sector_root.position) > 10.0, "%.0f m in 1 s" % p0.distance_to(pg.sector_root.position))
@@ -107,7 +113,7 @@ func _run() -> void:
 		frames += 60
 	_check("it lands by itself with the crew on foot", ship.docked, "%d s" % (frames / 60))
 	await _wait(600)
-	_check("bridge comes out to the ship", pg.habitat.gangway.is_out())
+	_check("ship lies on its berth", ship.at_berth() and pg.pad.global_position.length() < 0.05)
 	_check("ship knows it is docked", String(root.get_node("GameState").get("ship_location_mode")) == "DOCKED_STATION")
 
 	_tap(KEY_E)
@@ -115,7 +121,7 @@ func _run() -> void:
 	_check("sits down again", pg._bridge.is_seated() and ship.pilot_active)
 	_tap(KEY_E)
 	await _wait(120)
-	_check("E disembarks from the chair on the pad", int(pg._zone_kind) == 1 and not pg.walk_player.cam.top_level and pg.walk_player.cam.current)
+	_check("E disembarks from the chair down the stern ramp", int(pg._zone_kind) == 1 and not pg.walk_player.cam.top_level and pg.walk_player.cam.current)
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 

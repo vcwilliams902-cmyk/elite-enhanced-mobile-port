@@ -8,7 +8,8 @@ Coordinate conventions:
   - Godot export (`export_yup=True`): Blender (bx, by, bz) -> Godot (bx, bz, -by).
 
 Standardized Modular Metrics (`KIT_METRICS`):
-  - Deck floor-to-floor: 3.75 m (`SLAB_H = 0.18`, clear height `WALL_H = 3.57`)
+  - Deck floor-to-floor: 3.5 m (`SLAB_H = 0.18`, clear height `WALL_H = 3.32`). Was 3.75 / 3.57 before the
+    2026-11-29 Trek switch; profiles near the ceiling are written as offsets (`HDZ`) from the old 3.57 so they follow.
   - Primary bay module width: 2.00 m (`HALF_W = 1.00 m`)
   - Valheim-style rotational increment: 16 directions (`22.5 deg`)
 
@@ -35,9 +36,10 @@ CELLS = json.load(open(os.path.join(TEX, "cells.json"), "r", encoding="utf-8"))
 PAL = CELLS["palette"]
 
 PI = math.pi
-DECK_HEIGHT = 3.75
+DECK_HEIGHT = 3.5
 SLAB_H = 0.18
-WALL_H = DECK_HEIGHT - SLAB_H  # 3.57 m clear floor-to-ceiling
+WALL_H = DECK_HEIGHT - SLAB_H  # 3.32 m clear floor-to-ceiling
+HDZ = WALL_H - 3.57  # shift for ceiling-hugging profiles authored against the old 3.57 m clear height
 SPLIT = 0.75
 
 # Standardized Valheim-style modular kit metrics & catalog (sockets in Blender local metres)
@@ -63,7 +65,7 @@ KIT_PIECES: dict[str, dict[str, Any]] = {
     "wall_airlock_3m": {"size": [3.3, 0.56, WALL_H], "door_clear": [2.2, 2.65], "sockets": {"left": [-1.65, 0, 0], "right": [1.65, 0, 0], "center": [0, 0, 0]}},
     "rib_std": {"size": [0.22, 0.96, WALL_H], "sockets": {"center": [0, 0, 0], "top": [0, 0, WALL_H]}},
     "rib_corner_16dir": {"size": [0.34, 0.96, WALL_H], "sockets": {"center": [0, 0, 0]}},
-    "stair_uturn_375": {"size": [3.5, 2.0, DECK_HEIGHT], "sockets": {"bottom": [0, 0, 0], "top": [0, 0, DECK_HEIGHT]}},
+    "stair_uturn_350": {"size": [3.5, 2.0, DECK_HEIGHT], "sockets": {"bottom": [0, 0, 0], "top": [0, 0, DECK_HEIGHT]}},
     "railing_2m": {"size": [2.0, 0.14, 1.02], "sockets": {"left": [-1.0, 0, 0], "right": [1.0, 0, 0]}},
     "head_unit": {"size": [1.8, 1.4, 2.6], "sockets": {"center": [0, 0, 0]}},
     "shower_unit": {"size": [1.3, 1.3, 2.5], "sockets": {"center": [0, 0, 0]}},
@@ -539,8 +541,8 @@ def col_ramp(p0: tuple[float, float, float], p1: tuple[float, float, float], wid
 # ---------------------------------------------------------------- architectural modular wall bays & portals
 RIB = [
     (0, 0), (0.30, 0), (0.30, 0.10), (0.25, 0.22), (0.20, 0.42),
-    (0.17, 1.05), (0.175, 2.08), (0.24, 2.45), (0.40, 2.84),
-    (0.66, 3.18), (0.92, 3.38), (0.96, 3.45), (0.96, WALL_H), (0, WALL_H),
+    (0.17, 1.05), (0.175, 2.08), (0.24, 2.45 + HDZ * 0.5), (0.40, 2.84 + HDZ),
+    (0.66, 3.18 + HDZ), (0.92, 3.38 + HDZ), (0.96, 3.45 + HDZ), (0.96, WALL_H), (0, WALL_H),
 ]
 RIB_IN = [(y + 0.022, z) for y, z in RIB[2:11]]
 
@@ -608,19 +610,19 @@ def bay_base(w: float, kick: str = "rib_dk") -> None:
 
 def bay_top(w: float, lockers: int = 2, cove: str = "warm") -> None:
     h = w / 2
-    extrude([(0, 2.44), (0.16, 2.44), (0.30, 2.52), (0.36, 2.58), (0.50, 3.08), (0.50, 3.14), (0.44, 3.20), (0, 3.20)], -h, h, "wall2", caps=False)
+    extrude([(y, z + HDZ) for y, z in ((0, 2.44), (0.16, 2.44), (0.30, 2.52), (0.36, 2.58), (0.50, 3.08), (0.50, 3.14), (0.44, 3.20), (0, 3.20))], -h, h, "wall2", caps=False)
     a = math.atan2(0.14, 0.50)
     n = max(1, lockers)
     dw = (w - 0.10) / n
     if dw > 0.18:
         for i in range(n):
             x = -h + 0.05 + dw * (i + 0.5)
-            with at(x, 0.435, 2.84, rx=-a):
+            with at(x, 0.435, 2.84 + HDZ, rx=-a):
                 box((0, 0, 0), (dw - 0.05, 0.035, 0.42), "wall", 0.012)
                 box((0, 0.022, -0.14), (min(0.16, dw * 0.5), 0.02, 0.035), "graphite", 0.006)
                 box((dw * 0.28, 0.020, 0.12), (min(0.10, dw * 0.3), 0.006, 0.045), "teal_lt", 0)
-    glow(cove, (0, 0.20, 2.432), (max(0.12, w - 0.12), 0.07, 0.02))
-    extrude([(0, 3.20), (0.30, 3.20), (0.46, 3.36), (0.46, WALL_H), (0, WALL_H)], -h, h, "rib_dk", caps=False)
+    glow(cove, (0, 0.20, 2.432 + HDZ), (max(0.12, w - 0.12), 0.07, 0.02))
+    extrude([(0, 3.20 + HDZ), (0.30, 3.20 + HDZ), (0.46, 3.36 + HDZ), (0.46, WALL_H), (0, WALL_H)], -h, h, "rib_dk", caps=False)
 
 
 def bay_window(w: float, seed: int, d: int) -> None:
@@ -632,10 +634,10 @@ def bay_window(w: float, seed: int, d: int) -> None:
     if w > 0.40:
         box((0, 0.155, 0.62), (w - 0.16, 0.03, 0.40), "wall", 0.012)
         decal("vent", (0, 0.172, 0.62), min(0.34, w * 0.4), 0.17, "detail")
-    extrude([(-0.06, 2.84), (0.10, 2.86), (0.22, 2.92), (0.40, 3.14), (0.40, 3.20), (-0.06, 3.20)], -h, h, "wall2", caps=False)
-    glow("warm" if d >= 4 else "white", (0, 0.06, 2.842), (max(0.12, w - 0.12), 0.05, 0.02))
-    extrude([(-0.06, 3.20), (0.30, 3.20), (0.46, 3.36), (0.46, WALL_H), (-0.06, WALL_H)], -h, h, "rib_dk", caps=False)
-    emit(GLASS, [(-h, 0.0, 1.04), (h, 0.0, 1.04), (h, 0.0, 2.85), (-h, 0.0, 2.85)], [(0, 1, 2, 3)], uvs=[[(0, 0), (1, 0), (1, 1), (0, 1)]], shade=False)
+    extrude([(y, z + HDZ) for y, z in ((-0.06, 2.84), (0.10, 2.86), (0.22, 2.92), (0.40, 3.14), (0.40, 3.20), (-0.06, 3.20))], -h, h, "wall2", caps=False)
+    glow("warm" if d >= 4 else "white", (0, 0.06, 2.842 + HDZ), (max(0.12, w - 0.12), 0.05, 0.02))
+    extrude([(-0.06, 3.20 + HDZ), (0.30, 3.20 + HDZ), (0.46, 3.36 + HDZ), (0.46, WALL_H), (-0.06, WALL_H)], -h, h, "rib_dk", caps=False)
+    emit(GLASS, [(-h, 0.0, 1.04), (h, 0.0, 1.04), (h, 0.0, 2.85 + HDZ), (-h, 0.0, 2.85 + HDZ)], [(0, 1, 2, 3)], uvs=[[(0, 0), (1, 0), (1, 1), (0, 1)]], shade=False)
 
 
 def mullion() -> None:
@@ -1596,10 +1598,10 @@ def prop_airlock_wall(z0: float, x_wall: float, y_center: float = 0.0, inward_si
                     *sorted((s * 1.12, s * 1.56)), "rib")
             glow("amber", (s * 1.125, 0.20, 1.20), (0.02, 0.05, 1.9))
             grab((s * 1.32, 0.34, 1.85), "orange", 0.44)
-        extrude([(-0.14, 2.66), (0.30, 2.66), (0.38, 2.74), (0.48, 2.84), (0.48, 3.20), (0.38, 3.34), (0.38, WALL_H), (-0.14, WALL_H)],
+        extrude([(-0.14, 2.66), (0.30, 2.66), (0.38, 2.74), (0.48, 2.84), (0.48, 3.20 + HDZ), (0.38, 3.34 + HDZ), (0.38, WALL_H), (-0.14, WALL_H)],
                 -1.56, 1.56, "rib")
-        box((0, 0.485, 3.02), (2.3, 0.03, 0.30), "black", 0.012, GLOSS)
-        decal("sign_airlock", (0, 0.505, 3.02), 2.0, 0.25)
+        box((0, 0.485, 2.97), (2.3, 0.03, 0.22), "black", 0.012, GLOSS)
+        decal("sign_airlock", (0, 0.505, 2.97), 1.6, 0.20)
         flat("hazard", (0, 0.55, 0.030), 2.2, 0.18, "detail", 0, 4)
         glow("red", (-0.90, 0.44, 2.72), (0.14, 0.04, 0.05))
         glow("green", (0.90, 0.44, 2.72), (0.14, 0.04, 0.05))

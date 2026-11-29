@@ -16,11 +16,14 @@ const AFT_Z := -13250.0
 const GROUND_CHECK_R := 2600.0  # inside this radius (960 m up) there is never ground; see StationHeightmap.MAX_M
 
 ## Hull extents from the ship origin, in ship axes (-Z is the nose). The gear feet are the tail point.
-const NOSE := Vector3(0.0, 0.0, -50.0)
-const TAIL := Vector3(0.0, 0.0, 15.4)
-const RING_R := 23.0
-const RING_Z := 2.0
-const HULL_SPHERE_R := 23.0
+## Measured on the flown ship at 3.8x (tests/ship_size_probe.gd, 2026-11-29): nose 77 m ahead, drive 35 m behind,
+## and the Alcubierre rings span 126 m across and 59 m top to bottom, so the ring of hull points is an ellipse.
+const NOSE := Vector3(0.0, 0.0, -77.0)
+const TAIL := Vector3(0.0, 0.0, 35.0)
+const RING_R := 63.0
+const RING_RY := 29.5
+const RING_Z := 0.4
+const HULL_SPHERE_R := 63.0
 
 var heightmap: StationHeightmap  # the same one the terrain mesh was drawn from
 var pad_pos := Vector3.ZERO  # drum coordinates
@@ -34,7 +37,7 @@ func _init() -> void:
 	_hull = [NOSE, TAIL]
 	for i in 8:
 		var a := TAU * float(i) / 8.0
-		_hull.append(Vector3(cos(a) * RING_R, sin(a) * RING_R, RING_Z))
+		_hull.append(Vector3(cos(a) * RING_R, sin(a) * RING_RY, RING_Z))
 
 
 ## Building footprints recorded while the city was generated.
@@ -79,6 +82,8 @@ func _wall_mid(z: float) -> float:
 		return 3880.0
 	if z < StationPort.BULKHEAD_Z:
 		return lerpf(3880.0, 1900.0, inverse_lerp(StationPort.FUNNEL_IN_Z, StationPort.BULKHEAD_Z, z))
+	if StationBerths.in_hall(z):
+		return StationBerths.BERTH_FLOOR_R + 40.0  # the docking hall, pad pits included
 	return 200.0
 
 
@@ -180,10 +185,35 @@ func _resolve_slot(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary)
 func _resolve_tunnel(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary) -> void:
 	var n := _radial(p)
 	var r := Vector2(p.x, p.y).length()
-	_contact(out, -n, r + _support(basis, n) - StationPort.BORE_R)
+	if StationBerths.in_hall(p.z):
+		_resolve_hall(p, basis, drum_angle, n, r, out)
+	else:
+		_contact(out, -n, r + _support(basis, n) - StationPort.BORE_R)
 	var ax := p.z + _support(basis, Vector3.BACK) - StationPort.SLOT_BACK_Z
 	if ax > 0.0:
 		_resolve_slot_edge(p, basis, drum_angle, out, ax, Vector3.FORWARD)
+
+
+## Docking hall: its round floor (or the pit under a pad), the pit's sides, and the two end walls round the bore.
+func _resolve_hall(p: Vector3, basis: Basis, drum_angle: float, n: Vector3, r: float, out: Dictionary) -> void:
+	var b := StationBerths.berth_at(r, atan2(p.y, p.x) - drum_angle, p.z)
+	if b.is_empty():
+		_contact(out, -n, r + _support(basis, n) - StationBerths.HALL_R)
+	else:
+		var a := float(b["ang"]) + drum_angle
+		var d := Vector3(cos(a), sin(a), 0.0)
+		var t := Vector3(-sin(a), cos(a), 0.0)
+		var hw := float(b["half_w"])
+		_contact(out, -d, p.dot(d) + _support(basis, d) - StationBerths.BERTH_FLOOR_R)
+		# Pit sides and ends only matter once the hull is down in the pit
+		if p.dot(d) + _support(basis, d) > StationBerths.HALL_R:
+			_contact(out, -t, p.dot(t) + _support(basis, t) - hw)
+			_contact(out, t, -p.dot(t) + _support(basis, -t) - hw)
+	# End walls: the hull may only pass them inside the bore
+	var reach := r + _support(basis, n)
+	if reach > StationPort.BORE_R:
+		_contact(out, Vector3.FORWARD, p.z + _support(basis, Vector3.BACK) - StationBerths.HALL_Z1)
+		_contact(out, Vector3.BACK, StationBerths.HALL_Z0 - (p.z - _support(basis, Vector3.FORWARD)))
 
 
 func _resolve_interior(p: Vector3, basis: Basis, drum_angle: float, out: Dictionary) -> void:

@@ -2189,16 +2189,46 @@ def render_blueprint(
         if len(dp.hull_segs) > 0:
             ax.add_collection(LineCollection(dp.hull_segs, colors=HULL_OUTLINE, linewidths=1.05, zorder=4))
 
+        vec = bool(getattr(dp, "walls", None))
         # 3. Corridor cells
         corr_patches = []
         ciz, cix = np.where(dp.grid == 0)
         for z, x in zip(ciz, cix):
             corr_patches.append(patches.Rectangle((xs[x] - cell * 0.5, zs[z] - cell * 0.5), cell, cell))
-        if corr_patches:
+        if corr_patches and not vec:
             ax.add_collection(PatchCollection(corr_patches, facecolor=DEPT_STYLE["corridor"]["fill"], edgecolor="none", zorder=2))
 
-        # 4. Room cells
-        for rm in dp.rooms.values():
+        # 3b. Systems band / poche (ring layout): unwalkable conduit & Jefferies space
+        siz, six = np.where(dp.grid == -3)
+        if len(siz):
+            sys_patches = [patches.Rectangle((xs[x] - cell * 0.5, zs[z] - cell * 0.5), cell, cell) for z, x in zip(siz, six)]
+            ax.add_collection(PatchCollection(sys_patches, facecolor="#101E2E", edgecolor="#2E4E6E",
+                                              lw=0.1, hatch="xxxx", alpha=0.9, zorder=2))
+
+        # 4. Room cells (or angle-snapped outlines when the deck was vectorised)
+        if vec:
+            from matplotlib.path import Path as _MPath
+            for reg, lps in dp.region_loops.items():
+                if reg == 0:
+                    fc = DEPT_STYLE["corridor"]["fill"]
+                elif reg in dp.rooms:
+                    fc = DEPT_STYLE[dp.rooms[reg].dept]["fill"]
+                else:
+                    continue
+                verts, codes = [], []
+                for lp in lps:
+                    if len(lp) < 3:
+                        continue
+                    verts.extend(lp)
+                    codes.extend([_MPath.MOVETO] + [_MPath.LINETO] * (len(lp) - 1))
+                if verts:
+                    ax.add_patch(patches.PathPatch(_MPath(verts, codes), facecolor=fc, edgecolor="none", zorder=2.5))
+            for w in dp.walls:
+                solid = w["left"] < 0 or w["right"] < 0
+                ax.plot([p[0] for p in w["pts"]], [p[1] for p in w["pts"]],
+                        color=WALL_OUTER if solid else WALL_INNER, lw=1.0 if solid else 0.75,
+                        solid_joinstyle="miter", zorder=4)
+        for rm in ([] if vec else dp.rooms.values()):
             st = DEPT_STYLE[rm.dept]
             r_patches = [
                 patches.Rectangle((xs[x] - cell * 0.5, zs[z] - cell * 0.5), cell, cell)
@@ -2209,7 +2239,7 @@ def render_blueprint(
 
         # 5. Bulkhead Wall Edges (between differing >= -1 IDs)
         H, W = dp.grid.shape
-        outer_segs, inner_segs = [], []
+        outer_segs, inner_segs, sys_segs = [], [], []
         g = dp.grid
         for z in range(H):
             for x in range(W):
@@ -2227,13 +2257,19 @@ def render_blueprint(
                     nz, nx = z + dz, x + dx
                     nb = int(g[nz, nx]) if (0 <= nz < H and 0 <= nx < W) else -1
                     if nb != cur:
-                        if nb < 0:
+                        if nb == -3:
+                            sys_segs.append(seg)
+                        elif nb < 0:
                             outer_segs.append(seg)
                         elif cur < nb:
                             inner_segs.append(seg)
 
+        if vec:
+            inner_segs, sys_segs, outer_segs = [], [], []
         if inner_segs:
             ax.add_collection(LineCollection(inner_segs, colors=WALL_INNER, linewidths=0.75, zorder=4))
+        if sys_segs:
+            ax.add_collection(LineCollection(sys_segs, colors=WALL_OUTER, linewidths=1.0, zorder=4))
         if dp.outer_contour_m:
             oc = dp.outer_contour_m + [dp.outer_contour_m[0]]
             ax.plot([p[0] for p in oc], [p[1] for p in oc], color=WALL_OUTER, lw=1.45, zorder=5)
@@ -2241,8 +2277,13 @@ def render_blueprint(
             ax.add_collection(LineCollection(outer_segs, colors=WALL_OUTER, linewidths=1.25, zorder=5))
 
         # 6. Sliding Bulkhead Doors
-        for dx_m, dz_m, orient, _, _ in dp.doors:
-            if orient == "H":
+        ddirs = getattr(dp, "door_dirs", [])
+        for di, (dx_m, dz_m, orient, _, _) in enumerate(dp.doors):
+            if len(ddirs) == len(dp.doors):
+                ca, sa = math.cos(ddirs[di]), math.sin(ddirs[di])
+                ax.plot([dx_m - 0.35 * ca, dx_m + 0.35 * ca], [dz_m - 0.35 * sa, dz_m + 0.35 * sa], color=BG_NAVY, lw=2.2, zorder=6)
+                ax.plot([dx_m - 0.32 * ca, dx_m + 0.32 * ca], [dz_m - 0.32 * sa, dz_m + 0.32 * sa], color=DOOR_CYAN, lw=1.35, zorder=7)
+            elif orient == "H":
                 ax.plot([dx_m - 0.35, dx_m + 0.35], [dz_m, dz_m], color=BG_NAVY, lw=2.2, zorder=6)
                 ax.plot([dx_m - 0.32, dx_m + 0.32], [dz_m, dz_m], color=DOOR_CYAN, lw=1.35, zorder=7)
             else:
@@ -2478,9 +2519,22 @@ def export_json(
                     for rm in dp.rooms.values() if rm.cells
                 ],
                 "doors": [
-                    {"x_m": round(dx, 2), "z_m": round(dz, 2), "orientation": orient, "connects": [a, b]}
-                    for dx, dz, orient, a, b in dp.doors
+                    {"x_m": round(dx, 2), "z_m": round(dz, 2), "orientation": orient, "connects": [a, b],
+                     **({"angle_deg": round(math.degrees(getattr(dp, "door_dirs")[i]) % 180.0, 2)}
+                        if len(getattr(dp, "door_dirs", [])) == len(dp.doors) else {})}
+                    for i, (dx, dz, orient, a, b) in enumerate(dp.doors)
                 ],
+                **({
+                    "wall_angle_step_deg": 22.5,
+                    "walls": [
+                        {"between": [w["left"], w["right"]], "pts_m": [[round(px, 3), round(pz, 3)] for px, pz in w["pts"]]}
+                        for w in dp.walls
+                    ],
+                    "region_outlines_m": {
+                        str(reg): [[[round(px, 3), round(pz, 3)] for px, pz in lp] for lp in lps]
+                        for reg, lps in dp.region_loops.items()
+                    },
+                } if getattr(dp, "walls", None) else {}),
             }
             for dp in decks
         ],
@@ -2589,7 +2643,15 @@ def main() -> None:
     parser.add_argument("--min-hab-z", type=float, default=5.5, help="Minimum dorsoventral Z thickness (m) to strip thin wingtips")
     parser.add_argument("--out-png", default="docs/screens/hero_ship_blueprint.png", help="Output blueprint PNG path")
     parser.add_argument("--out-json", default="data/deckplans/gemini_corvette_deckplan.json", help="Output JSON deckplan path")
+    parser.add_argument("--layout", choices=("bands", "rings", "modules"), default="bands",
+                        help="bands = original room-first partition; rings = corridor-first ring layout (tools/deckplan_rings.py)")
     args = parser.parse_args()
+    if args.layout in ("rings", "modules"):
+        # Never overwrite the live deckplan while the ring layout is a prototype
+        if args.out_png == parser.get_default("out_png"):
+            args.out_png = f"docs/screens/hero_ship_blueprint_{args.layout}.png"
+        if args.out_json == parser.get_default("out_json"):
+            args.out_json = f"data/deckplans/gemini_corvette_deckplan_{args.layout}.json"
 
     hull = load_glb_hull(args.hull, args.scale)
     bmin, bmax = hull["bounds_min"], hull["bounds_max"]
@@ -2659,13 +2721,53 @@ def main() -> None:
 
     shafts = _compute_shaft_geometry(raw_decks, xs, zs, cell)
     specs = _assign_deck_specs(raw_decks, hull["mat_tris"], shafts)
-    deck_plans = [
-        build_deck_plan(d, sp, shafts, xs, zs, cell)
-        for d, sp in zip(raw_decks, specs)
-    ]
+    if args.layout == "modules":
+        import deckplan_modules
+        built, notes = deckplan_modules.build_modules(raw_decks, xs, zs, cell)
+        for nt in notes:
+            print(f"  [modules] {nt}")
+        deck_plans = deckplan_modules.to_deckplans(built, raw_decks, xs, zs, cell)
+        shafts = deckplan_modules.shafts_for_export(xs, zs, cell, len(deck_plans))
+    elif args.layout == "rings":
+        import deckplan_rings
+        rspecs = deckplan_rings.ring_specs(raw_decks, specs)
+        deck_plans = [
+            build_deck_plan(d, sp, shafts, xs, zs, cell) if rsp is None
+            else deckplan_rings.build_deck_plan_rings(d, rsp, shafts, xs, zs, cell)
+            for d, sp, rsp in zip(raw_decks, specs, rspecs)
+        ]
+    else:
+        deck_plans = [
+            build_deck_plan(d, sp, shafts, xs, zs, cell)
+            for d, sp in zip(raw_decks, specs)
+        ]
     crew_manifest = build_crew_manifest(deck_plans)
 
-    hull_viol, orphaned = verify_deckplans(deck_plans, cell)
+    if args.layout == "rings":
+        import deckplan_walls
+        for dp in deck_plans:
+            deckplan_walls.vectorize_deck(dp, xs, zs, cell)
+        for pr in deckplan_walls.check_angles(deck_plans):
+            print(f"  [walls] {pr}")
+        hist = deckplan_walls.angle_histogram(deck_plans)
+        print("  Wall length by direction (deg: m): " + ", ".join(f"{a:g}: {m:.0f}" for a, m in hist.items()))
+
+    if args.layout == "modules":
+        problems = deckplan_modules.verify_rings(deck_plans, cell)
+        problems += deckplan_modules.check_symmetry(deck_plans, xs)
+        problems += deckplan_modules.check_wall_lengths(deck_plans)
+        for pr in problems:
+            print(f"  [modules] {pr}")
+        hull_viol = sum(1 for pr in problems if "outside hull" in pr)
+        orphaned = sum(1 for pr in problems if "no door" in pr)
+    elif args.layout == "rings":
+        problems = deckplan_rings.verify_rings(deck_plans, cell)
+        for pr in problems:
+            print(f"  [rings] {pr}")
+        hull_viol = sum(1 for pr in problems if "outside hull" in pr)
+        orphaned = sum(1 for pr in problems if "no door" in pr)
+    else:
+        hull_viol, orphaned = verify_deckplans(deck_plans, cell)
     print(f"[{args.name} ({args.registry})] Hull: {args.hull} (scale {args.scale:.2f}x -> {span[0]:.1f}m x {span[1]:.1f}m x {span[2]:.1f}m)")
     print(f"  Sliced {len(deck_plans)} vertical tower decks (cell={cell:.2f}m, total habitable={sum(d.hab_area_m2 for d in deck_plans):.1f} m2)")
     print(f"  Verification: hull_violations={hull_viol}, orphaned_rooms={orphaned}, crew_assigned={len(crew_manifest)}")

@@ -11,14 +11,19 @@ enum AutopilotMode { MANUAL, ORBITAL_CRUISE, APPROACH_DOCK, LAUNCH }
 signal view_changed  # cockpit or chase view picked with the V key
 signal notice(text: String)  # something the pilot should be told
 
-const BASE_CHASE_POS := Vector3(0.0, 18.0, 56.0)
-const BASE_COCKPIT_POS := Vector3(0.0, 7.25, -28.2)
 const BASE_CHASE_FOV := 68.0
 const BASE_COCKPIT_FOV := 74.0
-const SHIP_SCALE := 1.75
+## 3.8x (2026-11-29, was 1.75): the flown hull now matches the Trek-orientation interior, which was sliced from
+## hull_wedge.glb at this scale (~102 m long), so you can walk down the stern ramp at the foot of the real ship.
+const SHIP_SCALE := 3.8
+const SIZE_K := SHIP_SCALE / 1.75  # everything tuned for the old 1.75x hull grows by this
+const BASE_CHASE_POS := Vector3(0.0, 18.0, 56.0) * SIZE_K
+const BASE_COCKPIT_POS := Vector3(0.0, 7.25, -28.2) * SIZE_K
 const CHASE_PITCH := -0.1396  # matches ChaseCamera in HeroShip.tscn
 const LANDING_CAM_POS := Vector3(52.0, -86.0, -22.0)  # over the plaza, about 38 m above the deck
 const LANDING_LOOK := Vector3(0.0, 0.0, -14.0)
+const TREK_META := "res://data/deckplans/gemini_trek_interior_meta.json"
+const WINDOW_GLOW := Color(1.0, 0.80, 0.52)
 
 var linear_velocity: Vector3 = Vector3.ZERO
 var angular_vel_local: Vector3 = Vector3.ZERO
@@ -32,7 +37,10 @@ var pilot_active: bool = true
 var seat_cam: Camera3D = null   # the pilot's eyes in the captain's chair, used for the cockpit view when set
 ## Flying from the chair: the pilot faces the hull's dorsal side with the nose overhead, so right and up are half a
 ## turn round the nose from the hull's own axes. Steering and strafing are given in the pilot's axes.
-var chair_frame: bool = false
+var chair_frame: bool = false  # true while the pilot flies from the captain's chair
+## The Expanse-tower interior put the chair half a turn round the nose from the hull's flight axes. The Trek-orientation
+## interior (2026-11-29) faces the chair down the nose, so the chair and the hull now share axes.
+const CHAIR_FLIPPED := false
 
 ## Combat assist (set each frame by CombatManager; ZERO means off): the world direction to the locked target, how far
 ## away it is, and how it is moving. The nose is turned onto it and the ship closes to a standoff range.
@@ -107,6 +115,8 @@ func _ready() -> void:
 		"closed_exterior_hull": true,
 	})
 	HeroShipBuilder.sync_from_game_state(ship_refs)
+	ShipToon.apply(ship_model)  # anime cel shading + ink outline; F10 flips back to the old look to compare
+	_add_window_panes()
 	_canopy_mat = _find_canopy_material(ship_model)
 	_gear_node = ship_model.get_node_or_null("LandingGear") as Node3D
 	load_blueprint(ShipBlueprint.hero_blueprint())
@@ -114,6 +124,49 @@ func _ready() -> void:
 	audio.name = "ShipAudio"
 	add_child(audio)
 	update_cameras()
+
+
+## Lit panes on the outside of the hull, one per window bay of the Trek interior (2026-11-29), so the window line
+## seen from outside is where the rooms really have windows. Each pane is in the meta as plan x, height above its
+## deck's floor and plan z, already on the hull skin; plan x is model x, plan z is -model y, up is -model z.
+func _add_window_panes() -> void:
+	if not FileAccess.file_exists(TREK_META):
+		return
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(TREK_META))
+	if not (meta is Dictionary):
+		return
+	var anchors: Array = (meta as Dictionary).get("deck_anchor", [])
+	var panes: Array = (meta as Dictionary).get("hull_panes", [])
+	if panes.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 0
+	for pane: Dictionary in panes:
+		var lv := int(pane.get("level", 0))
+		var pts: Array = pane.get("pts", [])
+		if lv < 1 or lv > anchors.size() or pts.size() != 4:
+			continue
+		var a: Array = anchors[lv - 1]
+		var floor_z := float(a[2])
+		var v: Array[Vector3] = []
+		for q: Array in pts:
+			v.append(Vector3(float(q[0]) / SHIP_SCALE, -float(q[2]) / SHIP_SCALE, floor_z - float(q[1]) / SHIP_SCALE))
+		for i: int in [0, 1, 3, 0, 3, 2]:  # low a, low b, high a, high b
+			st.add_vertex(v[i])
+		n += 1
+	if n == 0:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = WINDOW_GLOW
+	var mi := MeshInstance3D.new()
+	mi.name = "WindowPanes"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ship_model.add_child(mi)
 
 
 ## Fits the ship from a blueprint: rebuilds its block grid, thrust and (via CombatManager) phaser mounts.
@@ -146,6 +199,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 
+	if event.keycode == KEY_F10:
+		var on := not ShipToon.is_enabled(ship_model)
+		ShipToon.set_enabled(ship_model, on)
+		notice.emit("SHIP LOOK: ANIME CEL + INK" if on else "SHIP LOOK: ORIGINAL")
+		return
 	if event.keycode == KEY_V:
 		use_cockpit_cam = not use_cockpit_cam
 		update_cameras()
@@ -229,10 +287,26 @@ func undock(fly_out: bool = false) -> void:
 	angular_vel_local = Vector3.ZERO
 
 
-## Heading of a docked ship: it stands on its drive, nose at the station axis.
+## Heading of a docked ship. On a berth (StationBerths) the marker's basis is the ship's own: belly on the floor,
+## nose out toward the slot. On the old promenade pad it stood on its drive, nose at the station axis.
 func pad_basis() -> Basis:
 	var pad := dock_target.global_transform.basis.orthonormalized()
+	if at_berth():
+		return pad
 	return Basis.looking_at(pad.y, pad.z).orthonormalized()
+
+
+func at_berth() -> bool:
+	return dock_target != null and dock_target.has_meta("berth")
+
+
+## Height of the approach hover over the pad, and how far a launch rises before flying out.
+func route_alt() -> float:
+	return BERTH_HOVER_M if at_berth() else ROUTE_ALT_M
+
+
+func rise_m() -> float:
+	return BERTH_RISE_M if at_berth() else UNDOCK_RISE_M
 
 
 func pad_altitude() -> float:
@@ -245,13 +319,23 @@ func pad_offset() -> Vector3:
 
 
 func near_pad() -> bool:
-	if dock_target == null or region != StationFlightVolume.Region.HABITAT:
+	if dock_target == null:
+		return false
+	if at_berth():
+		if region != StationFlightVolume.Region.TUNNEL:
+			return false
+		var o := pad_offset()
+		return absf(o.y) < 420.0 and Vector2(o.x, o.z).length() < 260.0
+	if region != StationFlightVolume.Region.HABITAT:
 		return false
 	var off := pad_offset()
 	return absf(off.y) < 320.0 and Vector2(off.x, off.z).length() < 220.0
 
 
 func pad_tilt_deg() -> float:
+	if at_berth():
+		var q := Quaternion(global_transform.basis.orthonormalized())
+		return rad_to_deg(q.angle_to(Quaternion(pad_basis())))
 	var up := dock_target.global_transform.basis.y.normalized()
 	return rad_to_deg(acos(clampf((-global_transform.basis.z.normalized()).dot(up), -1.0, 1.0)))
 
@@ -264,7 +348,7 @@ func _process(delta: float) -> void:
 	_update_drive_visuals(delta)
 	_update_canopy_clarity(delta)
 	if _gear_node != null:
-		_gear_node.visible = docked or undock_t >= 0.0 or (near_pad() and gear == FlightGear.DOCKING) or (near_pad() and autopilot == AutopilotMode.APPROACH_DOCK)
+		_gear_node.visible = not at_berth() and (docked or undock_t >= 0.0 or (near_pad() and gear == FlightGear.DOCKING) or (near_pad() and autopilot == AutopilotMode.APPROACH_DOCK))
 	var want_fold := 1.0 if (docked or gear == FlightGear.DOCKING or region != StationFlightVolume.Region.SPACE) else 0.0
 	if absf(_ring_fold - want_fold) > 0.001:
 		_ring_fold = move_toward(_ring_fold, want_fold, delta * 0.85)
@@ -372,7 +456,7 @@ func _physics_process(delta: float) -> void:
 		autopilot = AutopilotMode.MANUAL
 		sc_throttle = clampf(linear_velocity.length() / supercruise_cap(), 0.0, 1.0)
 
-	if chair_frame:
+	if chair_frame and CHAIR_FLIPPED:
 		pitch_in = -pitch_in
 		yaw_in = -yaw_in
 		strafe_x = -strafe_x
@@ -469,7 +553,7 @@ func _step_manual_flight(
 	var yaw_target := _exp_curve(yaw_in) * 1.05
 	var roll_target := -_exp_curve(roll_in) * 1.65
 	if flight_assist and absf(roll_in) < 0.05:
-		roll_target += yaw_target * (-0.36 if chair_frame else 0.36)
+		roll_target += yaw_target * (-0.36 if chair_frame and CHAIR_FLIPPED else 0.36)
 
 	angular_vel_local.x = move_toward(angular_vel_local.x, pitch_target, 3.6 * delta)
 	angular_vel_local.y = move_toward(angular_vel_local.y, yaw_target, 3.4 * delta)
@@ -632,6 +716,8 @@ const UNDOCK_ACCEL := 9.0
 const UNDOCK_TIMEOUT_S := 20.0
 ## Autopilot route, in station metres along the axis
 const ROUTE_ALT_M := 420.0        # height over the pad where the route turns
+const BERTH_HOVER_M := 300.0      # docking hall pads: hover this far over the pad (halfway to the axis) while turning nose-out
+const BERTH_RISE_M := 260.0       # docking hall pads: lift-off climbs this far toward the axis before flying out
 const ROUTE_FUNNEL_Z := 14100.0   # on the axis, in front of the tunnel mouth
 const ROUTE_OUTSIDE_Z := 18300.0  # on the axis, in front of the slot
 const ROUTE_CLEAR_Z := 17650.0    # far enough out to hand back control
@@ -656,7 +742,7 @@ func _step_undock(delta: float) -> void:
 		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, UNDOCK_ACCEL * delta)
 		return
 	linear_velocity = linear_velocity.move_toward(up * UNDOCK_RISE_SPEED, UNDOCK_ACCEL * delta)
-	if pad_altitude() >= UNDOCK_RISE_M or undock_t > UNDOCK_TIMEOUT_S:
+	if pad_altitude() >= rise_m() or undock_t > UNDOCK_TIMEOUT_S:
 		undock_t = -1.0
 		if _auto_launch:
 			_auto_launch = false
@@ -690,6 +776,12 @@ func _step_auto_launch(delta: float) -> void:
 				return
 			_fly_axis(1.0, 220.0, delta)
 		StationFlightVolume.Region.SLOT, StationFlightVolume.Region.TUNNEL:
+			if at_berth() and StationBerths.in_hall(sp.z) and r > 6.0:
+				# Off a pad: back to the axis and match the slot's roll before heading out through the letterbox
+				var slot_up := station.spinning_drum.global_transform.basis.y.normalized() if station.spinning_drum != null else station.global_transform.basis.y.normalized()
+				_fly_to(station.axis_point(sp.z), clampf(r * 0.5, 6.0, 90.0), 50.0, delta)
+				_steer_forward_toward(station.global_transform.basis.z.normalized(), slot_up, delta, 1.4)
+				return
 			_fly_axis(1.0, SPEED_TUNNEL, delta)
 		_:
 			if sp.z > ROUTE_FUNNEL_Z - 120.0 and r < 110.0:
@@ -718,7 +810,10 @@ func _step_approach_dock(delta: float) -> void:
 		StationFlightVolume.Region.SPACE:
 			_step_approach_outside(sp, r, delta)
 		StationFlightVolume.Region.SLOT, StationFlightVolume.Region.TUNNEL:
-			_fly_axis(-1.0, SPEED_TUNNEL, delta)
+			if at_berth() and sp.z < StationBerths.HALL_Z1 + 40.0:
+				_step_approach_pad(delta)  # in the docking hall: over to the pad, turn, settle
+			else:
+				_fly_axis(-1.0, SPEED_TUNNEL * (0.7 if at_berth() else 1.0), delta)
 		StationFlightVolume.Region.FUNNEL:
 			if sp.z > ROUTE_FUNNEL_Z:
 				_fly_axis(-1.0, SPEED_TUNNEL, delta)
@@ -753,8 +848,8 @@ func _step_approach_pad(delta: float) -> void:
 	var pb := dock_target.global_transform.basis.orthonormalized()
 	var off := pad_offset()
 	var lateral := Vector2(off.x, off.z).length()
-	if lateral > 90.0 or off.y > ROUTE_ALT_M + 60.0:
-		var target := pad + pb.y * ROUTE_ALT_M
+	if lateral > 90.0 or off.y > route_alt() + 60.0:
+		var target := pad + pb.y * route_alt()
 		var dist := (target - global_position).length()
 		_fly_to(target, clampf(dist * 0.28 + 12.0, 20.0, SPEED_HABITAT), 80.0, delta)
 		# Nose along the path, then up the pad's axis for the tail-first landing
@@ -788,7 +883,11 @@ func _step_landing_assist(delta: float, steering: bool) -> void:
 		return
 	var off := pad_offset()
 	var sink := -linear_velocity.dot(dock_target.global_transform.basis.y.normalized())
-	if departing and gear == FlightGear.DOCKING and off.y > UNDOCK_RISE_M * 0.5 and sink > 2.0:
+	var back_down := off.y > UNDOCK_RISE_M * 0.5 and sink > 2.0
+	if at_berth():
+		# Near the axis the turning berth makes a hovering ship seem to sink; only a real descent counts
+		back_down = off.y < rise_m() * 0.6 and sink > 6.0
+	if departing and gear == FlightGear.DOCKING and back_down:
 		departing = false  # coming back down to the pad
 	if gear == FlightGear.DOCKING and not departing:
 		landing_assist = true

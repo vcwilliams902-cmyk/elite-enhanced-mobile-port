@@ -33,16 +33,21 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"credits": gs.credits,
 		"cargo_cap": gs.cargo_cap,
 		"cargo": gs.cargo.duplicate(),
+		"cargo_cost_basis": gs.cargo_cost_basis.duplicate(),
+		"build_materials": gs.build_materials.duplicate(),
 		"hull_hp": gs.hull_hp,
 		"hull_max": gs.hull_max,
 		"shield_hp": gs.shield_hp,
 		"shield_max": gs.shield_max,
 		"fuel_pct": gs.fuel_pct,
 		"system": gs.current_system,
+		"station_name": gs.station_name,
 		"market_day": gs.market_day,
 		"kills": gs.kills,
 		"parts_owned": owned,
 		"jobs_accepted": jobs,
+		"active_contracts": gs.active_contracts.duplicate(true),
+		"completed_contracts": gs.completed_contracts,
 		"docked": flight.is_empty(),
 		"flight": flight,
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
@@ -58,12 +63,27 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 	gs.cargo_cap = int(d.get("cargo_cap", gs.cargo_cap))
 	for k: String in gs.cargo.keys():
 		gs.cargo[k] = int(Dictionary(d.get("cargo", {})).get(k, 0))
+	var cb: Variant = d.get("cargo_cost_basis", {})
+	gs.cargo_cost_basis = {}
+	if cb is Dictionary:
+		for k: String in (cb as Dictionary).keys():
+			gs.cargo_cost_basis[k] = int((cb as Dictionary)[k])
+	var bm: Variant = d.get("build_materials", {})
+	for mk: String in gs.build_materials.keys():
+		gs.build_materials[mk] = int((bm as Dictionary).get(mk, 0)) if bm is Dictionary else 0
 	gs.hull_hp = int(d.get("hull_hp", gs.hull_hp))
 	gs.hull_max = int(d.get("hull_max", gs.hull_max))
 	gs.shield_hp = int(d.get("shield_hp", gs.shield_hp))
 	gs.shield_max = int(d.get("shield_max", gs.shield_max))
 	gs.fuel_pct = clampi(int(d.get("fuel_pct", gs.fuel_pct)), 0, 100)
-	gs.current_system = String(d["system"])
+	var saved_sys := String(d["system"])
+	gs.current_system = saved_sys if saved_sys != "" else StarSystems.HOME
+	var saved_st := String(d.get("station_name", ""))
+	if saved_st != "":
+		gs.station_name = saved_st
+	else:
+		var info := GalaxyNetwork.system_info(gs.current_system)
+		gs.station_name = String(info.get("station_name", "Pacifica Station"))
 	gs.market_day = int(d.get("market_day", 0))
 	gs.kills = int(d.get("kills", 0))
 	var owned: Array = d.get("parts_owned", [])
@@ -77,10 +97,20 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 	var jobs: Array = d.get("jobs_accepted", [])
 	for m in gs.missions:
 		m["accepted"] = jobs.has(m["title"])
+	var ac: Variant = d.get("active_contracts", [])
+	gs.active_contracts.clear()
+	if ac is Array:
+		for entry in (ac as Array):
+			if entry is Dictionary:
+				gs.active_contracts.append((entry as Dictionary).duplicate(true))
+	gs.completed_contracts = int(d.get("completed_contracts", 0))
 	var flight: Dictionary = d.get("flight", {})
 	if bool(d.get("docked", true)) or flight.is_empty():
-		# Docked: open on foot in the promenade, at home (the only station so far).
-		gs.current_system = StarSystems.HOME
+		# Docked: open on foot in the promenade at whichever station the ship docked at.
+		var meta := GalaxyNetwork.system_info(gs.current_system)
+		if gs.current_system != StarSystems.HOME and not bool(meta.get("inhabited", false)):
+			gs.current_system = StarSystems.HOME
+			gs.station_name = "Pacifica Station"
 		gs.pending_flight = {}
 		gs.spawn_in_promenade = true
 		gs.ship_location_mode = "DOCKED_STATION"

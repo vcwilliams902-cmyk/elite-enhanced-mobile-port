@@ -67,7 +67,9 @@ var _zone_busy: bool = false
 ## The promenade script and the habitat it owns, living inside station_ext.spinning_drum.
 var promenade: Node3D
 var habitat: ONeillStation
-var pad: Marker3D
+var pad: Marker3D   # where the docked ship sits: berth A-1 of the berth ring (Pad 0 retired 2026-11-29)
+var berth_port: BerthPort  # on foot round the docked ship: ramp, concourse, JET ORBITAL transit
+var transit_line: TransitLine  # walk-on JET ORBITAL densha, docking hall <-> promenade
 var _live_env: Environment
 var _habitat_env: Environment
 var _habitat_sun: DirectionalLight3D
@@ -80,6 +82,7 @@ var _landing_hud: LandingHud
 var _windows: ShipWindows   # live view out of the interior's windows
 var _sector_angle: float = 0.0
 var combat: CombatManager = null
+var asteroid_field: AsteroidField = null
 var _was_docked: bool = false
 var _last_region: StationFlightVolume.Region = StationFlightVolume.Region.SPACE
 
@@ -154,11 +157,20 @@ func _ready() -> void:
 	# The Sun is a body out in the system, so the sky only has its glow
 	(_live_env.sky.sky_material as ShaderMaterial).set_shader_parameter("sun_disc_on", 0.0)
 	_build_habitat()
+	berth_port = BerthPort.new()
+	berth_port.name = "BerthPort"
+	add_child(berth_port)
+	var fv := station_ext.flight_volume
+	berth_port.setup(station_ext.spinning_drum, walk_player, habitat, station_ext.berth_markers, func(u: float, z: float) -> float: return fv.ground_height(u, z))
+	berth_port.board_requested.connect(func() -> void: _begin_transition("ship", TNGShipInteriorScene.default_boarding_deck()))
+	transit_line = TransitLine.new()
+	transit_line.name = "TransitLine"
+	add_child(transit_line)
+	transit_line.setup(station_ext.spinning_drum, walk_player, habitat, _live_env, func(u: float, z: float) -> float: return fv.ground_height(u, z), self)
 	_set_walk_mode(false)
 	_build_solar_system()
 	_build_waypoint_buoys()
 	_station_wp_count = waypoints.size()
-	_add_body_waypoints()
 	_build_orbital_traffic()
 	_build_space_dust()
 	_build_flight_hud()
@@ -166,11 +178,21 @@ func _ready() -> void:
 	combat = CombatManager.new()
 	add_child(combat)
 	combat.setup(self, ship)
+	asteroid_field = AsteroidField.new()
+	add_child(asteroid_field)
+	asteroid_field.setup(self, ship, combat)
+	combat.asteroid_field = asteroid_field
+	asteroid_field.rebuild(_solar.system, _solar.bodies)
+	_add_body_waypoints()
 
 	ship.station = station_ext
 	ship.dock_target = pad
 	ship.view_changed.connect(_refresh_view)
 	ship.notice.connect(func(text: String) -> void: _show_toast(text, 4.0))
+
+	var starting_docked := GameState.spawn_docked_in_hangar or GameState.spawn_in_ship or GameState.spawn_in_promenade or GameState.launched_from_dock
+	if starting_docked and GameState.current_system != StarSystems.HOME and GameState.current_system != "":
+		_jump_to(GameState.current_system, true)
 
 	if GameState.spawn_docked_in_hangar:
 		GameState.spawn_docked_in_hangar = false
@@ -235,8 +257,9 @@ func _build_habitat() -> void:
 
 	habitat.hide_parked_ship()
 	habitat.open_fore_cap()
-	pad = habitat.pad_marker
-	ship.gangway = habitat.gangway
+	# Ships dock in the berth ring around the entry bore now; Pad 0 on the promenade is scenery.
+	pad = station_ext.berth_markers.get("A-1", habitat.pad_marker) as Marker3D
+	ship.gangway = null
 	if habitat.gangway != null:
 		habitat.gangway.set_extended(false, true)
 	station_ext.flight_volume.heightmap = habitat.heightmap
@@ -253,7 +276,7 @@ func _set_ship_logical_pos(pos: Vector3) -> void:
 	_locate_ship()
 
 
-## Docked on Pad 0, in the cockpit. The ship stands on the pad until the pilot lifts off.
+## Docked on its berth, in the cockpit. The ship stays on the berth until the pilot lifts off.
 func _begin_docked() -> void:
 	ship.docked = true
 	ship.undock_t = -1.0
@@ -281,7 +304,7 @@ func _take_helm_on_pad() -> void:
 ## Walk out of the ship to the promenade. Only possible on the pad.
 func _exit_to_promenade() -> void:
 	if not ship.docked:
-		_show_toast("NOT DOCKED — LAND ON PAD 0 TO DISEMBARK ([L] AUTO-DOCK)", 3.5)
+		_show_toast("NOT DOCKED — SETTLE ON BERTH A-1 TO DISEMBARK ([L] AUTO-DOCK)", 3.5)
 		return
 	_begin_transition("promenade", 0)
 
@@ -314,6 +337,8 @@ func _perform_transition(target: String, arg: int) -> void:
 		"promenade":
 			if ship.docked:
 				_enter_zone(Zone.PROMENADE, true)
+				if berth_port != null and ship.at_berth():
+					berth_port.put_walker_at_ramp()
 		"ship":
 			_enter_zone(Zone.SHIP, arg)
 		"hangar", "launch":
@@ -476,6 +501,10 @@ func _set_walker_in_rooms(aboard: bool) -> void:
 ## look out on it, but the walk camera only draws the rooms.
 func _activate_zone(kind: int) -> void:
 	promenade.call("set_active", kind == Zone.PROMENADE)
+	if berth_port != null:
+		berth_port.set_active(kind == Zone.PROMENADE)
+	if transit_line != null:
+		transit_line.set_active(kind == Zone.PROMENADE)
 	_zone_kind = kind
 	_set_walker_in_rooms(kind == Zone.SHIP)
 	hud_layer.visible = kind == Zone.FLIGHT
@@ -524,6 +553,14 @@ func _update_region(delta: float, snap: bool = false) -> void:
 	if region == StationFlightVolume.Region.TUNNEL:
 		want_lock = 1.0 - smoothstep(StationPort.BULKHEAD_Z, StationPort.SEAM_Z, sp.z)
 		want_light = 1.0 - smoothstep(StationPort.BULKHEAD_Z + 300.0, StationPort.SLOT_BACK_Z - 400.0, sp.z)
+		# In the docking hall the hall holds still round the ship, so the pads do not slide away under it
+		if StationBerths.in_hall(sp.z):
+			want_lock = 1.0
+
+	if berth_port != null and berth_port.light_override >= 0.0 and _zone_kind == Zone.PROMENADE:
+		want_light = berth_port.light_override
+	if transit_line != null and transit_line.light_override >= 0.0 and _zone_kind == Zone.PROMENADE:
+		want_light = transit_line.light_override
 	if snap:
 		spin_lock = want_lock
 		inside_t = want_light
@@ -571,7 +608,7 @@ func _on_region_changed(from: StationFlightVolume.Region, to: StationFlightVolum
 		if ship.gear == HeroShip.FlightGear.SUPERCRUISE:
 			ship.set_gear(HeroShip.FlightGear.IMPULSE)
 		if from == StationFlightVolume.Region.SPACE and to == StationFlightVolume.Region.SLOT:
-			_show_toast("ENTERING %s — PAD 0 IS YOURS, GEAR [1] FOR LANDING ASSIST" % GameState.station_name.to_upper(), 5.0)
+			_show_toast("ENTERING %s — BERTH A-1 IS YOURS, GEAR [1] FOR DOCKING ASSIST" % GameState.station_name.to_upper(), 5.0)
 
 
 func _apply_light() -> void:
@@ -621,6 +658,8 @@ func _waypoint_world(idx: int) -> Vector3:
 		return _solar.body(wp["body"])["rel"]
 	if wp.has("gate"):
 		return _gates.gates[int(wp["gate"])]["rel"]
+	if wp.has("zone") and asteroid_field != null:
+		return asteroid_field.zones[int(wp["zone"])]["rel"]
 	if bool(wp.get("is_dock", false)):
 		return _dock_nav_point()
 	return sector_root.global_transform * (wp["pos"] as Vector3) / _sector_s
@@ -639,17 +678,19 @@ func _dock_nav_point() -> Vector3:
 		return station_ext.axis_point(StationPort.SLOT_FACE_Z) / _sector_s
 	if ship.departing:
 		return station_ext.axis_point(StationPort.BULKHEAD_Z if sp.z < StationPort.BULKHEAD_Z else StationPort.SLOT_FACE_Z + 60.0)
+	if ship.at_berth():
+		return pad.global_position
 	return pad.global_position if sp.z < StationPort.BULKHEAD_Z else station_ext.axis_point(StationPort.BULKHEAD_Z - 60.0)
 
 
 func _dock_nav_name() -> Array[String]:
 	if ship.docked:
-		return ["PAD 0 // BERTH A-1", "PAD 0"]
+		return ["BERTH RING // BERTH A-1", "A-1"]
 	if ship.region == StationFlightVolume.Region.SPACE:
 		return ["%s MAIL SLOT" % GameState.station_name.to_upper(), "SLOT"]
 	if ship.departing:
 		return ["DEPARTURES // MAIL SLOT", "EXIT"]
-	return ["PAD 0 // BERTH A-1", "PAD 0"]
+	return ["BERTH RING // BERTH A-1", "A-1"]
 
 
 ## Where the ship is, for the save file. Empty when it is docked.
@@ -703,7 +744,8 @@ func _restore_flight() -> void:
 
 ## The base Sol system. It is a child of this scene, not of SectorRoot: it draws itself around the ship.
 func _build_solar_system() -> void:
-	GameState.current_system = StarSystems.HOME  # the scene starts on the pad at home
+	if GameState.current_system == "":
+		GameState.current_system = StarSystems.HOME
 	_stars = StarmapData.load_stars()
 	_solar = SolarSystem.new()
 	_solar.name = "SolarSystem"
@@ -826,6 +868,8 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 	_solar.set_time_days(OrbitFrame.FROZEN_DAY)
 	_gates.rebuild(dest, _stars)
 	_gate_local_prev.clear()
+	if asteroid_field != null:
+		asteroid_field.rebuild(def, _solar.bodies)
 	waypoints.resize(_station_wp_count)
 	_buoy_nodes.resize(_station_wp_count)
 	_add_body_waypoints()
@@ -882,9 +926,9 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 		_autosave()
 
 
-## Far targets (planets, the Sun, gates) are cycled with B and only shown on the radar while picked.
+## Far targets (planets, the Sun, gates, resource zones) are cycled with B and only shown on the radar while picked.
 static func _is_far_wp(wp: Dictionary) -> bool:
-	return wp.has("body") or wp.has("gate")
+	return wp.has("body") or wp.has("gate") or wp.has("zone")
 
 
 ## How far the world has turned against the stars.
@@ -920,6 +964,8 @@ func _locate_ship() -> void:
 	_solar.locate(_ship_sol, _sol_to_world)
 	_sun_dir = (_solar.bodies[0]["rel"] as Vector3).normalized()
 	_gates.locate(_ship_sol, _sol_to_world)
+	if asteroid_field != null:
+		asteroid_field.locate(_ship_sol, _sol_to_world)
 	ship.body_gap_m = _gates.nearest_gap()
 	for e: Dictionary in _solar.bodies:
 		ship.body_gap_m = minf(ship.body_gap_m, float(e["dist"]) - float(e["r"]))
@@ -1034,6 +1080,9 @@ func _update_cruise_target() -> void:
 	if wp.has("gate"):
 		ship.cruise_stop_m = JumpGates.STOP_M
 		return
+	if wp.has("zone") and asteroid_field != null:
+		ship.cruise_stop_m = float(asteroid_field.zones[int(wp["zone"])].get("stop_m", 1600.0))
+		return
 	# Coming back from far off, stop short of the station and let the pilot or the auto-dock take over
 	if _station_rel().length() > HeroShip.AUTO_DOCK_RANGE_M:
 		_dock_stop = true
@@ -1092,12 +1141,17 @@ func _put_ship_at(sol: Vec3D) -> void:
 	_locate_ship()
 
 
-## Planets, the Moon and the Sun as targets, after the station's own.
+## Planets, the Moon, the Sun, jump gates, and resource zones as targets, after the station's own.
 func _add_body_waypoints() -> void:
 	for e: Dictionary in _solar.bodies:
 		var n := String(e["name"]).to_upper()
 		waypoints.append({"name": n, "short": n, "body": e["name"], "is_dock": false})
 		_buoy_nodes.append(null)
+	if asteroid_field != null:
+		for i in asteroid_field.zones.size():
+			var z: Dictionary = asteroid_field.zones[i]
+			waypoints.append({"name": String(z["name"]), "short": String(z["short"]), "zone": i, "is_dock": false})
+			_buoy_nodes.append(null)
 	for i in _gates.gates.size():
 		var g: Dictionary = _gates.gates[i]
 		var label := String(g["label"])
@@ -1835,6 +1889,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if ship.docked and not _saved_docked:
 		_autosave()
+		var ready := GameState.ready_contracts_here()
+		if not ready.is_empty():
+			_show_toast("%d CONTRACT(S) READY TO TURN IN AT LOUNGE BBS!" % ready.size(), 5.0, "chime")
 	_saved_docked = ship.docked
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)
@@ -1870,6 +1927,8 @@ func _physics_process(delta: float) -> void:
 	logical_ship_pos = -_station_rel()
 
 	_update_region(delta)
+	if asteroid_field != null:
+		asteroid_field.step(delta, _ship_sol, _sol_to_world, _zone_kind == Zone.FLIGHT and not ship.docked)
 	combat.step(delta)
 
 	# 2. Update station clearance & autopilot target in current render coords
@@ -2097,7 +2156,7 @@ func _update_flight_hud() -> void:
 		else:
 			_prompt_card.visible = false
 	elif ship.docked:
-		_show_prompt("W", "LIFT OFF FROM PAD 0")
+		_show_prompt("W", "LIFT OFF FROM BERTH A-1")
 	elif ship.autopilot == HeroShip.AutopilotMode.APPROACH_DOCK or ship.autopilot == HeroShip.AutopilotMode.LAUNCH:
 		_show_prompt("L", "TAKE MANUAL CONTROL")
 	elif ship.undock_t >= 0.0:
@@ -2107,9 +2166,9 @@ func _update_flight_hud() -> void:
 	elif ship.near_pad() and ship.gear != HeroShip.FlightGear.DOCKING:
 		_show_prompt("1", "DOCKING GEAR FOR LANDING ASSIST")
 	elif ship.near_pad():
-		_show_prompt("S", "EASE DOWN ONTO THE PAD")
+		_show_prompt("S", "EASE DOWN ONTO THE BERTH")
 	elif ship.region != StationFlightVolume.Region.SPACE or dock_dist <= 30000.0:
-		_show_prompt("L", "AUTO-DOCK (PAD 0)")
+		_show_prompt("L", "AUTO-DOCK (BERTH A-1)")
 	else:
 		_prompt_card.visible = false
 
@@ -2165,6 +2224,10 @@ func _sector_label() -> String:
 			near_r = radii
 			near_name = String(e["name"]).to_upper()
 	var sys := String(_solar.system.get("label", "Sol")).to_upper()
+	if asteroid_field != null:
+		var az := asteroid_field.active_zone()
+		if not az.is_empty():
+			return "%s // %s" % [sys, String(az["short"])]
 	for g: Dictionary in _gates.gates:
 		if float(g["dist"]) < 50000.0:
 			return "%s // %s GATE" % [sys, String(g["label"])]

@@ -22,6 +22,7 @@ var ship_interior_refs: Dictionary = {}
 ## Where the player's ship stands when docked: origin of the docked ship, +Y off the deck, +Z away from the plaza.
 var pad_marker: Marker3D
 var gangway: BoardingGangway  # null when the old procedural hub is in use
+var rail_hook: Dictionary = {}  # promenade train hook ("xform" in hull_pivot space), for the JET ORBITAL transit
 var city_boxes: Array[PackedFloat32Array] = []
 var heightmap: StationHeightmap
 var _walk_bodies: Array[StaticBody3D] = []
@@ -60,6 +61,7 @@ func _ready() -> void:
 	city_boxes = result.get("city_boxes", city_boxes)
 	heightmap = result["heightmap"]
 	gangway = result.get("gangway", null)
+	rail_hook = result.get("rail_hook", {})
 	if parked_ship != null:
 		_build_pad_marker()
 

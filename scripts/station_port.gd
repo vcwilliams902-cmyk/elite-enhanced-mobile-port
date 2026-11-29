@@ -63,7 +63,9 @@ static func build_drum_part(drum: Node3D) -> Node3D:
 	_add_disc(root, "InnerGuideRing_1", BULKHEAD_Z - 3.0, 760.0, 770.0, mat_cyan, false)
 	_add_disc(root, "InnerGuideRing_2", BULKHEAD_Z - 3.0, 1080.0, 1088.0, mat_cyan, false)
 
-	_build_bore(root, BULKHEAD_Z, SEAM_Z, mat_light, mat_dark, mat_cyan, mat_amber)
+	# The bore opens into the docking hall (StationBerths) for most of this stretch and carries on out of its far end
+	_build_bore(root, BULKHEAD_Z, StationBerths.HALL_Z0, mat_light, mat_dark, mat_cyan, mat_amber)
+	_build_bore(root, StationBerths.HALL_Z1, SEAM_Z, mat_light, mat_dark, mat_cyan, mat_amber)
 	_add_disc(root, "OuterBulkhead", SEAM_Z, HUB_R - 10.0, FUNNEL_OUT_R + 10.0, mat_light, true)
 	_add_disc(root, "OuterBulkheadDark", SEAM_Z + 3.0, 620.0, 900.0, mat_dark, true)
 	_add_disc(root, "OuterBulkheadLight", SEAM_Z + 4.0, 600.0, 612.0, mat_cyan, true)

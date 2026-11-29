@@ -38,6 +38,7 @@ signal hostile_destroyed(saucer: Saucer)
 
 var host = null  # SpacePlayground (no class name, so untyped)
 var ship: HeroShip = null
+var asteroid_field: AsteroidField = null
 var turrets: Array[PhaserTurret] = []
 var hostiles: Array[Saucer] = []
 var target: Saucer = null
@@ -148,10 +149,15 @@ func clear() -> void:
 	_blasts.clear()
 
 
-## R: the next hostile, nearest first.
+## R: the next hostile, nearest first. If no hostiles are present, cycles mineable asteroids in the active zone.
 func lock_next() -> void:
 	if hostiles.is_empty():
 		target = null
+		if asteroid_field != null and host != null:
+			var ship_sol: Vec3D = host.get("_ship_sol")
+			if ship_sol != null and asteroid_field.lock_next_rock(ship_sol):
+				var rock: Dictionary = asteroid_field.asteroids[asteroid_field.locked_rock_idx]
+				host.call("_show_toast", "MINING LOCK: %s VEIN ASTEROID" % String(rock["item"]).to_upper(), 2.2, "")
 		return
 	var order := hostiles.duplicate()
 	var here := _ship_sol()
@@ -248,6 +254,7 @@ func _stow(delta: float) -> void:
 func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 	var trigger := wants_fire() and not overheated
 	var any_beam := false
+	var dps := PHASER_DPS * (1.4 if GameState.is_upgrade_owned("laser") else 1.0)
 	var tgt := target
 	if wants_fire() and tgt != null:
 		pilot_locked = true
@@ -266,10 +273,40 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 			if on:
 				var hit_point := ship.global_position + rel_world - aim * (Saucer.RADIUS_M * 0.8)
 				t.show_beam(true, hit_point, delta)
-				tgt.damage(PHASER_DPS * delta)
+				tgt.damage(dps * delta)
 				any_beam = true
 			else:
 				t.show_beam(false)
+	elif asteroid_field != null and not asteroid_field.asteroids.is_empty():
+		var ship_sol: Vec3D = host.get("_ship_sol")
+		var sol_to_w: Basis = host.get("_sol_to_world")
+		var forward_w := -ship.global_transform.basis.z
+		var m_tgt := asteroid_field.get_mining_target(ship_sol, sol_to_w, forward_w, PHASER_RANGE_M)
+		if not m_tgt.is_empty():
+			var rel_world: Vector3 = m_tgt["rel_w"]
+			var dist := rel_world.length()
+			var aim := rel_world / maxf(dist, 0.001)
+			var rock: Dictionary = m_tgt["rock"]
+			var rock_idx: int = int(m_tgt["idx"])
+			var rock_r := float(rock["radius"])
+			for t in turrets:
+				var on := false
+				if t.can_aim(aim):
+					var err := t.aim_toward(aim, delta)
+					on = trigger and err < FIRE_CONE * 1.4 and rock_idx < asteroid_field.asteroids.size()
+				else:
+					t.stow(delta)
+				if on:
+					var hit_point := ship.global_position + rel_world - aim * (rock_r * 0.85)
+					t.show_beam(true, hit_point, delta)
+					asteroid_field.damage_rock(rock_idx, dps * delta)
+					any_beam = true
+				else:
+					t.show_beam(false)
+		else:
+			for t in turrets:
+				t.show_beam(false)
+				t.stow(delta)
 	else:
 		for t in turrets:
 			t.show_beam(false)

@@ -4,9 +4,9 @@ extends Node3D
 ## The captain's chair: the ship is flown from inside its own bridge. Sitting down glides the walk camera into the
 ## chair, opens a holographic screen with the view along the nose, and turns the starmap into a scanner.
 ##
-## The decks are stacked along the ship's nose, so the nose is straight up from the chair. The screen is that view,
-## with its lower edge toward the windows: what slides off the bottom of the screen comes into the tops of the
-## windows. Seen from the chair the hull's own flight axes are half a turn round (see HeroShip.chair_frame).
+## Trek-orientation interior (2026-11-29): the bridge is the dorsal dome on Deck 1 and the chair faces the nose, so
+## the holo screen is a forward viewscreen and the chair shares the hull's flight axes (HeroShip.CHAIR_FLIPPED is
+## false). The old Expanse tower stacked the decks along the nose and flipped them half a turn.
 
 signal glide_done(seated: bool)
 
@@ -267,14 +267,17 @@ func _apply_power() -> void:
 	reticle.scale = Vector2(k, k)
 	reticle.position = Vector2.ZERO
 	reticle.size = Vector2(want) / k
-	# Straight up through the ceiling, lower edge toward the windows
-	var up_through := Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), _eye)
+	# Trek interior: straight ahead along the nose. The old tower looked up through the ceiling instead.
+	var up_through := Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), _eye) if HeroShip.CHAIR_FLIPPED \
+		else Transform3D(Basis.IDENTITY, _eye)
 	nose_camera.global_transform = _windows.deck_to_world(_bridge_deck) * up_through
 	nose_camera.fov = SCREEN_FOV + (_ship.cockpit_cam.fov - HeroShip.BASE_COCKPIT_FOV)
 
 
 ## Ship space (x right, y dorsal, -z nose) as seen from the chair (x right, y up, -z ahead on the screen).
 static func to_chair(v: Vector3) -> Vector3:
+	if not HeroShip.CHAIR_FLIPPED:
+		return v
 	return Vector3(-v.x, -v.y, v.z)
 
 

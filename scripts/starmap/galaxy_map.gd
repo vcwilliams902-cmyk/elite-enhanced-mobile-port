@@ -512,10 +512,56 @@ func _select_system(star_name: String) -> void:
 		lines.append("ECONOMY: %s (TECH %d)" % [String(info["economy"]).to_upper(), int(info["tech_level"])])
 		lines.append("BASE: %s" % String(info["station_name"]).to_upper())
 		lines.append("CLASS: %s" % GalaxyNetwork.station_type_name(String(info["station_type"])).to_upper())
+		var exps := Economy.exports_of(star_name)
+		var imps := Economy.imports_of(star_name)
+		if not exps.is_empty():
+			lines.append("CHEAP EXPORTS: %s" % ", ".join(exps.slice(0, 3)).to_upper())
+		if not imps.is_empty():
+			lines.append("HIGH DEMAND: %s" % ", ".join(imps.slice(0, 3)).to_upper())
 	else:
 		lines.append("STATUS: UNINHABITED FRONTIER (NO BASE)")
 	meta_lbl.text = "\n".join(lines)
 	_info_box.add_child(meta_lbl)
+
+	# Trade route profit hints from current system (and for cargo currently in hold)
+	if bool(info["inhabited"]) and star_name != cur_name:
+		var day := GameState.market_day
+		var trade_lines := PackedStringArray()
+		for item in Economy.COMMODITIES:
+			var held := int(GameState.cargo.get(item, 0))
+			if held > 0:
+				var sell_there := Economy.sell_price(star_name, item, day)
+				var avg := GameState.avg_cost(item)
+				var net := sell_there - avg
+				if net > 0:
+					trade_lines.append("HOLD %dT %s -> +%d CR/T HERE" % [held, String(item).to_upper(), net])
+		var best := Economy.best_trades(cur_name, star_name, day, 2)
+		for row: Dictionary in best:
+			trade_lines.append("BUY %s (%d) -> SELL %d (+%d CR/T)" % [
+				String(row["item"]).to_upper(),
+				int(row["buy"]),
+				int(row["sell"]),
+				int(row["profit"]),
+			])
+		if not trade_lines.is_empty():
+			var tr_hdr := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_EMERALD, true)
+			tr_hdr.text = "\nTRADE INTEL (FROM %s):" % StarSystems.system_label(cur_name).to_upper()
+			_info_box.add_child(tr_hdr)
+			var tr_lbl := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_WHITE)
+			tr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tr_lbl.text = "\n".join(trade_lines)
+			_info_box.add_child(tr_lbl)
+
+	# Resource gathering zones in this system
+	var zone_lines := ResourceZones.map_zone_summaries(star_name)
+	if not zone_lines.is_empty():
+		var rz_hdr := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_YELLOW, true)
+		rz_hdr.text = "\nRESOURCE ZONES:"
+		_info_box.add_child(rz_hdr)
+		var rz_lbl := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_WHITE)
+		rz_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rz_lbl.text = "\n".join(zone_lines)
+		_info_box.add_child(rz_lbl)
 
 	# Direct jump gate links
 	var gates_hdr := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)

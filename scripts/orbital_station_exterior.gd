@@ -26,6 +26,8 @@ var counterweight_ring: Node3D
 var docking_hub: Node3D
 var drum_exterior: Node3D   # outside surfaces of the drum, hidden while the ship is deep inside
 var flight_volume: StationFlightVolume
+## Berth ring (StationBerths): berth id -> Marker3D at the docked ship's pose, and "platform" -> the transit platform.
+var berth_markers: Dictionary = {}
 var drum_angle: float = 0.0
 
 var _sun_dir := Vector3(0.42, 0.64, -0.58).normalized()
@@ -140,6 +142,7 @@ func _build_station() -> void:
 	_build_window_banks()
 	_build_stationary_docking_hub(st_tint)
 	StationPort.build_drum_part(spinning_drum)
+	berth_markers = StationBerths.build(spinning_drum)
 	flight_volume = StationFlightVolume.new()
 
 

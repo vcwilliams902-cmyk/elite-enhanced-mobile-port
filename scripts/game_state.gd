@@ -25,11 +25,31 @@ var cargo: Dictionary = {
 	"Food": 2,
 	"Textiles": 0,
 	"Alloys": 1,
+	"Silicates": 0,
+	"Core Crystals": 0,
 	"Computers": 0,
 	"Luxuries": 0,
 	"Artifacts": 0,
 }
 
+## Total credits spent on the tons currently held in cargo[item] (mined goods add 0 cost basis).
+var cargo_cost_basis: Dictionary = {
+	"Food": 36,
+	"Alloys": 75,
+}
+
+## Persistent build-materials stockpile banked from mined cargo while docked.
+var build_materials: Dictionary = {
+	"Alloys": 0,
+	"Silicates": 0,
+	"Core Crystals": 0,
+}
+
+## Accepted BBS trade/mining/patrol contracts (see Economy.generate_contracts).
+var active_contracts: Array[Dictionary] = []
+var completed_contracts: int = 0
+
+## Legacy mission list kept for backward compatibility with older saves/tests.
 var missions: Array[Dictionary] = [
 	{"title": "Coalition Patrol: Wolf 359 Perimeter", "reward": 580, "accepted": false},
 	{"title": "DCT Liaison: Earth Curios -> Tau Ceti", "reward": 720, "accepted": false},
@@ -89,8 +109,160 @@ func total_cargo() -> int:
 	return sum
 
 
+func free_cargo() -> int:
+	return maxi(0, cargo_cap - total_cargo())
+
+
+## Average purchase cost per ton currently held (0 if mined or empty).
+func avg_cost(item: String) -> int:
+	var held := int(cargo.get(item, 0))
+	if held <= 0:
+		return 0
+	return roundi(float(cargo_cost_basis.get(item, 0)) / float(held))
+
+
+## Buy up to `qty` tons of `item` at current system's price. Returns actual tons bought.
+func buy_cargo(item: String, qty: int) -> int:
+	if qty <= 0 or not cargo.has(item):
+		return 0
+	var unit := buy_price(item)
+	if unit <= 0:
+		return 0
+	var max_afford := credits / unit
+	var actual := mini(qty, mini(max_afford, free_cargo()))
+	if actual <= 0:
+		return 0
+	var spent := actual * unit
+	credits -= spent
+	cargo[item] = int(cargo[item]) + actual
+	cargo_cost_basis[item] = int(cargo_cost_basis.get(item, 0)) + spent
+	return actual
+
+
+## Sell up to `qty` tons of `item` at current system's price.
+## Returns {"qty": actual, "revenue": rev, "profit": rev - basis_removed}.
+func sell_cargo(item: String, qty: int) -> Dictionary:
+	var held := int(cargo.get(item, 0))
+	var actual := mini(maxi(0, qty), held)
+	if actual <= 0:
+		return {"qty": 0, "revenue": 0, "profit": 0}
+	var unit := sell_price(item)
+	var rev := actual * unit
+	var basis := int(cargo_cost_basis.get(item, 0))
+	var basis_removed := basis if actual >= held else roundi(float(basis) * float(actual) / float(held))
+	credits += rev
+	cargo[item] = held - actual
+	cargo_cost_basis[item] = maxi(0, basis - basis_removed)
+	return {"qty": actual, "revenue": rev, "profit": rev - basis_removed}
+
+
+## Add mined/scooped resources into the unified cargo hold (0 credit cost basis). Returns actual tons added.
+func add_mined_cargo(item: String, qty: int) -> int:
+	if qty <= 0:
+		return 0
+	if not cargo.has(item):
+		cargo[item] = 0
+	var actual := mini(qty, free_cargo())
+	if actual <= 0:
+		return 0
+	cargo[item] = int(cargo[item]) + actual
+	return actual
+
+
+## Bank raw mined materials from the ship's cargo hold into the persistent build-materials stockpile.
+## Returns actual tons banked.
+func bank_material(item: String, qty: int) -> int:
+	if not Economy.is_raw_material(item):
+		return 0
+	var held := int(cargo.get(item, 0))
+	var actual := mini(maxi(0, qty), held)
+	if actual <= 0:
+		return 0
+	var basis := int(cargo_cost_basis.get(item, 0))
+	var basis_removed := basis if actual >= held else roundi(float(basis) * float(actual) / float(held))
+	cargo[item] = held - actual
+	cargo_cost_basis[item] = maxi(0, basis - basis_removed)
+	build_materials[item] = int(build_materials.get(item, 0)) + actual
+	return actual
+
+
+func has_contract(contract_id: String) -> bool:
+	for c in active_contracts:
+		if String(c.get("id", "")) == contract_id:
+			return true
+	return false
+
+
+func accept_contract(contract: Dictionary) -> bool:
+	var cid := String(contract.get("id", ""))
+	if cid == "" or has_contract(cid):
+		return false
+	var copy := contract.duplicate(true)
+	if String(copy.get("kind", "")) == "patrol":
+		copy["kills_start"] = kills
+	active_contracts.append(copy)
+	return true
+
+
+func abandon_contract(contract_id: String) -> void:
+	for i in range(active_contracts.size() - 1, -1, -1):
+		if String(active_contracts[i].get("id", "")) == contract_id:
+			active_contracts.remove_at(i)
+			return
+
+
+## True if `contract` can be turned in right now at `current_system`.
+func can_turn_in_contract(contract: Dictionary) -> bool:
+	var kind := String(contract.get("kind", ""))
+	var dest := String(contract.get("dest_system", ""))
+	if dest != "" and dest != current_system:
+		return false
+	if kind == "mining" or kind == "delivery":
+		var item := String(contract.get("item", ""))
+		var qty := int(contract.get("qty", 0))
+		return qty > 0 and int(cargo.get(item, 0)) >= qty
+	if kind == "patrol":
+		var need := int(contract.get("kills_needed", 0))
+		var start := int(contract.get("kills_start", 0))
+		return need > 0 and (kills - start) >= need
+	return false
+
+
+## Turn in an eligible active contract: deducts delivered cargo (if any), pays credits, removes from active.
+func turn_in_contract(contract_id: String) -> int:
+	for i in active_contracts.size():
+		var c := active_contracts[i]
+		if String(c.get("id", "")) != contract_id:
+			continue
+		if not can_turn_in_contract(c):
+			return 0
+		var kind := String(c.get("kind", ""))
+		if kind == "mining" or kind == "delivery":
+			var item := String(c.get("item", ""))
+			var qty := int(c.get("qty", 0))
+			var held := int(cargo.get(item, 0))
+			var basis := int(cargo_cost_basis.get(item, 0))
+			var basis_removed := basis if qty >= held else roundi(float(basis) * float(qty) / float(maxi(1, held)))
+			cargo[item] = maxi(0, held - qty)
+			cargo_cost_basis[item] = maxi(0, basis - basis_removed)
+		var reward := int(c.get("reward", 0))
+		credits += reward
+		completed_contracts += 1
+		active_contracts.remove_at(i)
+		return reward
+	return 0
+
+
+func ready_contracts_here() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for c in active_contracts:
+		if can_turn_in_contract(c):
+			out.append(c)
+	return out
+
+
 func active_mission_count() -> int:
-	var count := 0
+	var count := active_contracts.size()
 	for m in missions:
 		if bool(m.get("accepted", false)):
 			count += 1

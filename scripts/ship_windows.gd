@@ -40,6 +40,10 @@ var _airlock_deck: int = AIRLOCK_DECK
 var _airlock_x: float = AIRLOCK_X
 var _airlock_collar_override: bool = true
 var _all_glass_is_outer: bool = false
+## Trek-orientation interior: decks are horizontal, so room +Y is the hull's dorsal (-Z in the model) and the room's
+## nose (-Z) is the model's +Y. Each deck hangs on its own anchor point in model units.
+var _room_basis := Basis.IDENTITY
+var _deck_anchor: Array[Vector3] = []
 
 
 ## zone: the interior. ship_model: the hull the rooms are in (+Y nose, +Z docking collar).
@@ -54,6 +58,14 @@ func setup(zone: Node3D, ship_model: Node3D, outside_env: Environment, far: floa
 		_airlock_collar_override = bool(config.get("airlock_collar_override", _airlock_collar_override))
 		_all_glass_is_outer = bool(config.get("all_glass_is_outer", _all_glass_is_outer))
 		_deck_hull_y.clear()
+		if String(config.get("room_basis", "")) == "trek":
+			_room_basis = Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, -1.0, 0.0))
+		_deck_anchor.clear()
+		var da: Variant = config.get("deck_anchor", [])
+		if da is Array:
+			for v in (da as Array):
+				if v is Array and (v as Array).size() >= 3:
+					_deck_anchor.append(Vector3(float(v[0]), float(v[1]), float(v[2])))
 		var hy: Variant = config.get("deck_hull_y", [])
 		if hy is Array:
 			for v in (hy as Array):
@@ -135,6 +147,8 @@ func deck_to_world(deck: int) -> Transform3D:
 	var basis := hull.basis.orthonormalized()
 	var hull_y := _deck_hull_y[deck - 1] if (deck >= 1 and deck <= _deck_hull_y.size()) else (HULL_FLOOR_Y + HULL_FLOOR_H * float(deck - 1))
 	var anchor := Vector3(0.0, hull_y, 0.0)
+	if deck >= 1 and deck <= _deck_anchor.size():
+		anchor = _deck_anchor[deck - 1]
 	var room := Transform3D(Basis.IDENTITY, Vector3(0.0, -_deck_height * float(deck - 1), 0.0))
 	if _airlock_collar_override and deck == _airlock_deck:
 		# The boarding door is in the starboard wall of the room and at the tail collar of the hull, so this deck's
@@ -142,7 +156,7 @@ func deck_to_world(deck: int) -> Transform3D:
 		anchor.z = COLLAR_Z
 		anchor.y -= COLLAR_STEP
 		room = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO) * room.translated(Vector3(-_airlock_x, 0.0, 0.0))
-	return Transform3D(basis, hull * anchor) * room
+	return Transform3D(basis * _room_basis, hull * anchor) * room
 
 
 func _any_pane_in_view(deck: int, eye: Vector3) -> bool:

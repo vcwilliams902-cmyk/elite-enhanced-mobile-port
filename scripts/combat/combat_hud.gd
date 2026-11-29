@@ -56,6 +56,47 @@ func paint(c: Control) -> void:
 			var bar := Rect2(p + Vector2(-r, r + 6.0), Vector2(r * 2.0, 5.0))
 			c.draw_rect(bar, Color(0, 0, 0, 0.55))
 			c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * s.health_ratio(), bar.size.y)), col)
+	# Mineable mineral-veined asteroids & scoopable resource chunks
+	var af := manager.asteroid_field
+	var has_rock_lock := false
+	if af != null:
+		for i in af.asteroids.size():
+			var a: Dictionary = af.asteroids[i]
+			var node := a["node"] as Node3D
+			var is_locked := i == af.locked_rock_idx and manager.target == null
+			if is_locked:
+				has_rock_lock = true
+			var col := ResourceZones.material_color(String(a["item"]))
+			var p: Variant = manager.screen_point(node.global_position)
+			var dist := node.global_position.distance_to(manager.ship.global_position)
+			if p == null or not Rect2(Vector2.ZERO, size).grow(-24.0).has_point(p):
+				if is_locked:
+					_edge_arrow(c, node.global_position, col)
+				continue
+			if is_locked:
+				var r := 28.0
+				_corners(c, p, r, col, 2.0)
+				var txt := "VEIN: %s  %s" % [String(a["item"]).to_upper(), _range_text(dist)]
+				c.draw_string(font, p + Vector2(-r, -r - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col)
+				var ratio := clampf(float(a["hp"]) / maxf(1.0, float(a["max_hp"])), 0.0, 1.0)
+				var bar := Rect2(p + Vector2(-r, r + 6.0), Vector2(r * 2.0, 4.0))
+				c.draw_rect(bar, Color(0, 0, 0, 0.55))
+				c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), col)
+			elif dist < 2800.0:
+				_corners(c, p, 12.0, Color(col.r, col.g, col.b, 0.55), 1.2)
+		for ch: Dictionary in af.chunks:
+			var cnode := ch["node"] as Node3D
+			var cp: Variant = manager.screen_point(cnode.global_position)
+			if cp == null or not Rect2(Vector2.ZERO, size).grow(-18.0).has_point(cp):
+				continue
+			var cdist := cnode.global_position.distance_to(manager.ship.global_position)
+			var ccol := ResourceZones.material_color(String(ch["item"]))
+			var d := 8.0
+			var pts := PackedVector2Array([cp + Vector2(0, -d), cp + Vector2(d, 0), cp + Vector2(0, d), cp + Vector2(-d, 0), cp + Vector2(0, -d)])
+			c.draw_polyline(pts, ccol, 1.8)
+			if cdist < 1400.0:
+				c.draw_string(font, cp + Vector2(11.0, 4.0), "%s %s" % [String(ch["item"]).to_upper(), _range_text(cdist)], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ccol)
+
 	# phaser heat, bottom centre
 	var w := 220.0
 	var bar2 := Rect2(Vector2(size.x * 0.5 - w * 0.5, size.y - 54.0), Vector2(w, 8.0))
@@ -65,7 +106,14 @@ func paint(c: Control) -> void:
 		hc = HOSTILE
 	c.draw_rect(bar2.grow(2.0), Color(0, 0, 0, 0.55))
 	c.draw_rect(Rect2(bar2.position, Vector2(bar2.size.x * heat_k, bar2.size.y)), hc)
-	var label := "PHASERS OVERHEATED" if manager.overheated else ("PHASERS  [X] FIRE  [R] LOCK" if manager.target != null else "PHASERS  NO TARGET  [R] LOCK")
+	var label := "PHASERS OVERHEATED"
+	if not manager.overheated:
+		if manager.target != null:
+			label = "PHASERS  [X] FIRE  [R] LOCK"
+		elif has_rock_lock:
+			label = "MINING PHASERS  [X] MINE  [R] NEXT ROCK"
+		else:
+			label = "PHASERS  NO TARGET  [R] LOCK"
 	c.draw_string(font, bar2.position + Vector2(0.0, -8.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
 	var assist := "COMBAT ASSIST ON  [G]" if manager.assist_on else "COMBAT ASSIST OFF  [G]"
 	c.draw_string(font, bar2.position + Vector2(0.0, 26.0), assist, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LOCKED if manager.assist_on else Color(0.7, 0.7, 0.75))
