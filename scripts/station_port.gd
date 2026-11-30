@@ -18,6 +18,7 @@ const SEAM_Z := 15990.0
 const BULKHEAD_Z := 14800.0
 const BORE_R := 170.0
 const HUB_R := 230.0
+const AFT_GATE_R := 320.0   # wide open aft gateway ring looking from the docking hall into the O'Neill cylinder
 const FUNNEL_OUT_R := 1210.0
 const FUNNEL_IN_Z := 12180.0
 const FUNNEL_IN_R := 3565.0
@@ -56,15 +57,11 @@ static func build_drum_part(drum: Node3D) -> Node3D:
 		if i > 0:
 			_add_tube(root, "FunnelLight_%d" % i, r0 - 6.0, r0 - 6.0, z0 - 9.0, z0 + 9.0, mat_cyan if (i & 1) == 0 else mat_amber)
 
-	# Inner bulkhead with the tunnel mouth in it, and target rings leading the eye to the mouth
-	_add_disc(root, "InnerBulkhead", BULKHEAD_Z, BORE_R, FUNNEL_OUT_R + 4.0, mat_dark, false)
-	_add_disc(root, "InnerMouthRing", BULKHEAD_Z - 3.0, BORE_R, BORE_R + 26.0, mat_amber, false)
-	_add_disc(root, "InnerGuideRing_0", BULKHEAD_Z - 3.0, 420.0, 432.0, mat_cyan, false)
-	_add_disc(root, "InnerGuideRing_1", BULKHEAD_Z - 3.0, 760.0, 770.0, mat_cyan, false)
-	_add_disc(root, "InnerGuideRing_2", BULKHEAD_Z - 3.0, 1080.0, 1088.0, mat_cyan, false)
-
-	# The bore opens into the docking hall (StationBerths) for most of this stretch and carries on out of its far end
-	_build_bore(root, BULKHEAD_Z, StationBerths.HALL_Z0, mat_light, mat_dark, mat_cyan, mat_amber)
+	# Open structural collar linking the docking hall (r=HALL_R at HALL_Z0) directly into the sunlit O'Neill funnel
+	# (r=FUNNEL_OUT_R at BULKHEAD_Z) — no solid inner bulkhead blocking the O'Neill cylinder vista.
+	_add_tube(root, "Hall_FunnelCollar", FUNNEL_OUT_R, StationBerths.HALL_R, BULKHEAD_Z, StationBerths.HALL_Z0, mat_dark)
+	_add_tube(root, "Hall_FunnelTrim", FUNNEL_OUT_R - 4.0, FUNNEL_OUT_R - 4.0, BULKHEAD_Z - 6.0, BULKHEAD_Z + 12.0, mat_amber)
+	# Fore bore (between the mail slot seam and the docking hall's fore wall) stays enclosed
 	_build_bore(root, StationBerths.HALL_Z1, SEAM_Z, mat_light, mat_dark, mat_cyan, mat_amber)
 	_add_disc(root, "OuterBulkhead", SEAM_Z, HUB_R - 10.0, FUNNEL_OUT_R + 10.0, mat_light, true)
 	_add_disc(root, "OuterBulkheadDark", SEAM_Z + 3.0, 620.0, 900.0, mat_dark, true)
@@ -74,8 +71,8 @@ static func build_drum_part(drum: Node3D) -> Node3D:
 	for i in range(12):
 		var a := float(i) * TAU / 12.0
 		halos.append({
-			"pos": Vector3(cos(a) * (BORE_R + 30.0), sin(a) * (BORE_R + 30.0), BULKHEAD_Z - 8.0),
-			"size": 90.0,
+			"pos": Vector3(cos(a) * (AFT_GATE_R + 18.0), sin(a) * (AFT_GATE_R + 18.0), StationBerths.HALL_Z0 - 8.0),
+			"size": 85.0,
 			"color": Color(1.0, 0.70, 0.28, 0.9),
 			"pulse_speed": 1.6,
 			"phase": float(i) * 0.52,

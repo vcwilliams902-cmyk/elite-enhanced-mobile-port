@@ -7,9 +7,11 @@ extends Node
 ## Two real cars (TransitCar) stand at the two stations with their doors open. Walk aboard and, after a moment (or
 ## press E), the chime plays and the doors close. Behind the closed doors the rider is moved, at the same spot in the
 ## cabin, into an identical copy of the car parked far from the station; that copy's windows show the outside from a
-## camera that runs the real route (StationTransit._route) with the rider's eye, so the station, the funnel and the
-## land go by while you walk about. At the far end the doors open and the rider is moved back, again at the same spot,
-## into the real car standing at that platform, and walks off. The departed car reappears once the trip is over.
+## camera that rides the real track (TransitTrack: hall floor, incline tunnel, down the funnel wall, viaduct over the
+## sea and the ridge tunnel, the avenue, the promenade line) with the rider's eye, so rails, piers and the land go by
+## while you walk about. A third, visible car runs along the track at the same time, so the train can be seen from
+## outside. At the far end the doors open and the rider is moved back, again at the same spot, into the real car
+## standing at that platform, and walks off. The departed car reappears once the trip is over.
 
 signal ride_started(to_promenade: bool)
 signal ride_finished(to_promenade: bool)
@@ -30,11 +32,11 @@ var light_override := -1.0       # read by SpacePlayground, like BerthPort's
 var hall_car: TransitCar
 var prom_car: TransitCar
 var zone_car: TransitCar
+var run_car: TransitCar          # the one others see running on the track
+var track: TransitTrack
 var _viewport: SubViewport
 var _cam: Camera3D
 var _portal: ShaderMaterial
-var _curve := Curve3D.new()
-var _len := 0.0
 var _t := 0.0
 var _state := "idle"             # idle | closing | riding | opening
 var _to_promenade := true
@@ -85,6 +87,34 @@ func setup(p_drum: Node3D, p_walker: PlayerController, p_habitat: ONeillStation,
 		prom_car.global_transform = habitat.get_promenade_spawn_transform()
 	prom_car.set_route_text("FOR DOCKING HALL")
 	prom_car.set_doors(true, true)
+
+	# The track, in drum coordinates, from the hall car to the promenade car by way of StationRail's line
+	var inv := drum.global_transform.affine_inverse()
+	var rail_pts := PackedVector3Array()
+	var rail_cum := PackedFloat32Array()
+	var d_car := 0.0
+	if rail != null:
+		var rx: Transform3D = inv * (rail as Node3D).global_transform
+		for q: Vector3 in (rail.get("_path") as PackedVector3Array):
+			rail_pts.append(rx * q)
+		rail_cum = rail.get("_cum")
+		d_car = StationRail.STOP_GAP + TransitCar.LEN * 0.5
+	else:
+		var po := inv * prom_car.global_position
+		rail_pts.append(po + Vector3(po.x, po.y, 0.0).normalized() * TransitTrack.EYE)
+		rail_cum.append(0.0)
+	track = TransitTrack.create(hall_car.transform, inv * prom_car.global_transform, rail_pts, rail_cum, d_car, ground, RIDE_S)
+	drum.add_child(track)
+	_cut_doors()
+	run_car = TransitCar.make(Color(0.10, 0.62, 0.36))
+	run_car.name = "JetOrbitalCar_OnTrack"
+	drum.add_child(run_car)
+	run_car.set_render_layer(CAR_LAYER)   # the window camera rides inside it
+	var rc := run_car.get_node_or_null("CarCollision") as CollisionObject3D
+	if rc != null:
+		rc.collision_layer = 0
+	run_car.set_doors(false, true)
+	run_car.visible = false
 
 	# The running copy, far below everything, and its windows' camera
 	var zone := Node3D.new()
@@ -220,35 +250,17 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The ride ----------------------------------------------------------------------------------------------------
 func _begin_ride(from_car: TransitCar) -> void:
-	# Route in drum-local coordinates, from the hall car to the promenade car, arriving front-first into the buffers
-	var inv := drum.global_transform.affine_inverse()
-	var a := inv * hall_car.global_position
-	var b_xf := inv * prom_car.global_transform
-	var b := b_xf.origin
-	var pts := StationTransit._route(a, b, ground)
-	pts.resize(pts.size() - 3)
-	var b_back := b_xf.basis.z.normalized()   # the promenade car's rear: the side the line comes in from
-	var b_up := b_xf.basis.y.normalized()
-	pts.append(b + b_back * 160.0 + b_up * 30.0)
-	pts.append(b + b_back * 50.0 + b_up * 2.0)
-	pts.append(b + b_back * 12.0)
-	pts.append(b)
-	if not _to_promenade:
-		pts.reverse()
-	_curve.clear_points()
-	_curve.bake_interval = 2.0
-	for i in pts.size():
-		var p: Vector3 = pts[i]
-		var tan := (pts[mini(pts.size() - 1, i + 1)] - pts[maxi(0, i - 1)]) * 0.2
-		_curve.add_point(p, -tan, tan)
-	_len = _curve.get_baked_length()
 	_t = 0.0
 	# Into the running copy, at the same place in the cabin
 	zone_car.set_doors(false, true)
 	zone_car.set_route_text(from_car.route_text)
 	zone_car.visible = true
 	_move_walker(from_car, zone_car, false)
-	from_car.visible = false
+	# The parked cars leave their platforms; the one on the track takes over
+	hall_car.visible = false
+	prom_car.visible = false
+	run_car.set_route_text(from_car.route_text)
+	run_car.visible = true
 	_place_view()  # before the first draw, so the windows never show a stale frame
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	light_override = 1.0
@@ -256,23 +268,14 @@ func _begin_ride(from_car: TransitCar) -> void:
 	ride_started.emit(_to_promenade)
 
 
-## The car's pose along the route: eased at both platforms, front along the line (rear first coming back).
-func _car_pose() -> Transform3D:
-	var u := _t / RIDE_S
-	var s := clampf(u * 0.82 + smoothstep(0.0, 1.0, u) * 0.18, 0.0, 1.0)
-	var off := s * _len
-	var p := _curve.sample_baked(off, true)
-	var ahead := _curve.sample_baked(minf(_len, off + 8.0), true)
-	var behind := _curve.sample_baked(maxf(0.0, off - 8.0), true)
-	var fwd := (ahead - behind)
-	if fwd.length() < 0.01:
-		fwd = Vector3.FORWARD
-	fwd = fwd.normalized() * (1.0 if _to_promenade else -1.0)
-	var up := StationTransit._up_at(p)
-	if absf(fwd.dot(up)) > 0.97:
-		up = fwd.cross(Vector3.RIGHT).normalized()
-	var basis := Basis.looking_at(fwd, up)
-	return drum.global_transform * Transform3D(basis, p)
+## The car's pose on the track (drum coordinates), front toward the promenade (rear first coming back).
+func _track_pose() -> Transform3D:
+	return track.pose_at(track.distance_at(_t, _to_promenade))
+
+
+## How far along the line the car is, 0 at the hall and 1 at the promenade.
+func line_fraction() -> float:
+	return track.distance_at(_t, _to_promenade) / maxf(track.length, 1.0)
 
 
 func _place_view() -> void:
@@ -281,10 +284,11 @@ func _place_view() -> void:
 	if _viewport.size != want:
 		_viewport.size = want
 	_cam.fov = walker.cam.fov
-	var pose := _car_pose()
+	var pose := drum.global_transform * _track_pose()
 	# End poses match the parked cars exactly, so the swap back is invisible
 	if _t >= RIDE_S:
 		pose = (prom_car if _to_promenade else hall_car).global_transform
+	run_car.global_transform = pose
 	_cam.global_transform = pose * (zone_car.global_transform.affine_inverse() * walker.cam.global_transform)
 
 
@@ -294,6 +298,7 @@ func _end_ride() -> void:
 	dest.set_doors(true, true)
 	_move_walker(zone_car, dest, true)
 	zone_car.visible = false
+	run_car.visible = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	hall_car.visible = true
 	prom_car.visible = true
@@ -323,3 +328,15 @@ func _move_walker(from_car: TransitCar, to_car: TransitCar, cylinder: bool) -> v
 	else:
 		walker.yaw = atan2(-fwd_world.x, -fwd_world.z)
 	walker._apply_orientation()
+
+
+## Doorways in the hall's aft wall and the inner bulkhead (only needed if opaque walls are present).
+func _cut_doors() -> void:
+	var hall_wall := drum.find_child("Hall_AftWall", true, false) as MeshInstance3D
+	if hall_wall != null:
+		var hd: Dictionary = track.hall_door
+		TransitTrack.cut_door(hall_wall, StationBerths.HALL_Z0, StationPort.BORE_R, StationBerths.HALL_R + 2.0, hd["ang"], 5.6, float(hd["r"]) - 7.2, StationBerths.HALL_R + 3.0)
+	var bulk := drum.find_child("InnerBulkhead", true, false) as MeshInstance3D
+	if bulk != null:
+		var bd: Dictionary = track.bulkhead_door
+		TransitTrack.cut_door(bulk, StationPort.BULKHEAD_Z, StationPort.BORE_R, StationPort.FUNNEL_OUT_R + 4.0, bd["ang"], 6.2, float(bd["r"]) - 10.0, float(bd["r"]) + 5.0)

@@ -59,6 +59,26 @@ static func _push_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: 
 	st.add_vertex(c)
 
 
+## Attach curated 2000s Screaming Brain Studios photo-sourced textures to any nagai_ground ShaderMaterial.
+static func apply_photo_textures(mat: ShaderMaterial) -> void:
+	const BASE := "res://assets/textures/SBS Textures/"
+	var paths := {
+		"tex_grass": BASE + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Grass/Photoreal_Grass_06-512x512.png",
+		"tex_upland": BASE + "SBS - Photorealistic Texture Pack 2 - 256x256/256x256/Ground/Ground_09-256x256.png",
+		"tex_sand": BASE + "SBS - Photorealistic Texture Pack 2 - 256x256/256x256/Ground/Ground_13-256x256.png",
+		"tex_rock": BASE + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Stone/Photoreal_Stone_07-512x512.png",
+		"tex_wood": BASE + "SBS - Photorealistic Texture Pack 3 - 256x256/256x256/Foliage/PTP-Foliage_02-256x256.png",
+	}
+	var ok := true
+	for k: String in paths.keys():
+		var p: String = paths[k]
+		if ResourceLoader.exists(p):
+			mat.set_shader_parameter(k, load(p))
+		else:
+			ok = false
+	mat.set_shader_parameter("has_photo_tex", ok)
+
+
 static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	_push_tri(st, a, b, c, col)
 	_push_tri(st, a, c, d, col)
@@ -85,6 +105,7 @@ static func build(parent: Node3D, hm: StationHeightmap) -> void:
 	var ground_mat := ShaderMaterial.new()
 	ground_mat.shader = load("res://shaders/nagai_ground.gdshader")
 	ground_mat.set_shader_parameter("radius_m", hm.radius_m)
+	apply_photo_textures(ground_mat)
 
 	var ground_mi := MeshInstance3D.new()
 	ground_mi.name = "NagaiTerrain"

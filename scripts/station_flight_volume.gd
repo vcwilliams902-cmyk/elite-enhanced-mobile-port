@@ -82,6 +82,8 @@ func _wall_mid(z: float) -> float:
 		return 3880.0
 	if z < StationPort.BULKHEAD_Z:
 		return lerpf(3880.0, 1900.0, inverse_lerp(StationPort.FUNNEL_IN_Z, StationPort.BULKHEAD_Z, z))
+	if z < StationBerths.HALL_Z0:
+		return lerpf(StationPort.FUNNEL_OUT_R, StationBerths.HALL_R, inverse_lerp(StationPort.BULKHEAD_Z, StationBerths.HALL_Z0, z))
 	if StationBerths.in_hall(z):
 		return StationBerths.BERTH_FLOOR_R + 40.0  # the docking hall, pad pits included
 	return 200.0
@@ -209,10 +211,11 @@ func _resolve_hall(p: Vector3, basis: Basis, drum_angle: float, n: Vector3, r: f
 		if p.dot(d) + _support(basis, d) > StationBerths.HALL_R:
 			_contact(out, -t, p.dot(t) + _support(basis, t) - hw)
 			_contact(out, t, -p.dot(t) + _support(basis, -t) - hw)
-	# End walls: the hull may only pass them inside the bore
+	# End walls: fore wall opens at BORE_R (mail-slot tunnel); aft structural ring opens wide at AFT_GATE_R
 	var reach := r + _support(basis, n)
 	if reach > StationPort.BORE_R:
 		_contact(out, Vector3.FORWARD, p.z + _support(basis, Vector3.BACK) - StationBerths.HALL_Z1)
+	if reach > StationPort.AFT_GATE_R:
 		_contact(out, Vector3.BACK, StationBerths.HALL_Z0 - (p.z - _support(basis, Vector3.FORWARD)))
 
 
@@ -222,10 +225,10 @@ func _resolve_interior(p: Vector3, basis: Basis, drum_angle: float, out: Diction
 
 	_contact(out, Vector3.BACK, AFT_Z - (p.z - _support(basis, Vector3.FORWARD)))
 
-	# Inner bulkhead around the tunnel mouth
+	# Open structural collar around the aft gateway ring
 	var ax := p.z + _support(basis, Vector3.BACK) - StationPort.BULKHEAD_Z
 	if ax > 0.0:
-		var rd := r + RING_R - StationPort.BORE_R
+		var rd := r + RING_R - StationPort.AFT_GATE_R
 		if rd > 0.0:
 			if ax < rd:
 				_contact(out, Vector3.FORWARD, ax)

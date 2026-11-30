@@ -955,6 +955,21 @@
    "open_radius": 2.6
   },
   {
+   "label": "D03_CREW LOUNGE (TEN-F_41",
+   "deck": 3,
+   "room": "CREW LOUNGE (TEN-FORWARD)",
+   "style": "standard",
+   "pos": [
+    0.0,
+    7.0,
+    -33.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
    "label": "D03_TURBOLIFT S_24",
    "deck": 3,
    "room": "TURBOLIFT S",
@@ -2562,22 +2577,6 @@
     -4.173,
     10.0,
     4.413
-   ],
-   "range": 16.0,
-   "energy": 1.1,
-   "col": [
-    1.0,
-    0.9,
-    0.8
-   ]
-  },
-  {
-   "deck": 3,
-   "color": "warm",
-   "pos": [
-    0.0,
-    10.0,
-    -43.901
    ],
    "range": 16.0,
    "energy": 1.1,
@@ -4526,6 +4525,14 @@
   "faces": "nose"
  },
  "bridge_deck": 5,
+ "v4_rooms": [
+  {
+   "deck": 3,
+   "level": 3,
+   "room": 41,
+   "name": "CREW LOUNGE (TEN-FORWARD)"
+  }
+ ],
  "parked_shuttle": {
   "glb": "res://assets/models/ships/modular/hull_shuttle.glb",
   "pos": [
@@ -4600,5 +4607,5 @@
   ]
  ],
  "room_basis": "trek",
- "generated_at_utc": "2026-11-29T20:11:43+00:00"
+ "generated_at_utc": "2026-11-30T00:46:19+00:00"
 }

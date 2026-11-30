@@ -6,8 +6,8 @@ extends RefCounted
 ## Heights are metres inward from the floor radius. Noise is sampled in 3D on the cylinder wall, so there is no seam
 ## around the ring. The sea is level at a constant radius.
 
-const U_SEGS := 256
-const Z_SEGS := 192
+const U_SEGS := 384
+const Z_SEGS := 288
 const SEA_M := 110.0
 const SEABED_M := 15.0
 ## Ship collision skips the ground check above 960 m (StationFlightVolume.GROUND_CHECK_R), so peaks stay under it.

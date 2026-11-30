@@ -47,6 +47,10 @@ PLAN = os.path.join(PROJECT, "data/deckplans/gemini_corvette_deckplan_trek.json"
 OUT_GLB = os.path.join(PROJECT, "assets/models/interiors/gemini_trek_5deck.glb")
 OUT_META = os.path.join(PROJECT, "data/deckplans/gemini_trek_interior_meta.json")
 SHUTTLE_GLB = "res://assets/models/ships/modular/hull_shuttle.glb"
+# Rooms built bespoke by their own v4 builders (deck number, room id). This builder leaves their floor, ceiling,
+# hull walls and furniture out; partitions and doors to the rest of the deck stay here.
+# (3, 41) = Ten-Forward, tools/build_v4_lounge_blender.py (2026-11-30).
+V4_ROOMS: set[tuple[int, int]] = {(3, 41)}
 
 
 def parse_args() -> argparse.Namespace:
@@ -57,6 +61,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--out-meta", default=OUT_META)
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--previews", action="store_true")
+    ap.add_argument("--no-v4", action="store_true", help="build the v4 rooms here too (the old kit versions)")
     return ap.parse_args(argv)
 
 
@@ -373,7 +378,7 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             return inside
 
         for rid, loops in regions.items():
-            if rid == 0:
+            if rid == 0 or (dn, rid) in V4_ROOMS:
                 continue
             room = rooms.get(rid)
             fix = room["fixture"] if room else "corridor"
@@ -446,6 +451,22 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
                 score = (1 if 0 in (run["l"], run["r"]) else 0, Lr)
                 if best is None or score > best[0]:
                     best = (score, ri, t)
+            if best is None and w > 1.2:
+                # No run takes a door this wide (Ten-Forward's doorway is a 2 m gap between the sickbay walls, so it
+                # had no door at all before 2026-11-30): narrow it until one fits.
+                door_list[di] = (p, rid, 1.6 if w > 1.6 else 1.2, room)
+                w = door_list[di][2]
+                for ri, run in enumerate(runs):
+                    if rid not in (run["l"], run["r"]) or run["l"] < 0 or run["r"] < 0:
+                        continue
+                    d, t = point_seg(p, run["a"], run["b"])
+                    Lr = math.hypot(run["b"][0] - run["a"][0], run["b"][1] - run["a"][1])
+                    if d > 0.12 or Lr < w + 0.3:
+                        continue
+                    t = min(max(t, w * 0.5 + 0.15), Lr - w * 0.5 - 0.15)
+                    score = (1 if 0 in (run["l"], run["r"]) else 0, Lr)
+                    if best is None or score > best[0]:
+                        best = (score, ri, t)
             if best is not None:
                 door_run[di] = (best[1], best[2])
             if os.environ.get("TREK_DOOR_DEBUG", "") in room["name"] and os.environ.get("TREK_DOOR_DEBUG"):
@@ -471,6 +492,8 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             stats["runs"] += 1
             if l < 0 or r < 0:
                 inside = r if l < 0 else l
+                if (dn, inside) in V4_ROOMS:
+                    continue
                 loops = regions.get(inside)
                 if loops is None:
                     continue
@@ -570,6 +593,9 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             door_bl = bl(room["door"][:2]) if room.get("door") else None
             if room["fixture"] == "bridge":
                 bridge_room = (room, poly)
+                continue
+            if (dn, rid) in V4_ROOMS:
+                meta.setdefault("v4_rooms", []).append({"deck": dn, "level": L, "room": rid, "name": room["name"]})
                 continue
             furnish(room, poly, z0, door_bl, meta, L)
             c = centroid(poly)
@@ -717,6 +743,8 @@ def previews(meta: dict[str, Any]) -> None:
 def main() -> None:
     args = parse_args()
     plan = json.load(open(args.plan, "r", encoding="utf-8"))
+    if args.no_v4:
+        V4_ROOMS.clear()
     meta = build(plan, args.out_glb, args.out_meta, args.fast)
     if args.previews:
         previews(meta)

@@ -10,6 +10,19 @@ var frame := 0
 var step := 0
 var wait := 0
 var cam: Camera3D
+var chase: Camera3D
+var ride_i := 0
+var ride_wait := 0
+## Shots during the ride to the promenade, by ride time: [t, name, chase-camera offset in the car's frame or null for
+## the view out of the window]. The car frame is x right, y up, -z forward.
+var ride_shots := [
+	[5.6, "train_ride_tunnel", null],
+	[10.0, "train_ride_funnel", null],
+	[11.4, "train_on_track_funnel", [Vector3(38.0, 30.0, 95.0), Vector3(0.0, -4.0, -20.0)]],
+	[18.6, "train_on_track_viaduct_sea", [Vector3(60.0, 28.0, 75.0), Vector3(0.0, -30.0, -60.0)]],
+	[20.5, "train_ride_land", null],
+	[22.6, "train_on_track_over_land", [Vector3(-45.0, 22.0, 80.0), Vector3(0.0, -6.0, -40.0)]],
+]
 
 
 func _initialize() -> void:
@@ -62,12 +75,23 @@ func _process(_delta: float) -> bool:
 			_shot("hall_from_bore")
 			var foot: Vector3 = drum.global_transform.affine_inverse() * pg.berth_port.ramp_foot_world()
 			var up := -Vector3(foot.x, foot.y, 0.0).normalized()
-			var eye := foot + up * 120.0 + Vector3(0, 0, -260.0)
+			# Aft of A-1 but inside the hall (its aft wall is at StationBerths.HALL_Z0; further back only shows that wall)
+			var eye := foot + up * 70.0 + Vector3(0, 0, -150.0)
 			cam.transform = Transform3D(Basis.looking_at(foot + Vector3(0, 0, 40.0) - eye, up), eye)
 			wait = 30
 			step = 2
 		2:
 			_shot("hall_pad_a1_and_station")
+			# The line leaving the platform along the hall floor for its tunnel in the aft wall
+			var hc := line.hall_car.transform
+			var hup := hc.basis.y
+			var eye2 := hc.origin + hup * 14.0 + hc.basis.x * 9.0 + Vector3(0, 0, 40.0)
+			var door := hc.origin + Vector3(0, 0, StationBerths.HALL_Z0 - hc.origin.z) + hup * 3.0
+			cam.transform = Transform3D(Basis.looking_at(door - eye2, hup), eye2)
+			wait = 30
+			step = 20
+		20:
+			_shot("train_hall_track_portal")
 			cam.queue_free()
 			w.cam.make_current()
 			var car := line.hall_car
@@ -91,15 +115,36 @@ func _process(_delta: float) -> bool:
 		5:
 			if line.get("_state") == "riding":
 				_face(w, line.zone_car.global_transform.basis * Vector3(1.0, 0.0, -0.35), -0.05)
+				chase = Camera3D.new()
+				chase.far = 30000.0
+				chase.fov = 60.0
+				line.run_car.add_child(chase)
 				step = 6
 		6:
-			if line.progress() > 0.42:
-				_shot("train_ride_funnel")
-				step = 7
-		7:
-			if line.progress() > 0.80:
-				_shot("train_ride_land")
+			if ride_wait > 0:
+				ride_wait -= 1
+				if ride_wait == 0:
+					var sh: Array = ride_shots[ride_i]
+					_shot(sh[1])
+					var tr: TransitTrack = line.track
+					var dd := tr.distance_at(float(line.get("_t")), true)
+					var lp := tr.sample(dd)
+					print("  at d %.0f kind %d z %.0f height %.0f" % [dd, tr.kind_at(dd), lp.z, StationFlightVolume.FLOOR_R - Vector2(lp.x, lp.y).length()])
+					w.cam.make_current()
+					ride_i += 1
+			elif ride_i >= ride_shots.size():
+				chase.queue_free()
 				step = 8
+			elif float(line.get("_t")) >= float(ride_shots[ride_i][0]):
+				var sh: Array = ride_shots[ride_i]
+				if sh[2] == null:
+					w.cam.make_current()
+				else:
+					var eye: Vector3 = sh[2][0]
+					var look: Vector3 = sh[2][1]
+					chase.transform = Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye)
+					chase.make_current()
+				ride_wait = 2
 		8:
 			if line.get("_state") == "idle":
 				_face(w, line.prom_car.global_transform.basis * Vector3(-1.0, 0.0, 0.2), 0.0)

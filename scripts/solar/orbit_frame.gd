@@ -15,11 +15,10 @@ const STATION_RADIUS_M := 5697.0
 const STATION_HALF_LENGTH_M := 18400.0
 ## Clearance the station must keep above the Earth's surface.
 const MIN_CLEARANCE_M := 30000.0
-## 50 km makes Earth 44 degrees wide, a whole globe in view. At 10 km it was 97 degrees, and the 37 km long station
-## seemed to hover over it.
-const ALTITUDE_M := 50000.0
-## One lap at this altitude, from real surface gravity on a 30 km radius Earth: about 25 minutes.
-const ORBIT_PERIOD_S := 1513.0
+## 105 km above a 130 km-diameter Earth makes Earth 45 degrees wide while keeping the 37 km station in true orbital scale.
+const ALTITUDE_M := 105000.0
+## One lap at this altitude, from real surface gravity on a 65 km radius Earth: about 37 minutes.
+const ORBIT_PERIOD_S := 2163.0
 const OMEGA := TAU / ORBIT_PERIOD_S
 ## Planets are frozen at this many days after J2000, so Earth stays put while the station goes round it.
 const FROZEN_DAY := 0.0

@@ -14,10 +14,10 @@ script = ExtResource("1_hero_ship")
 transform = Transform3D(1, 0, 0, 0, 0.990268, 0.139173, 0, -0.139173, 0.990268, 0, 10.5, 34)
 fov = 68.0
 near = 0.5
-far = 250000.0
+far = 450000.0
 
 [node name="CockpitCamera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.15, -16.2)
 fov = 74.0
 near = 0.25
-far = 250000.0
+far = 450000.0

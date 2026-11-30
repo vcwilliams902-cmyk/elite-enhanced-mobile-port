@@ -165,6 +165,9 @@ static func summary(system: String) -> String:
 static func generate_contracts(system: String, day: int, neighbor_systems: Array = []) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("bbs|%s|%d" % [system, day])
+	var theme := StationTheme.for_system(system)
+	var clients: Array = theme.get("clients", ["Port Authority"])
+	var prefixes: Dictionary = theme.get("mission_prefix", {})
 	var out: Array[Dictionary] = []
 
 	# 1. Local Mining Supply Contract (always available so resource gathering pays off immediately)
@@ -173,10 +176,13 @@ static func generate_contracts(system: String, day: int, neighbor_systems: Array
 	var raw_qty := rng.randi_range(2, 4) if raw_item == "Core Crystals" else rng.randi_range(3, 6)
 	var raw_unit := sell_price(system, raw_item, day)
 	var raw_reward := roundi(float(raw_unit * raw_qty) * 1.55) + 180
+	var mine_prefix := String(prefixes.get("mining", "Mining Supply"))
 	out.append({
 		"id": "mine|%s|%d|%s" % [system, day, raw_item],
 		"kind": "mining",
-		"title": "Mining Supply: %dt %s -> %s" % [raw_qty, raw_item, StarSystems.system_label(system)],
+		"title": "%s: %dt %s -> %s" % [mine_prefix, raw_qty, raw_item, StarSystems.system_label(system)],
+		"client": String(clients[rng.randi() % clients.size()]),
+		"station_style": String(theme["style_id"]),
 		"item": raw_item,
 		"qty": raw_qty,
 		"origin_system": system,
@@ -200,10 +206,13 @@ static func generate_contracts(system: String, day: int, neighbor_systems: Array
 	var del_qty := rng.randi_range(2, 5)
 	var del_unit := sell_price(dest, del_item, day)
 	var del_reward := roundi(float(del_unit * del_qty) * 1.45) + 260
+	var del_prefix := String(prefixes.get("delivery", "Trade Haul"))
 	out.append({
 		"id": "deliv|%s|%s|%d|%s" % [system, dest, day, del_item],
 		"kind": "delivery",
-		"title": "Trade Haul: %dt %s -> %s" % [del_qty, del_item, StarSystems.system_label(dest)],
+		"title": "%s: %dt %s -> %s" % [del_prefix, del_qty, del_item, StarSystems.system_label(dest)],
+		"client": String(clients[rng.randi() % clients.size()]),
+		"station_style": String(theme["style_id"]),
 		"item": del_item,
 		"qty": del_qty,
 		"origin_system": system,
@@ -214,10 +223,13 @@ static func generate_contracts(system: String, day: int, neighbor_systems: Array
 	# 3. Patrol / Security Contract (clear hostiles in asteroid pockets or border lanes)
 	var kills_needed := rng.randi_range(2, 4)
 	var patrol_reward := kills_needed * 280 + 160
+	var pat_prefix := String(prefixes.get("patrol", "Sector Security"))
 	out.append({
 		"id": "patrol|%s|%d" % [system, day],
 		"kind": "patrol",
-		"title": "Sector Security: Eliminate %d Hostiles" % kills_needed,
+		"title": "%s: Eliminate %d Hostiles" % [pat_prefix, kills_needed],
+		"client": String(clients[rng.randi() % clients.size()]),
+		"station_style": String(theme["style_id"]),
 		"kills_needed": kills_needed,
 		"origin_system": system,
 		"dest_system": "",

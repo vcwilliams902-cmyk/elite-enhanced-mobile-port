@@ -15,6 +15,7 @@ const ALT_SCENE_PATHS := {
 }
 const WINDOW_SHADER := preload("res://shaders/station_exterior_windows.gdshader")
 const PLATING_SHADER := preload("res://shaders/station_hull_plating.gdshader")
+const OrbitalInfra := preload("res://scripts/orbital_infrastructure.gd")
 
 @export var station_scale: float = 100.0
 @export var rpm: float = 0.5
@@ -25,6 +26,7 @@ var spinning_drum: Node3D
 var counterweight_ring: Node3D
 var docking_hub: Node3D
 var drum_exterior: Node3D   # outside surfaces of the drum, hidden while the ship is deep inside
+var orbital_infra: Node3D   # Babylon 5 dorsal spine, aft solar wings, Zero-G capital dock, refueling depot & drydocks
 var flight_volume: StationFlightVolume
 ## Berth ring (StationBerths): berth id -> Marker3D at the docked ship's pose, and "platform" -> the transit platform.
 var berth_markers: Dictionary = {}
@@ -50,6 +52,8 @@ func set_archetype(type_id: String) -> void:
 		drum_exterior.visible = is_oneill
 	if counterweight_ring != null:
 		counterweight_ring.visible = is_oneill
+	if orbital_infra != null:
+		orbital_infra.visible = is_oneill
 	for k in _alt_exteriors.keys():
 		var node := _alt_exteriors[k] as Node3D
 		if node != null:
@@ -80,6 +84,8 @@ func set_exterior_visible(show: bool) -> void:
 		drum_exterior.visible = show and is_oneill
 	if counterweight_ring != null:
 		counterweight_ring.visible = show and is_oneill
+	if orbital_infra != null:
+		orbital_infra.visible = show and is_oneill
 	for k in _alt_exteriors.keys():
 		var node := _alt_exteriors[k] as Node3D
 		if node != null:
@@ -141,6 +147,7 @@ func _build_station() -> void:
 	_build_drum_collars(st_tint, hull_mats["B5_AccentOrange"])
 	_build_window_banks()
 	_build_stationary_docking_hub(st_tint)
+	orbital_infra = OrbitalInfra.build(self)
 	StationPort.build_drum_part(spinning_drum)
 	berth_markers = StationBerths.build(spinning_drum)
 	flight_volume = StationFlightVolume.new()

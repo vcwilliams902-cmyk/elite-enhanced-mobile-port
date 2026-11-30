@@ -23,6 +23,7 @@ const DOOR_H := 1.95
 const WIN_Y0 := 0.95
 const WIN_Y1 := 1.95
 const LAYER := 1                 # walker collides with layer 1
+const MODEL_PATH := "res://assets/models/transit/jet_orbital_car.glb"
 
 var stripe_color := Color(0.10, 0.62, 0.36)   # JR-style green stripe
 var route_text := "PROMENADE BAY"
@@ -47,6 +48,17 @@ func _mat(col: Color, glow: float = 0.0, gloss: float = 0.0) -> Material:
 
 
 func _build() -> void:
+	_body = StaticBody3D.new()
+	_body.name = "CarCollision"
+	_body.collision_layer = LAYER
+	_body.collision_mask = 0
+	add_child(_body)
+
+	var packed: PackedScene = load(MODEL_PATH) as PackedScene if ResourceLoader.exists(MODEL_PATH) else null
+	if packed != null:
+		_build_from_glb(packed)
+		return
+
 	var steel := _mat(Color(0.80, 0.82, 0.84), 0.0, 0.35)
 	var steel_dk := _mat(Color(0.46, 0.48, 0.52), 0.0, 0.2)
 	var stripe := _mat(stripe_color, 0.15)
@@ -59,11 +71,6 @@ func _build() -> void:
 	var yellow := _mat(Color(0.98, 0.80, 0.16), 0.3)
 	var black := _mat(Color(0.06, 0.07, 0.09), 0.0, 0.4)
 	var glass := _mat(Color(0.55, 0.75, 0.88), 0.05, 0.6)
-	_body = StaticBody3D.new()
-	_body.name = "CarCollision"
-	_body.collision_layer = LAYER
-	_body.collision_mask = 0
-	add_child(_body)
 
 	# Floor and underframe, roof
 	_box("Floor", Vector3(0, -0.06, 0), Vector3(IN_HALF_W * 2.0, 0.12, LEN - 0.4), floor_m, true)
@@ -187,6 +194,88 @@ func _build() -> void:
 		l.shadow_enabled = false
 		add_child(l)
 	_apply_doors()
+
+
+## Build the car visuals from the Blender densha GLB while keeping exact walkable collision, animated doors & portal glass.
+func _build_from_glb(packed: PackedScene) -> void:
+	var model := packed.instantiate() as Node3D
+	model.name = "TrainModel"
+	add_child(model)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if m.name == "Car_Glass" or m.name.begins_with("DoorGlass_"):
+			_glass.append(m)
+
+	# Walkable collision: floor, ceiling, side walls, benches, and cab bulkheads
+	_col_box(Vector3(0, -0.06, 0), Vector3(IN_HALF_W * 2.0, 0.12, LEN - 0.4))
+	_col_box(Vector3(0, ROOF_Y + 0.05, 0), Vector3(IN_HALF_W * 2.0, 0.10, LEN - 0.4))
+	for sx: float in [-1.0, 1.0]:
+		var wx := sx * (IN_HALF_W + 0.07)
+		for sp: Vector2 in _wall_spans():
+			var zc := (sp.x + sp.y) * 0.5
+			var ln := sp.y - sp.x
+			_col_box(Vector3(wx, ROOF_Y * 0.5, zc), Vector3(0.14, ROOF_Y, ln))
+			if ln > 2.0:
+				_col_box(Vector3(sx * (IN_HALF_W - 0.27), 0.28, zc), Vector3(0.48, 0.56, ln - 0.5))
+		for dz: float in DOOR_Z:
+			_col_box(Vector3(wx, (DOOR_H + ROOF_Y) * 0.5, dz), Vector3(0.14, ROOF_Y - DOOR_H, DOOR_W + 0.1))
+			# Interior LED route board above each door
+			var board := Label3D.new()
+			board.text = route_text
+			board.font_size = 48
+			board.pixel_size = 0.0017
+			board.modulate = Color(1.0, 0.62, 0.12)
+			board.outline_size = 0
+			board.position = Vector3(sx * (IN_HALF_W - 0.04), DOOR_H + 0.20, dz)
+			board.rotation.y = -sx * PI * 0.5
+			add_child(board)
+			_boards.append(board)
+	for ez: float in [-1.0, 1.0]:
+		_col_box(Vector3(0, ROOF_Y * 0.5, ez * (LEN * 0.5 - 0.45)), Vector3(IN_HALF_W * 2.0, ROOF_Y, 0.16))
+
+	# Bind the 12 Blender DoorLeaf_* nodes to animated sliding + door collision shapes
+	for side_idx in 2:
+		var sx: float = -1.0 if side_idx == 0 else 1.0
+		var side_ch: String = "L" if side_idx == 0 else "R"
+		for di in DOOR_Z.size():
+			var dy_blender: float = DOOR_Z[di]
+			var dz_godot: float = -dy_blender  # glTF maps Blender +Y -> Godot -Z
+			for leaf_ch: String in ["A", "B"]:
+				var leaf_name := "DoorLeaf_%s%d_%s" % [side_ch, di, leaf_ch]
+				var leaf := model.find_child(leaf_name, true, false) as Node3D
+				if leaf == null:
+					continue
+				var closed_z := leaf.position.z
+				var dir_z := 1.0 if closed_z >= dz_godot else -1.0
+				var open_z := closed_z + dir_z * (DOOR_W * 0.5 + 0.05)
+				var cs := CollisionShape3D.new()
+				var sh := BoxShape3D.new()
+				sh.size = Vector3(0.08, DOOR_H, DOOR_W * 0.5)
+				cs.shape = sh
+				cs.position = Vector3(sx * (IN_HALF_W + 0.05), DOOR_H * 0.5, closed_z)
+				_body.add_child(cs)
+				_leaves.append({"node": leaf, "closed": closed_z, "open": open_z, "col": cs, "x": sx * (IN_HALF_W + 0.05)})
+
+	# Two interior lamps so the cabin is warmly lit everywhere
+	for lz: float in [-5.0, 5.0]:
+		var l := OmniLight3D.new()
+		l.position = Vector3(0, ROOF_Y - 0.3, lz)
+		l.omni_range = 9.5
+		l.light_energy = 1.0
+		l.light_color = Color(1.0, 0.97, 0.92)
+		l.shadow_enabled = false
+		add_child(l)
+	_apply_doors()
+
+
+func _col_box(pos: Vector3, size: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	cs.position = pos
+	_body.add_child(cs)
 
 
 ## Stretches of side wall between the doors and the ends.

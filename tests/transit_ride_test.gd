@@ -3,7 +3,9 @@ extends SceneTree
 ## Headless check of the walk-on JET ORBITAL densha (2026-11-29): step into the car at the docking hall station, it
 ## closes its doors and leaves on its own; you are standing in the running car the whole ride (on its floor, able to
 ## walk), its windows run off the route camera; at the promenade the doors open and you are standing in the car
-## parked at the promenade platform, with platform outside the door; then all the way back.
+## parked at the promenade platform, with platform outside the door; then all the way back. Since the track went in
+## (TransitTrack), a visible car also runs the line: it must stay on the rails and pass through the incline tunnel,
+## down the funnel wall and along the viaduct, both ways.
 ## Run: godot --headless --path <project> --fixed-fps 60 --script res://tests/transit_ride_test.gd
 
 var pg: Node
@@ -16,6 +18,10 @@ var min_y := INF
 var max_y := -INF
 var max_cam_step := 0.0
 var prev_cam := Vector3.ZERO
+var kinds_seen := {}
+var off_track := 0.0
+var back_frac := 2.0
+var back_monotonic := true
 
 
 func _initialize() -> void:
@@ -61,6 +67,7 @@ func _physics_process(_delta: float) -> bool:
 					print("  big step %.1f m at %.2f of the ride (phase frame %d)" % [c.distance_to(prev_cam), line.progress(), phase_frame])
 				max_cam_step = maxf(max_cam_step, c.distance_to(prev_cam))
 				prev_cam = c
+				_watch_track()
 				var y := line.zone_car.to_local(w.global_position).y
 				min_y = minf(min_y, y)
 				max_y = maxf(max_y, y)
@@ -71,6 +78,12 @@ func _physics_process(_delta: float) -> bool:
 				_check("ride to the promenade takes about 30 s", absf(phase_frame / 60.0 - 31.0) < 2.5, "%.1f s" % (phase_frame / 60.0))
 				_check("rider stays on the running car's floor", min_y > -0.3 and max_y < 0.6, "y %.2f..%.2f" % [min_y, max_y])
 				_check("window view never jumps", max_cam_step < 25.0, "max %.1f m per tick" % max_cam_step)
+				_check("the visible car ran on the track", off_track < 0.5, "max %.2f m off the line" % off_track)
+				_check("it went through the tunnel, down the funnel wall and over the viaduct", kinds_seen.has(TransitTrack.Kind.TUNNEL) and kinds_seen.has(TransitTrack.Kind.FUNNEL) and kinds_seen.has(TransitTrack.Kind.VIADUCT) and kinds_seen.has(TransitTrack.Kind.RAIL), str(kinds_seen.keys()))
+				_check("the visible car is put away at the platform", not line.run_car.visible)
+				kinds_seen.clear()
+				off_track = 0.0
+				max_cam_step = 0.0
 				_next()
 			elif phase_frame > 60 * 40:
 				return _fail("the ride never ended")
@@ -96,7 +109,21 @@ func _physics_process(_delta: float) -> bool:
 			elif phase_frame > 60 * 16:
 				return _fail("the car never left the promenade")
 		5:
+			if line.get("_state") == "riding":
+				_watch_track()
+				var fr := line.line_fraction()
+				if fr > back_frac + 1e-4:
+					print("  back step %.5f -> %.5f at t %.3f" % [back_frac, fr, float(line.get("_t"))])
+					back_monotonic = false
+				back_frac = fr
+				var c: Vector3 = (line.get("_cam") as Camera3D).global_position
+				if phase_frame > 1:
+					max_cam_step = maxf(max_cam_step, c.distance_to(prev_cam))
+				prev_cam = c
 			if line.get("_state") == "idle":
+				_check("the car ran back along the same track", off_track < 0.5 and kinds_seen.has(TransitTrack.Kind.FUNNEL) and kinds_seen.has(TransitTrack.Kind.TUNNEL), "max %.2f m off" % off_track)
+				_check("coming back it only moves toward the hall", back_monotonic)
+				_check("window view never jumps on the way back", max_cam_step < 25.0, "max %.1f m per tick" % max_cam_step)
 				_check("back at the hall in the hall car", line.hall_car.contains(w.global_position) and line.hall_car.visible)
 				_next()
 			elif phase_frame > 60 * 40:
@@ -109,6 +136,17 @@ func _physics_process(_delta: float) -> bool:
 				_check("walk off onto the hall platform", _floor_gap() < 3.0 and not line.hall_car.contains(w.global_position), "%.2f m" % _floor_gap())
 				return _finish()
 	return false
+
+
+func _watch_track() -> void:
+	var t: TransitTrack = line.track
+	var d := t.distance_at(float(line.get("_t")), bool(line.get("_to_promenade")))
+	kinds_seen[t.kind_at(d)] = true
+	var local := line.drum.global_transform.affine_inverse() * line.run_car.global_position
+	if float(line.get("_t")) < TransitLine.RIDE_S:
+		off_track = maxf(off_track, local.distance_to(t.sample(d)))
+	if not line.run_car.visible:
+		off_track = INF
 
 
 func _floor_gap() -> float:

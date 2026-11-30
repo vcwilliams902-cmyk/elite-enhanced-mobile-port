@@ -24,6 +24,13 @@ uniform sampler2D cover_tex : filter_nearest, repeat_disable;
 // How wooded each terrain cell is, 0 to 1. Smoothed across cells, so a wood has a drawn edge and not a grid of squares.
 uniform sampler2D wood_tex : filter_linear, repeat_enable, hint_default_black;
 uniform bool has_cover = false;
+// 2000s Dreamcast/PS2 photo-sourced tiled terrain textures (Screaming Brain Studios)
+uniform sampler2D tex_grass : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_upland : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_sand : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_rock : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_wood : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool has_photo_tex = false;
 
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -55,26 +62,64 @@ vec3 lin(vec3 c) {
 	return pow(c, vec3(2.2));
 }
 
-vec3 wild_colour(float h, float slope, vec3 P) {
-	// Edges wander by a few metres, so the bands look painted rather than contoured
-	float wob = (value_noise3(P / 55.0) - 0.5) * 14.0;
+vec3 sample_dual(sampler2D t, vec2 uv_near, vec2 uv_far, float dist_t) {
+	vec3 a = texture(t, uv_near).rgb;
+	vec3 b = texture(t, uv_far).rgb;
+	return mix(a * 0.65 + b * 0.35, b, dist_t);
+}
+
+vec3 wild_colour(float h, float slope, vec3 P, vec2 uv_near, vec2 uv_far, float dist_t) {
+	// Painterly multi-scale fBm + 2000s photo-sourced tiled terrain textures (FFXI / Sonic Adventure look)
+	float n_big = value_noise3(P / 140.0);
+	float n_med = value_noise3(P / 42.0);
+	float n_sml = value_noise3(P / 14.0);
+	float wob = (n_med - 0.5) * 16.0 + (n_big - 0.5) * 10.0;
 	float hh = h + wob;
 	vec3 band;
 	if (hh < sea_m - 12.0) {
-		band = lin(vec3(0.08, 0.34, 0.48));
-	} else if (hh < sea_m + 10.0) {
-		band = lin(vec3(0.92, 0.85, 0.68));
-	} else if (hh < sea_m + 75.0) {
-		band = lin(vec3(0.28, 0.55, 0.30));
-	} else if (hh < sea_m + 165.0) {
-		band = lin(vec3(0.48, 0.54, 0.34));
+		band = lin(vec3(0.06, 0.32, 0.50));
+	} else if (hh < sea_m + 11.0) {
+		// Warm sunlit coastal sand (Valkurm Dunes feel)
+		band = mix(lin(vec3(0.95, 0.88, 0.70)), lin(vec3(0.86, 0.76, 0.56)), n_sml);
+		if (has_photo_tex) {
+			vec3 st = sample_dual(tex_sand, uv_near * 1.4, uv_far * 1.4, dist_t);
+			band = mix(band, st * vec3(1.12, 1.04, 0.90), 0.58);
+		}
+	} else if (hh < sea_m + 78.0) {
+		// Lush emerald-to-meadow coastal grass
+		band = mix(lin(vec3(0.20, 0.54, 0.28)), lin(vec3(0.36, 0.64, 0.28)), smoothstep(0.28, 0.74, n_big * 0.65 + n_med * 0.35));
+		if (has_photo_tex) {
+			vec3 gt = sample_dual(tex_grass, uv_near, uv_far, dist_t);
+			band = mix(band, gt * vec3(1.05, 1.18, 0.95), 0.62);
+		} else {
+			band *= mix(0.90, 1.09, smoothstep(0.30, 0.72, n_sml));
+		}
+	} else if (hh < sea_m + 168.0) {
+		// Sunlit upland plateau hills (La Theine Plateau feel)
+		band = mix(lin(vec3(0.34, 0.52, 0.26)), lin(vec3(0.56, 0.58, 0.32)), smoothstep(0.25, 0.75, n_big));
+		if (has_photo_tex) {
+			vec3 ut = sample_dual(tex_upland, uv_near, uv_far, dist_t);
+			band = mix(band, ut * vec3(1.08, 1.10, 0.92), 0.62);
+		} else {
+			band *= mix(0.88, 1.10, n_sml);
+		}
 	} else {
-		band = lin(vec3(0.62, 0.54, 0.44));
+		// High alpine limestone & rocky ridge
+		band = mix(lin(vec3(0.56, 0.50, 0.42)), lin(vec3(0.74, 0.68, 0.58)), smoothstep(0.3, 0.75, n_med));
+		if (has_photo_tex) {
+			vec3 rt = sample_dual(tex_rock, uv_near, uv_far, dist_t);
+			band = mix(band, rt * vec3(1.10, 1.04, 0.96), 0.68);
+		}
 	}
-	// Rock comes in over a range of slopes, not one cut. The mesh normal is flat per triangle, so the noise hides the
-	// triangle edges.
-	float rock_t = smoothstep(18.0, 24.0, slope + (value_noise3(P / 40.0 + 7.0) - 0.5) * 6.0);
-	return mix(band, lin(vec3(0.62, 0.54, 0.44)), rock_t);
+	// Striated cliff rock on steeper slopes
+	float strata = smoothstep(0.35, 0.65, fract(h * 0.065 + n_med * 0.6));
+	vec3 cliff_col = mix(lin(vec3(0.46, 0.40, 0.36)), lin(vec3(0.68, 0.60, 0.48)), strata);
+	if (has_photo_tex) {
+		vec3 rt = sample_dual(tex_rock, uv_near * 1.2, uv_far * 1.2, dist_t);
+		cliff_col = mix(cliff_col, rt * vec3(1.02, 0.95, 0.86), 0.70);
+	}
+	float rock_t = smoothstep(16.0, 24.0, slope + (n_med - 0.5) * 6.0);
+	return mix(band, cliff_col, rock_t);
 }
 
 vec3 crop_colour(int code, float shade, vec3 P) {
@@ -117,11 +162,21 @@ void fragment() {
 	vec3 P = local_pos;
 	vec3 col = COLOR.rgb;
 	float angle = atan(local_pos.y, local_pos.x);
+	vec3 view_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec3 world_pos = (MODEL_MATRIX * vec4(local_pos, 1.0)).xyz;
+	float cam_dist = distance(world_pos, view_pos);
+	float dist_t = smoothstep(260.0, 1800.0, cam_dist);
+	// Seamless cylindrical UVs (integer wraps round the circumference so there is never a seam at +/-PI)
+	float ring_circ = radius_m * 6.283185307;
+	float u_frac = angle / 6.283185307 + 0.5;
+	vec2 uv_near = vec2(u_frac * floor(ring_circ / 34.0 + 0.5), local_pos.z / 34.0);
+	vec2 uv_far = vec2(u_frac * floor(ring_circ / 130.0 + 0.5), local_pos.z / 130.0);
+
 	if (is_urban < 0.5) {
 		float h = radius_m - length(local_pos.xy);
 		vec3 outward = normalize(vec3(local_pos.xy, 0.0));
 		float slope = degrees(acos(clamp(abs(dot(normalize(local_normal), outward)), 0.0, 1.0)));
-		col = wild_colour(h, slope, P);
+		col = wild_colour(h, slope, P, uv_near, uv_far, dist_t);
 		if (has_cover) {
 			ivec2 sz = textureSize(cover_tex, 0);
 			float u01 = fract(angle / 6.283185307 + 1.0);
@@ -144,6 +199,18 @@ void fragment() {
 			}
 			if (code != 0 && h >= sea_m - 4.0) {
 				col = crop_colour(code, shade / 255.0, P);
+				if (has_photo_tex) {
+					if (code == 6) {
+						vec3 wt = sample_dual(tex_wood, uv_near * 1.4, uv_far * 1.4, dist_t);
+						col = mix(col, wt * vec3(0.85, 1.05, 0.85), 0.55);
+					} else if (code == 5) {
+						vec3 gt = sample_dual(tex_grass, uv_near * 1.2, uv_far * 1.2, dist_t);
+						col = mix(col, gt * vec3(1.05, 1.15, 0.92), 0.55);
+					} else {
+						vec3 ft = sample_dual(tex_upland, uv_near * 1.2, uv_far * 1.2, dist_t);
+						col *= mix(vec3(1.0), ft * 1.45, 0.42);
+					}
+				}
 			}
 			// Hedges: thin lines on the field edges, a little wider in the texel's own frame than a metre would be
 			float fx = fract(tx);
@@ -155,11 +222,11 @@ void fragment() {
 				col = mix(col, hedge_col, 0.85);
 			}
 		}
+	} else if (has_photo_tex) {
+		vec3 gt = sample_dual(tex_grass, uv_near * 1.5, uv_far * 1.5, dist_t);
+		col = mix(col, gt * vec3(1.05, 1.18, 0.94), 0.52);
 	}
 
-	vec3 view_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	vec3 world_pos = (MODEL_MATRIX * vec4(local_pos, 1.0)).xyz;
-	float cam_dist = distance(world_pos, view_pos);
 	float near_fade = 1.0 - smoothstep(220.0, 520.0, cam_dist);
 
 	if (near_fade > 0.01) {
@@ -193,27 +260,39 @@ void fragment() {
 		}
 	}
 
-	// Far stipple across natural hills for painter's-dab texture from high altitude.
+	// Far painterly brush-dab texture across natural hills
 	float stipple_fade = smoothstep(450.0, 1100.0, cam_dist);
 	if (is_urban < 0.5 && stipple_fade > 0.01) {
-		float h = hash3(ivec3(floor(P / 6.0)));
-		vec3 dab = h < 0.24 ? col * 0.78 : (h > 0.82 ? col * 1.14 : col);
-		col = mix(col, dab, stipple_fade * 0.75);
+		float h_dab = value_noise3(P / 18.0);
+		vec3 dab = mix(col * 0.86, col * 1.12, smoothstep(0.28, 0.72, h_dab));
+		col = mix(col, dab, stipple_fade * 0.55);
 	}
 
+	// Dreamcast / anime aerial perspective: subtle cerulean depth shift at long range without washing out lush land
+	float haze_t = smoothstep(2600.0, 14500.0, cam_dist);
+	vec3 day_haze = lin(vec3(0.32, 0.64, 0.92));
+	vec3 night_haze = lin(vec3(0.04, 0.08, 0.22));
+	vec3 haze_col = mix(day_haze, night_haze, night);
+
 	vec3 night_tint = vec3(0.05, 0.08, 0.20);
-	ALBEDO = mix(col, col * 0.25 + night_tint * 0.5, night * 0.8);
+	vec3 final_albedo = mix(col, col * 0.25 + night_tint * 0.5, night * 0.8);
+	ALBEDO = mix(final_albedo, haze_col, haze_t * 0.26);
+	EMISSION = haze_col * (haze_t * 0.06 * (1.0 - night * 0.7));
 	ROUGHNESS = 1.0;
 }
 
-// Hard 2-tone Nagai light band + subtle radial spine fill + cobalt shadow tint.
+// Crisp 3-tone Dreamcast anime cel-shading (warm golden key, clean midtone, cobalt shadow bounce + ridge rim).
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float dir_band = smoothstep(-0.10, 0.30, nl);
+	float mid_band = smoothstep(-0.14, 0.18, nl);
+	float key_band = smoothstep(0.42, 0.62, nl);
 	vec3 radial_axis = normalize(-vec3(local_pos.x, local_pos.y, 0.0));
-	float radial_band = smoothstep(-0.10, 0.25, dot(normalize(local_normal), radial_axis)) * 0.35;
-	float direct = dir_band * ATTENUATION;
+	float radial_band = smoothstep(-0.10, 0.30, dot(normalize(local_normal), radial_axis)) * 0.38;
+	float direct = mid_band * ATTENUATION;
 	float lit_factor = clamp(direct + radial_band * cylinder_radial_light * (1.0 - direct) * (1.0 - night), 0.0, 1.0);
-	vec3 shaded = mix(shadow_tint * 0.50, vec3(1.0), lit_factor);
+	vec3 shadow_col = shadow_tint * 0.52;
+	vec3 mid_col = vec3(0.96, 0.97, 0.99);
+	vec3 sun_hi = vec3(1.10, 1.06, 0.96);
+	vec3 shaded = mix(shadow_col, mix(mid_col, sun_hi, key_band * ATTENUATION), lit_factor);
 	DIFFUSE_LIGHT += (LIGHT_COLOR / PI) * shaded * sun_strength;
 }

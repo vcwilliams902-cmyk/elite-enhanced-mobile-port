@@ -152,6 +152,96 @@ static func _add_bldg_box(
 	_push_bldg_quad(st, t0, t1, t2, t3, roof_uv, roof_uv, roof_uv, roof_uv, uv2, col_r)
 
 
+## Real PS2-era 3D pitched-roof house: deep terrain-hugging stone plinth, brick/stucco walls, overhanging gable roof,
+## and occasional chimney — replaces bare flat-topped boxes on hillsides and suburbs.
+static func _add_pitched_house(
+	st: SurfaceTool,
+	radius_m: float,
+	u0: float, u1: float,
+	z0_m: float, z1_m: float,
+	h0_m: float, h1_m: float,
+	bldg_id: float,
+	wall_col_srgb: Color,
+	roof_col_srgb: Color
+) -> void:
+	# Deep foundation plinth sunk 3.8 m below nominal ground height so hillside corners never float
+	var found_h0 := h0_m - 3.8
+	var found_h1 := h0_m + 0.55
+	var f_du := 0.25 / maxf(100.0, radius_m - h0_m)
+	_add_bldg_box(st, radius_m, u0 - f_du, u1 + f_du, z0_m - 0.25, z1_m + 0.25, found_h0, found_h1, 6.0, bldg_id, HVAC_SLATE, HVAC_SLATE)
+	# Main house walls (kind = 0.0 -> brick/stucco texture + residential windows)
+	_add_bldg_box(st, radius_m, u0, u1, z0_m, z1_m, found_h1 - 0.1, h1_m, 0.0, bldg_id, wall_col_srgb, roof_col_srgb)
+
+	# Overhanging pitched gable roof (ridge runs along Z or U depending on building hash)
+	var eave_m := 0.65
+	var eave_du := eave_m / maxf(100.0, radius_m - h1_m)
+	var ru0 := u0 - eave_du
+	var ru1 := u1 + eave_du
+	var rz0 := z0_m - eave_m
+	var rz1 := z1_m + eave_m
+	var ridge_h := h1_m + lerpf(2.2, 3.6, fposmod(bldg_id * 17.3, 1.0))
+	var col_w := Color(wall_col_srgb.r, wall_col_srgb.g, wall_col_srgb.b, bldg_id)
+	var col_r := Color(roof_col_srgb.r, roof_col_srgb.g, roof_col_srgb.b, bldg_id)
+	var uv2_r := Vector2(0.0, maxf(1.0, ridge_h - h0_m))
+	var uv2_g := Vector2(6.0, maxf(1.0, ridge_h - h0_m))  # solid gable end triangles
+	var roof_uv := Vector2(0.0, -1.0)
+
+	var c0 := _map_cyl_m(radius_m, ru0, rz0, h1_m - 0.15)
+	var c1 := _map_cyl_m(radius_m, ru1, rz0, h1_m - 0.15)
+	var c2 := _map_cyl_m(radius_m, ru1, rz1, h1_m - 0.15)
+	var c3 := _map_cyl_m(radius_m, ru0, rz1, h1_m - 0.15)
+
+	if fposmod(bldg_id * 7.1, 1.0) < 0.5:
+		# Ridge along Z (centered in U)
+		var um := 0.5 * (u0 + u1)
+		var r0 := _map_cyl_m(radius_m, um, rz0, ridge_h)
+		var r1 := _map_cyl_m(radius_m, um, rz1, ridge_h)
+		_push_bldg_quad(st, c0, r0, r1, c3, roof_uv, roof_uv, roof_uv, roof_uv, uv2_r, col_r)
+		_push_bldg_quad(st, r0, c1, c2, r1, roof_uv, roof_uv, roof_uv, roof_uv, uv2_r, col_r)
+		# Gable end triangles
+		var w0 := _map_cyl_m(radius_m, u0, z0_m, h1_m)
+		var w1 := _map_cyl_m(radius_m, u1, z0_m, h1_m)
+		var w2 := _map_cyl_m(radius_m, u1, z1_m, h1_m)
+		var w3 := _map_cyl_m(radius_m, u0, z1_m, h1_m)
+		var gr0 := _map_cyl_m(radius_m, um, z0_m, ridge_h)
+		var gr1 := _map_cyl_m(radius_m, um, z1_m, ridge_h)
+		_push_bldg_tri(st, w0, w1, gr0, Vector2.ZERO, Vector2.RIGHT, Vector2.UP, uv2_g, col_w)
+		_push_bldg_tri(st, w2, w3, gr1, Vector2.ZERO, Vector2.RIGHT, Vector2.UP, uv2_g, col_w)
+	else:
+		# Ridge along U (centered in Z)
+		var zm := 0.5 * (z0_m + z1_m)
+		var r0 := _map_cyl_m(radius_m, ru0, zm, ridge_h)
+		var r1 := _map_cyl_m(radius_m, ru1, zm, ridge_h)
+		_push_bldg_quad(st, c0, c1, r1, r0, roof_uv, roof_uv, roof_uv, roof_uv, uv2_r, col_r)
+		_push_bldg_quad(st, r0, r1, c2, c3, roof_uv, roof_uv, roof_uv, roof_uv, uv2_r, col_r)
+		var w0 := _map_cyl_m(radius_m, u0, z0_m, h1_m)
+		var w1 := _map_cyl_m(radius_m, u1, z0_m, h1_m)
+		var w2 := _map_cyl_m(radius_m, u1, z1_m, h1_m)
+		var w3 := _map_cyl_m(radius_m, u0, z1_m, h1_m)
+		var gr0 := _map_cyl_m(radius_m, u0, zm, ridge_h)
+		var gr1 := _map_cyl_m(radius_m, u1, zm, ridge_h)
+		_push_bldg_tri(st, w3, w0, gr0, Vector2.ZERO, Vector2.RIGHT, Vector2.UP, uv2_g, col_w)
+		_push_bldg_tri(st, w1, w2, gr1, Vector2.ZERO, Vector2.RIGHT, Vector2.UP, uv2_g, col_w)
+
+	# Chimney / rooftop vent stack on half the houses
+	if fposmod(bldg_id * 13.7, 1.0) < 0.5:
+		var cu := lerpf(u0, u1, 0.28)
+		var cz := lerpf(z0_m, z1_m, 0.32)
+		var cdu := 0.45 / maxf(100.0, radius_m - ridge_h)
+		_add_bldg_box(st, radius_m, cu - cdu, cu + cdu, cz - 0.45, cz + 0.45, h1_m, ridge_h + 0.85, 6.0, bldg_id, HVAC_SLATE, HVAC_DARK)
+	# 2000s summer tropical resort awning / covered veranda on sunny villas
+	if fposmod(bldg_id * 23.1, 1.0) < 0.65:
+		var aw_cols := [
+			Color(0.95, 0.44, 0.32),  # tropical coral
+			Color(0.14, 0.78, 0.80),  # lagoon turquoise
+			Color(0.98, 0.76, 0.22),  # summer amber
+			Color(0.18, 0.48, 0.88),  # resort cobalt
+		]
+		var aw_c: Color = aw_cols[int(bldg_id * 40.0) % aw_cols.size()]
+		var aw_h := minf(h1_m - 0.6, found_h1 + 2.8)
+		_add_bldg_box(st, radius_m, u0 + f_du, u1 - f_du, z0_m - 1.45, z0_m + 0.1, aw_h, aw_h + 0.38, 6.0, bldg_id, aw_c, aw_c)
+
+
 static func _add_chamfered_bldg(
 	st: SurfaceTool,
 	radius_m: float,
@@ -743,7 +833,8 @@ static func build(
 	prom_u_half: float,
 	prom_z_half: float,
 	heightmap: StationHeightmap,
-	rail_corridor: PackedVector2Array = PackedVector2Array()
+	rail_corridor: PackedVector2Array = PackedVector2Array(),
+	style: int = StationTheme.Style.FRUTIGER_TOKYO
 ) -> void:
 	var radius_m := radius * scale_factor
 	var st_road := SurfaceTool.new()
@@ -789,25 +880,61 @@ static func build(
 			mound_xforms.append(tree_xf)
 			mound_customs.append(Color(tree_data[t + 6], tree_data[t + 7], 0.0, 0.0))
 
-	# Suburbs: low houses on the wild land round the towns, with their own walls and roofs (visual only, so they stay
-	# under the flight box height, see FLIGHT_BOX_MIN_M)
+	# Suburbs: real pitched-roof PS2 houses seated solidly into rolling hills, with yard tree clusters
 	var house_data: PackedFloat32Array = cover.houses
 	for k: int in cover.house_count():
 		var hh: int = k * StationCover.HOUSE_STRIDE
 		var hp: int = int(house_data[hh + 7])
-		_add_bldg_box(
+		var hu0: float = house_data[hh]
+		var hu1: float = house_data[hh + 1]
+		var hz0: float = house_data[hh + 2]
+		var hz1: float = house_data[hh + 3]
+		var h_base: float = house_data[hh + 4]
+		var h_wall: float = house_data[hh + 5]
+		var hid: float = house_data[hh + 6]
+		_add_pitched_house(
 			st_bldg, radius_m,
-			house_data[hh], house_data[hh + 1], house_data[hh + 2], house_data[hh + 3],
-			house_data[hh + 4] - 0.8, house_data[hh + 4] + house_data[hh + 5],
-			0.0, house_data[hh + 6],
+			hu0, hu1, hz0, hz1,
+			h_base, h_base + h_wall,
+			hid,
 			StationCover.HOUSE_PALETTE_WALL[hp], StationCover.HOUSE_PALETTE_ROOF[hp]
 		)
+		# Add tropical palm trees & garden mounds beside suburban villas so villages feel lush and coastal
+		if fposmod(hid * 11.3, 1.0) < 0.82:
+			var tu := hu1 + (hu1 - hu0) * 0.45
+			var tz := lerpf(hz0, hz1, fposmod(hid * 5.7, 1.0))
+			var th := heightmap.height_at(tu, tz)
+			if th >= heightmap.water_at(tu, tz) + 2.0:
+				var s_rel := NagaiTerrain.wrap_u_diff(tu, prom_u) * (radius_m - th)
+				if not _corridor_hits_point(rail_corridor, s_rel, tz - prom_z * scale_factor, RAIL_PALM_CLEAR_M):
+					if fposmod(hid * 29.3, 1.0) < 0.58:
+						palm_xforms.append(_instance_xform(radius_m, tu, tz, th, lerpf(1.0, 1.65, fposmod(hid * 19.1, 1.0)), hid * TAU))
+						palm_customs.append(Color(float(int(hid * 9.0) % 3), hid, 0.0, 0.0))
+					else:
+						mound_xforms.append(_instance_xform(radius_m, tu, tz, th, lerpf(1.2, 2.2, fposmod(hid * 19.1, 1.0)), hid * TAU))
+						mound_customs.append(Color(float(int(hid * 9.0) % 3), hid, 0.0, 0.0))
+
+	# 2000s Summer Tropical coastal palm groves along golden beaches & boardwalk piers into the turquoise bay
+	_scatter_tropical_coast_palms(heightmap, radius_m, prom_u, prom_z * scale_factor, rail_corridor, palm_xforms, palm_customs, rng)
+	_build_tropical_marina_piers(st_bldg, city_halos, heightmap, radius_m, prom_u, prom_z * scale_factor, rail_corridor, rng)
 
 	# Tokyo-Tower-style orange & white beacon spire landmark overlooking Promenade Bay
 	_build_tokyo_spire(st_bldg, city_halos, radius_m, prom_u + 0.085, (prom_z - 3.6) * scale_factor, 1.60 * scale_factor)
 
-	# Build each Nagai urban district
-	for d in districts:
+	# Style-specific iconic landmarks & urban generation:
+	#   FRUTIGER_TOKYO  : Organic coastal skyline (sleek octagonal/rounded glass towers along the water,
+	#                     Don Davis suspension bridge across the bay, inland left as forest & farmland)
+	#   COMMERCIAL_NEON : NYC-style rotated street grids, dense Manhattan stepped towers & glowing holo-ad billboards
+	var is_frutiger := (style == StationTheme.Style.FRUTIGER_TOKYO)
+	var is_commercial := (style == StationTheme.Style.COMMERCIAL_NEON)
+	if is_frutiger:
+		_build_suspension_bridge(st_bldg, city_halos, heightmap, radius_m, prom_u, prom_z * scale_factor)
+		_build_frutiger_coastal_skyline(st_bldg, city_halos, heightmap, radius_m, prom_u, prom_z * scale_factor, rail_corridor, palm_xforms, palm_customs, rng)
+	elif is_commercial:
+		_build_commercial_nyc_grid(st_bldg, st_road, st_line, city_halos, parent, heightmap, radius_m, districts, prom_u, prom_z * scale_factor, rail_corridor, rng)
+
+	# Build each urban district (skipped for FRUTIGER_TOKYO inland squares & COMMERCIAL_NEON which uses rotated NYC grids)
+	for d in ([] if (is_frutiger or is_commercial) else districts):
 		var cu := float(d["u"])
 		var cz_m := float(d["z"]) * scale_factor
 		var u_half := float(d["u_half"])
@@ -1073,13 +1200,13 @@ static func build(
 						if rng.randf() < 0.45:
 							_add_water_tower_and_comms(st_lot, radius_m, 0.5 * (lu0 + lu1), 0.5 * (lz0 + lz1), b_h + bh + 1.5, bid, rng)
 					else:
-						# Suburban house + Nagai turquoise swimming pool + garden mounds
+						# Suburban pitched-roof house + Nagai turquoise swimming pool + garden mounds
 						var hx0 := lu0 + (lu1 - lu0) * 0.12
 						var hx1 := lu0 + (lu1 - lu0) * 0.56
 						var hz0 := lz0 + (lz1 - lz0) * 0.12
 						var hz1 := lz0 + (lz1 - lz0) * 0.60
 						var bh := float(rng.randi_range(1, 2)) * STOREY_M
-						_add_bldg_box(st_lot, radius_m, hx0, hx1, hz0, hz1, b_h - 2.0, b_h + bh, 0.0, bid, wall_c, trim_c)
+						_add_pitched_house(st_lot, radius_m, hx0, hx1, hz0, hz1, b_h, b_h + bh, bid, wall_c, trim_c)
 						# Turquoise pool in yard
 						var px0 := lu0 + (lu1 - lu0) * 0.62
 						var px1 := lu0 + (lu1 - lu0) * 0.92
@@ -1117,6 +1244,7 @@ static func build(
 	var lawn_mat := ShaderMaterial.new()
 	lawn_mat.shader = load("res://shaders/nagai_ground.gdshader")
 	lawn_mat.set_shader_parameter("radius_m", radius_m)
+	NagaiTerrain.apply_photo_textures(lawn_mat)
 	var lawn_mi := MeshInstance3D.new()
 	lawn_mi.name = "NagaiTerraces"
 	lawn_mi.mesh = st_lawn.commit()
@@ -1125,9 +1253,26 @@ static func build(
 	if lawn_mi.mesh.get_surface_count() > 0:
 		lawn_mi.create_trimesh_collision()
 
-	# Commit Nagai Buildings mesh
+	# Commit Nagai Buildings mesh with 2000s Screaming Brain photo-sourced masonry/concrete/roof textures
 	var bldg_mat := ShaderMaterial.new()
 	bldg_mat.shader = load("res://shaders/nagai_building.gdshader")
+	const SBS_BASE := "res://assets/textures/SBS Textures/"
+	var bldg_tex := {
+		"tex_brick": SBS_BASE + "SBS - Tiny Texture Pack - 256x256/256x256/Bricks/Bricks_05-256x256.png",
+		"tex_wall": SBS_BASE + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Concrete/Photoreal_Concrete_03-512x512.png",
+		"tex_roof_tile": SBS_BASE + "SBS - Tiny Texture Pack - 256x256/256x256/Roofs/Roofs_05-256x256.png",
+		"tex_roof_flat": SBS_BASE + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Concrete/Photoreal_Concrete_07-512x512.png",
+	}
+	var bldg_tex_ok := true
+	for tk: String in bldg_tex.keys():
+		var tp: String = bldg_tex[tk]
+		if ResourceLoader.exists(tp):
+			bldg_mat.set_shader_parameter(tk, load(tp))
+		else:
+			bldg_tex_ok = false
+	bldg_mat.set_shader_parameter("has_photo_tex", bldg_tex_ok)
+	if is_commercial:
+		bldg_mat.set_shader_parameter("night", 0.58)
 	var bldg_mi := MeshInstance3D.new()
 	bldg_mi.name = "NagaiCityBuildings"
 	bldg_mi.mesh = st_bldg.commit()
@@ -1190,6 +1335,407 @@ static func build(
 	# Animated hover-traffic on the 96m Starport Ring Road & Axial Shuto Expressway
 	var traffic := NagaiTraffic.create(radius_m, prom_u, prom_z * scale_factor, scale_factor, seed_val, roads)
 	parent.add_child(traffic)
+
+
+## Scatter lush 2000s summer tropical palm groves along golden beaches & coastal headlands (clearing the rail line).
+static func _scatter_tropical_coast_palms(
+	hm: StationHeightmap,
+	radius_m: float,
+	prom_u: float,
+	prom_z_m: float,
+	rail_corridor: PackedVector2Array,
+	palm_xforms: Array[Transform3D],
+	palm_customs: Array[Color],
+	rng: RandomNumberGenerator
+) -> void:
+	var sea := StationHeightmap.SEA_M
+	# Sample coastal cells along the cylinder, denser near Promenade Bay & the rail viaduct shore
+	for j in range(12, StationHeightmap.Z_SEGS - 12, 2):
+		var z := hm.z_at(j)
+		var near_prom := absf(z - prom_z_m) < 4200.0
+		var u_step := 2 if near_prom else 4
+		for i in range(0, StationHeightmap.U_SEGS, u_step):
+			var u := hm.u_at(i)
+			var h := hm.height_at(u, z)
+			if h < sea + 1.8 or h > sea + 22.0:
+				continue
+			# Require nearby sea so palms cluster naturally on beaches & coves
+			var near_sea := (
+				hm.height_at(u + 0.014, z) < sea + 0.5
+				or hm.height_at(u - 0.014, z) < sea + 0.5
+				or hm.height_at(u, z + 75.0) < sea + 0.5
+				or hm.height_at(u, z - 75.0) < sea + 0.5
+			)
+			if not near_sea:
+				continue
+			var count := rng.randi_range(2, 4) if near_prom else rng.randi_range(1, 2)
+			for _c in count:
+				var pu := u + rng.randf_range(-0.006, 0.006)
+				var pz := z + rng.randf_range(-28.0, 28.0)
+				var ph := hm.height_at(pu, pz)
+				if ph < sea + 1.2 or ph > sea + 26.0:
+					continue
+				var s_rel := NagaiTerrain.wrap_u_diff(pu, prom_u) * (radius_m - ph)
+				if _corridor_hits_point(rail_corridor, s_rel, pz - prom_z_m, RAIL_PALM_CLEAR_M + 4.0):
+					continue
+				palm_xforms.append(_instance_xform(radius_m, pu, pz, ph, rng.randf_range(1.15, 1.95), rng.randf() * TAU))
+				palm_customs.append(Color(float(rng.randi_range(0, 2)), rng.randf(), 0.0, 0.0))
+
+
+## Build sunny tropical boardwalk piers & resort cabanas jutting out into the turquoise bay near Promenade Bay.
+static func _build_tropical_marina_piers(
+	st_bldg: SurfaceTool,
+	city_halos: Array[Dictionary],
+	hm: StationHeightmap,
+	radius_m: float,
+	prom_u: float,
+	prom_z_m: float,
+	rail_corridor: PackedVector2Array,
+	rng: RandomNumberGenerator
+) -> void:
+	var sea := StationHeightmap.SEA_M
+	var wood_deck := Color(0.76, 0.60, 0.40)
+	var piling_col := Color(0.36, 0.30, 0.24)
+	var cabana_cols := [Color(0.96, 0.46, 0.34), Color(0.16, 0.80, 0.82), Color(0.98, 0.78, 0.24)]
+	var placed := 0
+	for k in range(18):
+		if placed >= 4:
+			break
+		var u := prom_u + rng.randf_range(-0.22, 0.22)
+		var z := prom_z_m + rng.randf_range(-1600.0, 2600.0)
+		var h0 := hm.height_at(u, z)
+		if h0 < sea + 1.0 or h0 > sea + 12.0:
+			continue
+		# Find a sea direction (+Z or -Z) where water opens up
+		var dir_z := 1.0 if hm.height_at(u, z + 110.0) < sea - 2.0 else (-1.0 if hm.height_at(u, z - 110.0) < sea - 2.0 else 0.0)
+		if dir_z == 0.0:
+			continue
+		var s_rel := NagaiTerrain.wrap_u_diff(u, prom_u) * (radius_m - sea)
+		if _corridor_hits_point(rail_corridor, s_rel, z - prom_z_m, 45.0):
+			continue
+		var pier_len := 72.0
+		var z_a := z if dir_z > 0.0 else z - pier_len
+		var z_b := z + pier_len if dir_z > 0.0 else z
+		var hw_u := 5.5 / (radius_m - sea)
+		var deck_h := sea + 3.2
+		# Main boardwalk deck + pilings
+		_add_bldg_box(st_bldg, radius_m, u - hw_u, u + hw_u, z_a, z_b, deck_h - 0.8, deck_h, 6.0, 0.33 + float(placed) * 0.1, wood_deck, wood_deck)
+		for p_i in range(5):
+			var pz := lerpf(z_a + 6.0, z_b - 6.0, float(p_i) / 4.0)
+			for side_s: float in [-1.0, 1.0]:
+				var pu := u + side_s * hw_u * 0.82
+				var pdu := 0.55 / (radius_m - sea)
+				_add_bldg_box(st_bldg, radius_m, pu - pdu, pu + pdu, pz - 0.55, pz + 0.55, sea - 14.0, deck_h - 0.6, 6.0, 0.4, piling_col, piling_col)
+		# End pavilion cabana + warm resort lantern halo
+		var z_end := z_b - 8.0 if dir_z > 0.0 else z_a + 8.0
+		var cdu := 4.8 / (radius_m - deck_h)
+		var cab_c: Color = cabana_cols[placed % cabana_cols.size()]
+		_add_bldg_box(st_bldg, radius_m, u - cdu, u + cdu, z_end - 5.0, z_end + 5.0, deck_h, deck_h + 3.6, 2.0, 0.5 + float(placed) * 0.1, NAGAI_WHITE, cab_c)
+		_add_bldg_box(st_bldg, radius_m, u - cdu * 1.18, u + cdu * 1.18, z_end - 6.0, z_end + 6.0, deck_h + 3.5, deck_h + 4.3, 6.0, 0.5, cab_c, cab_c)
+		city_halos.append({
+			"pos": _map_cyl_m(radius_m, u, z_end, deck_h + 5.6),
+			"size": 9.0,
+			"color": Color(1.0, 0.82, 0.42, 0.88),
+			"pulse_speed": 1.1,
+			"phase": float(placed) * 1.4,
+		})
+		placed += 1
+
+
+## Don Davis O'Neill Cylinder Suspension Bridge spanning the turquoise bay near Promenade Bay.
+static func _build_suspension_bridge(
+	st_bldg: SurfaceTool,
+	city_halos: Array[Dictionary],
+	hm: StationHeightmap,
+	radius_m: float,
+	prom_u: float,
+	prom_z_m: float
+) -> void:
+	var sea := StationHeightmap.SEA_M
+	# Span across the bay spinward/fore of Promenade Bay
+	var z_br := prom_z_m + 950.0
+	var u_a := prom_u - 0.14
+	var u_b := prom_u + 0.18
+	var deck_h := sea + 52.0
+	var span_segs := 28
+	var deck_hw := 9.0
+	var white_col := Color(0.94, 0.96, 0.98)
+	var cable_col := Color(0.24, 0.56, 0.88)
+	var road_col := Color(0.24, 0.27, 0.32)
+	# Bridge deck ribbon across the bay
+	for i in range(span_segs):
+		var ua := lerpf(u_a, u_b, float(i) / float(span_segs))
+		var ub := lerpf(u_a, u_b, float(i + 1) / float(span_segs))
+		var arch := sin(float(i) / float(span_segs) * PI) * 14.0
+		_add_bldg_box(st_bldg, radius_m, ua, ub, z_br - deck_hw, z_br + deck_hw, deck_h + arch - 2.6, deck_h + arch, 6.0, 0.77, white_col, road_col)
+	# Twin soaring H-pylon suspension towers + sweeping parabolic main cables + vertical suspenders
+	var u_t1 := lerpf(u_a, u_b, 0.28)
+	var u_t2 := lerpf(u_a, u_b, 0.72)
+	var tower_top := deck_h + 155.0
+	var leg_du := 3.2 / (radius_m - deck_h)
+	for ut: float in [u_t1, u_t2]:
+		for sz: float in [-11.5, 11.5]:
+			_add_bldg_box(st_bldg, radius_m, ut - leg_du, ut + leg_du, z_br + sz - 2.8, z_br + sz + 2.8, sea - 18.0, tower_top, 6.0, 0.78, white_col, white_col)
+		for ch: float in [deck_h + 48.0, deck_h + 102.0, tower_top - 6.0]:
+			_add_bldg_box(st_bldg, radius_m, ut - leg_du * 0.85, ut + leg_du * 0.85, z_br - 11.5, z_br + 11.5, ch - 3.5, ch + 3.5, 6.0, 0.78, cable_col, white_col)
+		city_halos.append({
+			"pos": _map_cyl_m(radius_m, ut, z_br, tower_top + 6.0),
+			"size": 16.0,
+			"color": Color(1.0, 0.28, 0.20, 0.92),
+			"pulse_speed": 2.0,
+			"phase": ut * 5.0,
+		})
+	# Sweeping main cables + vertical suspender hangers
+	for i in range(span_segs):
+		var t0 := float(i) / float(span_segs)
+		var t1 := float(i + 1) / float(span_segs)
+		var ua := lerpf(u_a, u_b, t0)
+		var ub := lerpf(u_a, u_b, t1)
+		var sag := func(t: float) -> float:
+			if t < 0.28:
+				return lerpf(deck_h + 6.0, tower_top - 4.0, pow(t / 0.28, 1.35))
+			elif t > 0.72:
+				return lerpf(deck_h + 6.0, tower_top - 4.0, pow((1.0 - t) / 0.28, 1.35))
+			var mid := (t - 0.5) / 0.22
+			return lerpf(deck_h + 24.0, tower_top - 4.0, mid * mid)
+		var ha: float = sag.call(t0)
+		var hb: float = sag.call(t1)
+		var hm_c := 0.5 * (ha + hb)
+		for sz: float in [-10.5, 10.5]:
+			_add_bldg_box(st_bldg, radius_m, ua, ub, z_br + sz - 0.9, z_br + sz + 0.9, hm_c - 1.0, hm_c + 1.0, 6.0, 0.79, cable_col, cable_col)
+			if i % 2 == 1 and hm_c > deck_h + 16.0:
+				var sdu := 0.45 / (radius_m - deck_h)
+				_add_bldg_box(st_bldg, radius_m, ua - sdu, ua + sdu, z_br + sz - 0.45, z_br + sz + 0.45, deck_h + 8.0, ha, 6.0, 0.79, white_col, white_col)
+
+
+## FRUTIGER_TOKYO: Organic coastal skyline of sleek rounded/octagonal glass towers concentrated along the shorelines,
+## leaving the inland hills as natural forest, rivers, and farmland (no square inland city pads).
+static func _build_frutiger_coastal_skyline(
+	st_bldg: SurfaceTool,
+	city_halos: Array[Dictionary],
+	hm: StationHeightmap,
+	radius_m: float,
+	prom_u: float,
+	prom_z_m: float,
+	rail_corridor: PackedVector2Array,
+	palm_xforms: Array[Transform3D],
+	palm_customs: Array[Color],
+	rng: RandomNumberGenerator
+) -> void:
+	var sea := StationHeightmap.SEA_M
+	var aero_cols := [
+		Color(0.92, 0.96, 0.99),  # glossy aero white
+		Color(0.76, 0.91, 0.98),  # sky glass cyan
+		Color(0.84, 0.95, 0.92),  # seafoam glass
+		Color(0.96, 0.94, 0.88),  # sunlit pearl
+	]
+	var accent_cols := [
+		Color(0.14, 0.76, 0.92),  # Frutiger cyan
+		Color(0.16, 0.48, 0.88),  # cobalt
+		Color(0.20, 0.82, 0.66),  # emerald aqua
+		Color(1.0, 0.68, 0.24),   # warm gold
+	]
+	# Concentrate coastal clusters near Promenade Bay & scenic coves along the cylinder
+	var placed := 0
+	for j in range(16, StationHeightmap.Z_SEGS - 16, 3):
+		var z := hm.z_at(j)
+		var near_prom := absf(z - prom_z_m) < 5200.0
+		var u_step := 3 if near_prom else 5
+		for i in range(0, StationHeightmap.U_SEGS, u_step):
+			var u := hm.u_at(i)
+			var h := hm.height_at(u, z)
+			if h < sea + 2.5 or h > sea + 75.0:
+				continue
+			# Must be coastal (within ~260 m of the bay/sea) so the interior stays pure forest & farmland!
+			var coastal := (
+				hm.height_at(u + 0.068, z) < sea + 1.5
+				or hm.height_at(u - 0.068, z) < sea + 1.5
+				or hm.height_at(u, z + 260.0) < sea + 1.5
+				or hm.height_at(u, z - 260.0) < sea + 1.5
+			)
+			if not coastal:
+				continue
+			# Keep clear of Promenade Bay hub & the JET ORBITAL rail corridor
+			var du_p := NagaiTerrain.wrap_u_diff(u, prom_u) * (radius_m - h)
+			var dz_p := z - prom_z_m
+			if du_p * du_p + dz_p * dz_p < 190.0 * 190.0:
+				continue
+			if _corridor_hits_point(rail_corridor, du_p, dz_p, 48.0):
+				continue
+			if not near_prom and rng.randf() > 0.58:
+				continue
+
+			# Build a cluster of 3-5 sleek octagonal/rounded Frutiger Aero waterfront towers
+			var cluster_n := rng.randi_range(3, 5) if near_prom else rng.randi_range(2, 4)
+			for _c in cluster_n:
+				var tu := u + rng.randf_range(-0.018, 0.018)
+				var tz := z + rng.randf_range(-65.0, 65.0)
+				var th := hm.height_at(tu, tz)
+				if th < sea + 2.0 or th > sea + 80.0:
+					continue
+				var s_rel := NagaiTerrain.wrap_u_diff(tu, prom_u) * (radius_m - th)
+				if _corridor_hits_point(rail_corridor, s_rel, tz - prom_z_m, 42.0):
+					continue
+				var hw_m := rng.randf_range(14.0, 28.0)
+				var hz_m := rng.randf_range(14.0, 28.0)
+				var hw_u := hw_m / (radius_m - th)
+				var bh := rng.randf_range(48.0, 175.0) if near_prom else rng.randf_range(32.0, 110.0)
+				var bid := rng.randf()
+				var wc: Color = aero_cols[rng.randi() % aero_cols.size()]
+				var ac: Color = accent_cols[rng.randi() % accent_cols.size()]
+				# Deep seated podium + sleek octagonal glass tower (0.28 chamfer = rounded Frutiger Aero silhouette!)
+				_add_chamfered_bldg(st_bldg, radius_m, tu - hw_u, tu + hw_u, tz - hz_m, tz + hz_m,
+					th - 6.0, th + bh, 0.28, 3.0, bid, wc, ac)
+				# Stepped crown spire on taller waterfront towers
+				if bh > 62.0:
+					var cu := hw_u * 0.52
+					var cz := hz_m * 0.52
+					_add_chamfered_bldg(st_bldg, radius_m, tu - cu, tu + cu, tz - cz, tz + cz,
+						th + bh, th + bh + 22.0, 0.30, 3.0, bid, Color(0.95, 0.98, 1.0), ac)
+					var sdu := 0.9 / (radius_m - th - bh)
+					_add_bldg_box(st_bldg, radius_m, tu - sdu, tu + sdu, tz - 0.9, tz + 0.9,
+						th + bh + 22.0, th + bh + 44.0, 6.0, bid, Color(0.95, 0.98, 1.0), ac)
+					city_halos.append({
+						"pos": _map_cyl_m(radius_m, tu, tz, th + bh + 45.0),
+						"size": 10.0,
+						"color": Color(0.35, 0.92, 1.0, 0.85),
+						"pulse_speed": 1.6,
+						"phase": bid * TAU,
+					})
+				placed += 1
+
+
+## Rotated 3D building box on the cylinder surface (for NYC-style angled American city grids).
+static func _add_rot_bldg_box(
+	st: SurfaceTool,
+	radius_m: float,
+	u_c: float, z_c: float,
+	hw_m: float, hz_m: float,
+	rot_rad: float,
+	h0_m: float, h1_m: float,
+	kind: float,
+	bldg_id: float,
+	wall_col_srgb: Color,
+	roof_col_srgb: Color
+) -> void:
+	var r_base := radius_m - h0_m
+	var ca := cos(rot_rad)
+	var sa := sin(rot_rad)
+	var corners_2d := [
+		Vector2(-hw_m, -hz_m), Vector2(hw_m, -hz_m), Vector2(hw_m, hz_m), Vector2(-hw_m, hz_m)
+	]
+	var pts_b: Array[Vector3] = []
+	var pts_t: Array[Vector3] = []
+	for c: Vector2 in corners_2d:
+		var rx := c.x * ca - c.y * sa
+		var rz := c.x * sa + c.y * ca
+		var u_p := u_c + rx / r_base
+		var z_p := z_c + rz
+		pts_b.append(_map_cyl_m(radius_m, u_p, z_p, h0_m))
+		pts_t.append(_map_cyl_m(radius_m, u_p, z_p, h1_m))
+	var h_m := maxf(0.1, h1_m - h0_m)
+	var col_w := Color(wall_col_srgb.r, wall_col_srgb.g, wall_col_srgb.b, bldg_id)
+	var col_r := Color(roof_col_srgb.r, roof_col_srgb.g, roof_col_srgb.b, bldg_id)
+	var uv2 := Vector2(kind, h_m)
+	var roof_uv := Vector2(0.0, -1.0)
+	var widths := [hw_m * 2.0, hz_m * 2.0, hw_m * 2.0, hz_m * 2.0]
+	for idx in range(4):
+		var ni := (idx + 1) % 4
+		var w: float = widths[idx]
+		_push_bldg_quad(st, pts_b[idx], pts_b[ni], pts_t[ni], pts_t[idx],
+			Vector2(0, 0), Vector2(w, 0), Vector2(w, h_m), Vector2(0, h_m), uv2, col_w)
+	_push_bldg_quad(st, pts_t[0], pts_t[1], pts_t[2], pts_t[3], roof_uv, roof_uv, roof_uv, roof_uv, uv2, col_r)
+
+
+## COMMERCIAL_NEON: NYC-style rotated American city grid spanning major boroughs around the cylinder,
+## with stepped Manhattan skyscrapers & towering glowing holo-ad billboards, preserving waterways & parks.
+static func _build_commercial_nyc_grid(
+	st_bldg: SurfaceTool,
+	st_road: SurfaceTool,
+	st_line: SurfaceTool,
+	city_halos: Array[Dictionary],
+	parent: Node3D,
+	hm: StationHeightmap,
+	radius_m: float,
+	districts: Array[Dictionary],
+	prom_u: float,
+	prom_z_m: float,
+	rail_corridor: PackedVector2Array,
+	rng: RandomNumberGenerator
+) -> void:
+	var metro_cols := [
+		Color(0.36, 0.40, 0.48),  # smoked glass
+		Color(0.52, 0.54, 0.58),  # steel concrete
+		Color(0.26, 0.32, 0.44),  # deep sapphire curtain wall
+		Color(0.62, 0.58, 0.52),  # limestone art-deco
+	]
+	var neon_cols := [
+		Color(0.20, 0.92, 1.0),
+		Color(0.98, 0.22, 0.68),
+		Color(1.0, 0.72, 0.16),
+		Color(0.36, 1.0, 0.64),
+	]
+	var sea := StationHeightmap.SEA_M
+	# Define 6 sprawling NYC-style rotated boroughs around the cylinder (including overlooking Promenade Bay!)
+	var boroughs := [
+		{"u": prom_u - 0.16, "z": prom_z_m + 3800.0, "rot": 28.0, "half_u": 1400.0, "half_z": 1800.0},
+		{"u": prom_u + 0.34, "z": prom_z_m + 2400.0, "rot": -24.0, "half_u": 1300.0, "half_z": 1600.0},
+		{"u": prom_u - 0.22, "z": prom_z_m - 1200.0, "rot": 26.0, "half_u": 1400.0, "half_z": 1700.0},
+		{"u": prom_u + 0.28, "z": prom_z_m - 2400.0, "rot": -22.0, "half_u": 1300.0, "half_z": 1600.0},
+		{"u": prom_u + 1.85, "z": 0.0, "rot": 28.0, "half_u": 1600.0, "half_z": 2400.0},
+		{"u": prom_u - 1.95, "z": 1200.0, "rot": -24.0, "half_u": 1600.0, "half_z": 2400.0},
+	]
+	for b_def: Dictionary in boroughs:
+		var cu: float = float(b_def["u"])
+		var cz_m: float = float(b_def["z"])
+		var grid_rot := deg_to_rad(float(b_def["rot"]))
+		var ca := cos(grid_rot)
+		var sa := sin(grid_rot)
+		var step_m := 115.0
+		var nx := int(float(b_def["half_u"]) / step_m)
+		var nz := int(float(b_def["half_z"]) / step_m)
+		for gx in range(-nx, nx + 1):
+			for gz in range(-nz, nz + 1):
+				# Leave occasional wide Manhattan avenues & pocket parks
+				if (gx % 4 == 0 and gz % 5 == 0):
+					continue
+				var lx := float(gx) * step_m
+				var lz := float(gz) * step_m
+				var rx := lx * ca - lz * sa
+				var rz := lx * sa + lz * ca
+				var bu := cu + rx / (radius_m - sea)
+				var bz := cz_m + rz
+				var bh0 := hm.height_at(bu, bz)
+				if bh0 < sea + 2.5 or bh0 > sea + 95.0:
+					continue
+				var du_p := NagaiTerrain.wrap_u_diff(bu, prom_u) * (radius_m - bh0)
+				var dz_p := bz - prom_z_m
+				if du_p * du_p + dz_p * dz_p < 210.0 * 210.0:
+					continue
+				if _corridor_hits_point(rail_corridor, du_p, dz_p, 52.0):
+					continue
+				var bid := rng.randf()
+				var dist_n := sqrt(pow(float(gx) / maxf(1.0, float(nx)), 2.0) + pow(float(gz) / maxf(1.0, float(nz)), 2.0))
+				var is_core := dist_n < 0.55
+				var hw := rng.randf_range(22.0, 34.0)
+				var hz := rng.randf_range(22.0, 34.0)
+				var h_tot := rng.randf_range(115.0, 245.0) if is_core else rng.randf_range(42.0, 118.0)
+				var wc: Color = metro_cols[rng.randi() % metro_cols.size()]
+				var nc: Color = neon_cols[rng.randi() % neon_cols.size()]
+				# Stepped NYC skyscraper massing aligned to the rotated grid!
+				_add_rot_bldg_box(st_bldg, radius_m, bu, bz, hw, hz, grid_rot, bh0 - 8.0, bh0 + h_tot * 0.62, 3.0, bid, wc, HVAC_SLATE)
+				_add_rot_bldg_box(st_bldg, radius_m, bu, bz, hw * 0.70, hz * 0.70, grid_rot, bh0 + h_tot * 0.62, bh0 + h_tot, 3.0, bid, wc.lightened(0.10), HVAC_DARK)
+				# Towering glowing holo-ad billboard strip on commercial avenue blocks!
+				if rng.randf() < 0.58:
+					_add_rot_bldg_box(st_bldg, radius_m, bu, bz, hw * 0.90, 2.2, grid_rot, bh0 + h_tot * 0.42, bh0 + h_tot * 0.42 + 24.0, 5.0, bid, nc, nc)
+				if is_core and rng.randf() < 0.40:
+					city_halos.append({
+						"pos": _map_cyl_m(radius_m, bu, bz, bh0 + h_tot + 8.0),
+						"size": 18.0,
+						"color": Color(nc.r, nc.g, nc.b, 0.92),
+						"pulse_speed": 1.8,
+						"phase": bid * TAU,
+					})
 
 
 static func _build_tokyo_spire(

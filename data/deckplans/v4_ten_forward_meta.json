@@ -1,0 +1,92 @@
+{
+ "room": "CREW LOUNGE (TEN-FORWARD)",
+ "deck": 3,
+ "level": 3,
+ "room_id": 41,
+ "glb": "res://assets/models/interiors/v4_ten_forward.glb",
+ "light_scale": 3.3041,
+ "floor_y": 7.0,
+ "lounge_floor_y": 7.36,
+ "tris": {
+  "lit": 16434,
+  "glow": 4952,
+  "glass": 18
+ },
+ "lights": [
+  {
+   "pos": [
+    0.0,
+    9.22,
+    -47.0
+   ],
+   "range": 7.0,
+   "energy": 1.2
+  },
+  {
+   "pos": [
+    9.4,
+    9.37,
+    -41.0
+   ],
+   "range": 4.5,
+   "energy": 0.8
+  },
+  {
+   "pos": [
+    -9.4,
+    9.37,
+    -41.0
+   ],
+   "range": 4.5,
+   "energy": 0.8
+  },
+  {
+   "pos": [
+    7.4,
+    9.37,
+    -47.6
+   ],
+   "range": 4.5,
+   "energy": 0.8
+  },
+  {
+   "pos": [
+    -7.4,
+    9.37,
+    -47.6
+   ],
+   "range": 4.5,
+   "energy": 0.8
+  },
+  {
+   "pos": [
+    0.0,
+    9.37,
+    -56.3
+   ],
+   "range": 4.5,
+   "energy": 0.8
+  },
+  {
+   "pos": [
+    0.0,
+    9.6,
+    -35.5
+   ],
+   "range": 6.0,
+   "energy": 0.7
+  }
+ ],
+ "station": {
+  "id": "lounge_bbs",
+  "label": "TEN-FORWARD BAR\n[E] Coalition Contracts & Replicator",
+  "pos": [
+   0.0,
+   8.1,
+   -36.2
+  ],
+  "radius": 2.4
+ },
+ "look": "okura",
+ "built_by": "tools/build_v4_lounge_blender.py"
+}

@@ -12,7 +12,7 @@ extends Node3D
 
 const TNG_GLB_PATH := "res://assets/models/ship_interior_tng.glb"
 ## Bespoke 3-deck concentric saucer interior (2026-11-29): built by tools/build_saucer_interior_blender.py.
-const USE_SAUCER_INTERIOR := true
+const USE_SAUCER_INTERIOR := false  # 2026-11-30: Trek 5-deck layout is the base for v4; saucer kept as the material/light reference
 const SAUCER_GLB_PATH := "res://assets/models/interiors/gemini_saucer_3deck.glb"
 const SAUCER_META_PATH := "res://data/deckplans/gemini_saucer_interior_meta.json"
 ## Trek-orientation hero interior (2026-11-29): 5 horizontal decks numbered from the top, built by
@@ -21,6 +21,11 @@ const USE_TREK_INTERIOR := true
 const TREK_GLB_PATH := "res://assets/models/interiors/gemini_trek_5deck.glb"
 const TREK_META_PATH := "res://data/deckplans/gemini_trek_interior_meta.json"
 const TOWER_GLB_PATH := "res://assets/models/interiors/gemini_corvette_14deck.glb"
+## Ship interior v4 (2026-11-30): bespoke rooms in the Okura look, each its own glb with baked vertex light, placed in
+## the Trek frame. The Trek glb leaves these rooms empty (meta "v4_rooms"). First room: Ten-Forward.
+const USE_V4_ROOMS := true
+const V4_ROOM_METAS: Array[String] = ["res://data/deckplans/v4_ten_forward_meta.json"]
+const V4_VERTEX_LIT_SHADER := preload("res://shaders/v4_vertex_lit.gdshader")
 const TOWER_META_PATH := "res://data/deckplans/gemini_corvette_interior_meta.json"
 const TNG_GLB_14DECK_PATH := SAUCER_GLB_PATH if USE_SAUCER_INTERIOR else (TREK_GLB_PATH if USE_TREK_INTERIOR else TOWER_GLB_PATH)
 ## Smooth pre-block-kit Blender v2 GLB interior by default (procedural 14-deck GLB, 5-deck ship_interior_tng.glb kept as backup).
@@ -149,6 +154,7 @@ func _ready() -> void:
 		return
 	_load_14deck_meta()
 	_instantiate_tng_glb()
+	_add_v4_rooms()
 	_build_sliding_doors()
 	_build_side_lift_spine_area()
 	_build_parked_shuttle()
@@ -422,6 +428,68 @@ func _instantiate_tng_glb() -> void:
 
 ## Builds the block-kit decks (with collision) and flushes them now, so the zone is whole before the windows and
 ## the player arrive. Reserved paints get the scene's own materials: the pulsing reactor plasma, the window glass.
+## Instances the v4 room glbs into the Trek frame. Lit surfaces get the vertex-lit shader, glows go unshaded, glass
+## keeps TNG_Glass for ShipWindows, and "-colonly" meshes came in as static bodies. Each room's runtime lights (for
+## the player and crew; the room itself is baked) and its station join the meta before they are built.
+func _add_v4_rooms() -> void:
+	if not USE_V4_ROOMS or _meta.is_empty() or not _meta.has("v4_rooms"):
+		return
+	for meta_path in V4_ROOM_METAS:
+		if not FileAccess.file_exists(meta_path):
+			continue
+		var rm: Variant = JSON.parse_string(FileAccess.get_file_as_string(meta_path))
+		if not (rm is Dictionary):
+			continue
+		var room: Dictionary = rm
+		var glb_path := String(room.get("glb", ""))
+		if not ResourceLoader.exists(glb_path):
+			push_warning("v4 room glb missing: %s" % glb_path)
+			continue
+		var packed := load(glb_path) as PackedScene
+		if packed == null:
+			continue
+		var node := packed.instantiate() as Node3D
+		node.name = "V4_" + glb_path.get_file().get_basename()
+		add_child(node)
+		_style_v4_room(node, float(room.get("light_scale", 3.0)))
+		for raw_l in room.get("lights", []):
+			var ld: Dictionary = raw_l
+			(_meta["lights"] as Array).append({"pos": ld["pos"], "range": ld.get("range", 6.0), "energy": ld.get("energy", 1.0),
+				"col": [1.0, 0.80, 0.58]})
+		if room.get("station", null) is Dictionary:
+			(_meta["stations"] as Array).append(room["station"])
+
+
+func _style_v4_room(node: Node, light_scale: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for si in range(mi.mesh.get_surface_count() if mi.mesh != null else 0):
+			var orig := mi.mesh.surface_get_material(si)
+			if orig == null:
+				continue
+			var mname := orig.resource_name
+			if mname == "TNG_Glass":
+				continue
+			var base := orig as BaseMaterial3D
+			if mname.begins_with("V4_Glow_") and base != null:
+				var glow := StandardMaterial3D.new()
+				glow.resource_name = mname
+				glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				var e := base.emission * minf(base.emission_energy_multiplier, 1.6)
+				glow.albedo_color = Color(minf(e.r, 1.0), minf(e.g, 1.0), minf(e.b, 1.0))
+				mi.set_surface_override_material(si, glow)
+			elif mname.begins_with("V4_") and base != null:
+				var sm := ShaderMaterial.new()
+				sm.resource_name = mname
+				sm.shader = V4_VERTEX_LIT_SHADER
+				sm.set_shader_parameter("albedo_tex", base.albedo_texture)
+				sm.set_shader_parameter("light_scale", light_scale)
+				mi.set_surface_override_material(si, sm)
+	for child in node.get_children():
+		_style_v4_room(child, light_scale)
+
+
 func _add_block_interior(design: Dictionary, overrides: Dictionary) -> Node3D:
 	var grid := BlockGrid.new()
 	grid.name = "TNG_ShipModel"

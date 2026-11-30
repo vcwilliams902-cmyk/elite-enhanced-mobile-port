@@ -114,6 +114,7 @@ var _toast_timer: float = 0.0
 var _ship_log_open: bool = false
 var _has_station: bool = true
 var _station_host_name: String = "Earth"
+var current_station_theme: Dictionary = {}
 var _galaxy_map_layer: CanvasLayer = null
 var _galaxy_map: GalaxyMap = null
 var _galaxy_map_open: bool = false
@@ -880,8 +881,17 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 	_station_host_name = "Earth" if home else String(def.get("station_host", ""))
 	if _has_station:
 		GameState.station_name = String(meta.get("station_name", "Pacifica Station" if home else "%s Station" % String(def["label"])))
-		station_ext.set_archetype("ONEILL" if home else String(meta.get("station_type", "ONEILL")))
+		var arch := "ONEILL" if home else String(meta.get("station_type", "ONEILL"))
+		station_ext.set_archetype(arch)
+		current_station_theme = StationTheme.for_system(dest, GameState.station_name, arch)
+		var want_style: int = int(current_station_theme["style"])
+		if habitat != null and habitat.interior_style != want_style:
+			habitat.rebuild_interior(want_style, GameState.station_name)
+			station_ext.flight_volume.heightmap = habitat.heightmap
+			station_ext.flight_volume.set_city_boxes(habitat.city_boxes)
+		StationInteriorStyler.apply(station_ext.spinning_drum, habitat, current_station_theme)
 	else:
+		current_station_theme = {}
 		GameState.station_name = ""
 		sector_root.visible = false
 		sector_root.transform = Transform3D(Basis(Vector3.BACK, _sector_angle), AWAY_STATION)
@@ -1894,6 +1904,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			var ufo_id: String = ShipArchetypes.UFO_IDS[combat.hostiles.size() % ShipArchetypes.UFO_IDS.size()]
 			var spawned := combat.spawn_saucer(Vector3(260.0, 90.0, -1800.0), 0, ufo_id)
 			_show_toast("HOSTILE %s SPAWNED (TEST)" % spawned.label, 2.0, "warn")
+		KEY_F7:
+			if habitat != null:
+				var next_style: int = (habitat.interior_style + 1) % 3
+				current_station_theme = StationTheme.for_system(GameState.current_system, GameState.station_name, station_ext.archetype, next_style)
+				habitat.rebuild_interior(next_style, GameState.station_name)
+				station_ext.flight_volume.heightmap = habitat.heightmap
+				station_ext.flight_volume.set_city_boxes(habitat.city_boxes)
+				StationInteriorStyler.apply(station_ext.spinning_drum, habitat, current_station_theme)
+				_show_toast("STATION STYLE: %s" % String(current_station_theme["style_label"]), 3.5, "chime")
 
 
 func _physics_process(delta: float) -> void:
@@ -1902,6 +1921,8 @@ func _physics_process(delta: float) -> void:
 		var ready := GameState.ready_contracts_here()
 		if not ready.is_empty():
 			_show_toast("%d CONTRACT(S) READY TO TURN IN AT LOUNGE BBS!" % ready.size(), 5.0, "chime")
+		elif not current_station_theme.is_empty():
+			_show_toast(String(current_station_theme.get("welcome", "")), 5.5, "chime")
 	_saved_docked = ship.docked
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)

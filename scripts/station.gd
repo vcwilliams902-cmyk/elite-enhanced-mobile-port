@@ -9,6 +9,7 @@ extends Node3D
 @export var spin_enabled: bool = true
 ## Inside OrbitalStationExterior the hull already exists, so only the habitat is built.
 @export var embedded: bool = false
+var interior_style: int = StationTheme.Style.FRUTIGER_TOKYO
 
 const HULL_SCENE := preload("res://assets/models/b5_oneill.glb")
 
@@ -26,6 +27,9 @@ var rail_hook: Dictionary = {}  # promenade train hook ("xform" in hull_pivot sp
 var city_boxes: Array[PackedFloat32Array] = []
 var heightmap: StationHeightmap
 var _walk_bodies: Array[StaticBody3D] = []
+var _fore_cap_open: bool = false
+var _parked_ship_hidden: bool = false
+var _walk_collision_enabled: bool = true
 
 
 func _ready() -> void:
@@ -42,6 +46,11 @@ func _ready() -> void:
 	if not embedded:
 		_build_hull()
 
+	_build_interior_style(interior_style)
+
+
+func _build_interior_style(style: int) -> void:
+	interior_style = style
 	var result := InteriorGen.build_interior(
 		hull_pivot,
 		InteriorGen.SurfaceKind.CYLINDER,
@@ -51,7 +60,8 @@ func _ready() -> void:
 		seed_value,
 		station_scale,
 		station_name,
-		palette
+		palette,
+		style
 	)
 	obstacles = result["obstacles"]
 	promenade_stations = result.get("stations", [])
@@ -64,6 +74,37 @@ func _ready() -> void:
 	rail_hook = result.get("rail_hook", {})
 	if parked_ship != null:
 		_build_pad_marker()
+
+
+## Regenerate the station interior live for a new StationTheme.Style (FRUTIGER_TOKYO / COMMERCIAL_NEON / INDUSTRIAL_FOUNDRY).
+func rebuild_interior(new_style: int, new_station_name: String = "") -> void:
+	if new_station_name != "":
+		station_name = new_station_name
+	# Preserve the JET ORBITAL promenade train car (owned by TransitLine) across live interior rebuilds.
+	var saved_car: Node3D = hull_pivot.find_child("JetOrbitalCar_Promenade", true, false) as Node3D
+	var saved_car_xf := Transform3D.IDENTITY
+	if saved_car != null and saved_car.get_parent() != null:
+		saved_car_xf = saved_car.transform
+		saved_car.get_parent().remove_child(saved_car)
+	for child in hull_pivot.get_children():
+		hull_pivot.remove_child(child)
+		child.queue_free()
+	_walk_bodies.clear()
+	_build_interior_style(new_style)
+	if saved_car != null:
+		var new_rail := hull_pivot.get_node_or_null("StationRail")
+		if new_rail != null:
+			new_rail.add_child(saved_car)
+			saved_car.transform = saved_car_xf
+		else:
+			hull_pivot.add_child(saved_car)
+			saved_car.transform = saved_car_xf
+	if _parked_ship_hidden:
+		hide_parked_ship()
+	if _fore_cap_open:
+		open_fore_cap()
+	if not _walk_collision_enabled:
+		set_walk_collision(false)
 
 
 func _build_hull() -> void:
@@ -100,6 +141,7 @@ func _build_pad_marker() -> void:
 
 ## The flyable ship stands on the pad when docked, so the model built for the promenade alone is hidden.
 func hide_parked_ship() -> void:
+	_parked_ship_hidden = true
 	if parked_ship != null:
 		parked_ship.visible = false
 		parked_ship.process_mode = Node.PROCESS_MODE_DISABLED
@@ -107,6 +149,7 @@ func hide_parked_ship() -> void:
 
 ## Open the fore end cap so ships can see and fly through to the funnel and the mail slot.
 func open_fore_cap() -> void:
+	_fore_cap_open = true
 	var haze := hull_pivot.get_node_or_null("ForeEndcapHaze") as MeshInstance3D
 	if haze != null:
 		(haze.material_override as ShaderMaterial).set_shader_parameter("inner_hole_norm", 0.78)
@@ -115,6 +158,7 @@ func open_fore_cap() -> void:
 ## Walking collision is only in the physics world while someone can walk here. In flight the whole station
 ## moves past the ship every tick, and moving hundreds of static bodies would be wasted work.
 func set_walk_collision(enabled: bool) -> void:
+	_walk_collision_enabled = enabled
 	if _walk_bodies.is_empty():
 		_collect_bodies(hull_pivot)
 	for b in _walk_bodies:
