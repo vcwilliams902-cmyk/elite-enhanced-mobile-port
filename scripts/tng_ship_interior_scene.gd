@@ -24,7 +24,7 @@ const TOWER_GLB_PATH := "res://assets/models/interiors/gemini_corvette_14deck.gl
 ## Ship interior v4 (2026-11-30): bespoke rooms in the Okura look, each its own glb with baked vertex light, placed in
 ## the Trek frame. The Trek glb leaves these rooms empty (meta "v4_rooms"). First room: Ten-Forward.
 const USE_V4_ROOMS := true
-const V4_ROOM_METAS: Array[String] = ["res://data/deckplans/v4_ten_forward_meta.json"]
+const V4_ROOM_METAS: Array[String] = ["res://data/deckplans/v4_ten_forward_meta.json", "res://data/deckplans/v4_bridge_meta.json"]
 const V4_VERTEX_LIT_SHADER := preload("res://shaders/v4_vertex_lit.gdshader")
 const TOWER_META_PATH := "res://data/deckplans/gemini_corvette_interior_meta.json"
 const TNG_GLB_14DECK_PATH := SAUCER_GLB_PATH if USE_SAUCER_INTERIOR else (TREK_GLB_PATH if USE_TREK_INTERIOR else TOWER_GLB_PATH)
@@ -68,23 +68,23 @@ var _active_terminal_id: String = ""
 var _pulse_time: float = 0.0
 var _seated: bool = false
 
-# Shibuya x Pseudo-LCARS HUD Widgets
-var _loc_card: ShibuyaLcarsUI.SkewCard
+# Tactical Avionics HUD Widgets
+var _loc_card: SpaceUI.TacticalPanel
 var _lbl_loc: Label
 var _lbl_mode_pill: Label
 var _lbl_creds: Label
 var _lbl_cargo: Label
 var _lbl_jobs: Label
-var _bar_hull: ShibuyaLcarsUI.SegmentedBar
-var _bar_shld: ShibuyaLcarsUI.SegmentedBar
-var _bar_fuel: ShibuyaLcarsUI.SegmentedBar
+var _bar_hull: SpaceUI.InstrumentBar
+var _bar_shld: SpaceUI.InstrumentBar
+var _bar_fuel: SpaceUI.InstrumentBar
 var _lbl_video: Label
-var _prompt_card: ShibuyaLcarsUI.SkewCard
+var _prompt_card: SpaceUI.TacticalPanel
 var _lbl_prompt_key: Label
 var _lbl_prompt_text: Label
 
 var _terminal_backdrop: ColorRect
-var _terminal_shell: ShibuyaLcarsUI.LcarsTerminalShell
+var _terminal_shell: SpaceUI.TerminalShell
 
 
 static var _cached_meta_static: Dictionary = {}
@@ -458,6 +458,25 @@ func _add_v4_rooms() -> void:
 				"col": [1.0, 0.80, 0.58]})
 		if room.get("station", null) is Dictionary:
 			(_meta["stations"] as Array).append(room["station"])
+		for raw_d in room.get("doors", []):
+			_add_v4_door(node, raw_d as Dictionary)
+
+
+## A v4 door: TNGSlidingDoor supplies the moving bodies and the opening logic, the room's glb the leaf meshes.
+func _add_v4_door(room: Node3D, cfg: Dictionary) -> void:
+	var door := TNGSlidingDoor.create(cfg)
+	add_child(door)
+	var leaves: Array = cfg.get("leaves", [])
+	var bodies := door.leaf_bodies()
+	for i in mini(leaves.size(), bodies.size()):
+		var leaf := room.find_child(String(leaves[i]), true, false) as Node3D
+		if leaf == null or bodies[i] == null:
+			push_warning("v4 door %s: leaf %s missing" % [cfg.get("label", "?"), leaves[i]])
+			continue
+		var gt := leaf.global_transform
+		leaf.get_parent().remove_child(leaf)
+		bodies[i].add_child(leaf)
+		leaf.global_transform = gt
 
 
 func _style_v4_room(node: Node, light_scale: float) -> void:
@@ -472,12 +491,19 @@ func _style_v4_room(node: Node, light_scale: float) -> void:
 			if mname == "TNG_Glass":
 				continue
 			var base := orig as BaseMaterial3D
+			if mname.begins_with("V4_Dyn_"):
+				continue  # moving door leaves and faces into other rooms: lit at runtime as imported
 			if mname.begins_with("V4_Glow_") and base != null:
 				var glow := StandardMaterial3D.new()
 				glow.resource_name = mname
 				glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				glow.cull_mode = BaseMaterial3D.CULL_DISABLED  # screens and strips are single faces
 				var e := base.emission * minf(base.emission_energy_multiplier, 1.6)
 				glow.albedo_color = Color(minf(e.r, 1.0), minf(e.g, 1.0), minf(e.b, 1.0))
+				var tex := base.albedo_texture if base.albedo_texture != null else base.emission_texture
+				if tex != null:   # screens: their picture, at full brightness
+					glow.albedo_texture = tex
+					glow.albedo_color = Color(1.0, 1.0, 1.0)
 				mi.set_surface_override_material(si, glow)
 			elif mname.begins_with("V4_") and base != null:
 				var sm := ShaderMaterial.new()
@@ -836,7 +862,7 @@ func _register_interactive_consoles() -> void:
 		},
 		{
 			"id": "bridge_aft_lcars",
-			"label": "BRIDGE MASTER LCARS WALL\n[E] Ship Systems & Hardpoint Outfitting",
+			"label": "BRIDGE MASTER SYSTEMS WALL\n[E] Ship Systems & Hardpoint Outfitting",
 			"pos": Vector3(0.0, 15.2 + 1.2, 3.1),
 			"radius": 2.6,
 		},
@@ -931,55 +957,49 @@ func _build_hud_ui() -> void:
 	tl_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(tl_box)
 
-	_loc_card = ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_PEACH,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		14,
-		5,
-		ShibuyaLcarsUI.COL_CYAN,
-		"CS-04" if not _meta.is_empty() else "NCC-05"
+	_loc_card = SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_AMBER,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER_HI,
+		12,
+		6
 	)
 	var loc_row := HBoxContainer.new()
 	loc_row.add_theme_constant_override("separation", 8)
 	loc_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lbl_loc = ShibuyaLcarsUI.make_label(13, ShibuyaLcarsUI.COL_BLACK, true)
+	_lbl_loc = SpaceUI.make_label(13, SpaceUI.COL_TEXT, true)
 	loc_row.add_child(_lbl_loc)
-	var mode_pill := ShibuyaLcarsUI.make_pill_badge("1.0G", Color(1, 1, 1, 0.90), ShibuyaLcarsUI.COL_BLACK, 10, 6, 1)
+	var mode_pill := SpaceUI.make_badge("1.0G", SpaceUI.COL_AMBER, SpaceUI.COL_INK, 10, 6, 1)
 	_lbl_mode_pill = mode_pill.get_child(0) as Label
 	loc_row.add_child(mode_pill)
 	_loc_card.add_content(loc_row)
 	tl_box.add_child(_loc_card)
 
-	var stats_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		14,
+	var stats_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_CYAN,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER,
+		12,
 		5
 	)
 	var stats_row := HBoxContainer.new()
 	stats_row.add_theme_constant_override("separation", 10)
 	stats_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lbl_creds = ShibuyaLcarsUI.make_label(16, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)
+	_lbl_creds = SpaceUI.make_label(15, SpaceUI.COL_AMBER_HI, true)
 	stats_row.add_child(_lbl_creds)
 	var div1 := ColorRect.new()
-	div1.custom_minimum_size = Vector2(2, 16)
-	div1.color = ShibuyaLcarsUI.COL_ZINC_700
+	div1.custom_minimum_size = Vector2(1, 16)
+	div1.color = SpaceUI.COL_BORDER_HI
 	div1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_row.add_child(div1)
-	_lbl_cargo = ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_YELLOW, true)
+	_lbl_cargo = SpaceUI.make_label(12, SpaceUI.COL_TEXT, true)
 	stats_row.add_child(_lbl_cargo)
 	var div2 := ColorRect.new()
-	div2.custom_minimum_size = Vector2(2, 16)
-	div2.color = ShibuyaLcarsUI.COL_ZINC_700
+	div2.custom_minimum_size = Vector2(1, 16)
+	div2.color = SpaceUI.COL_BORDER_HI
 	div2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_row.add_child(div2)
-	_lbl_jobs = ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_PINK, true)
+	_lbl_jobs = SpaceUI.make_label(12, SpaceUI.COL_CYAN_HI, true)
 	stats_row.add_child(_lbl_jobs)
 	stats_card.add_content(stats_row)
 	tl_box.add_child(stats_card)
@@ -993,23 +1013,20 @@ func _build_hud_ui() -> void:
 	tr_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(tr_box)
 
-	var sys_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_NAVY_GLASS,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
+	var sys_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_CYAN,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER_HI,
 		12,
 		6,
-		ShibuyaLcarsUI.COL_PEACH,
-		"LCARS"
+		"SHIP SYSTEMS"
 	)
 	var sys_bars := VBoxContainer.new()
 	sys_bars.add_theme_constant_override("separation", 3)
 	sys_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar_hull = ShibuyaLcarsUI.SegmentedBar.new("HULL", 10, ShibuyaLcarsUI.COL_PINK, ShibuyaLcarsUI.COL_YELLOW, ShibuyaLcarsUI.COL_EMERALD)
-	_bar_shld = ShibuyaLcarsUI.SegmentedBar.new("SHLD", 10, ShibuyaLcarsUI.COL_PINK, ShibuyaLcarsUI.COL_LAVENDER, ShibuyaLcarsUI.COL_CYAN)
-	_bar_fuel = ShibuyaLcarsUI.SegmentedBar.new("FUEL", 10, ShibuyaLcarsUI.COL_PINK, ShibuyaLcarsUI.COL_PEACH, ShibuyaLcarsUI.COL_YELLOW)
+	_bar_hull = SpaceUI.InstrumentBar.new("HULL", 10, SpaceUI.COL_RED, SpaceUI.COL_AMBER, SpaceUI.COL_GREEN)
+	_bar_shld = SpaceUI.InstrumentBar.new("SHLD", 10, SpaceUI.COL_RED, SpaceUI.COL_AMBER, SpaceUI.COL_CYAN)
+	_bar_fuel = SpaceUI.InstrumentBar.new("FUEL", 10, SpaceUI.COL_RED, SpaceUI.COL_CORAL, SpaceUI.COL_AMBER_HI)
 	sys_bars.add_child(_bar_hull)
 	sys_bars.add_child(_bar_shld)
 	sys_bars.add_child(_bar_fuel)
@@ -1019,16 +1036,14 @@ func _build_hud_ui() -> void:
 	var vid_wrap := HBoxContainer.new()
 	vid_wrap.alignment = BoxContainer.ALIGNMENT_END
 	vid_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var vid_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_CYAN,
-		ShibuyaLcarsUI.COL_BLACK,
-		1.5,
-		Vector2(3, 3),
-		12,
+	var vid_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_BORDER_HI,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER,
+		10,
 		4
 	)
-	_lbl_video = ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)
+	_lbl_video = SpaceUI.make_label(11, SpaceUI.COL_TEXT_DIM, true)
 	vid_card.add_content(_lbl_video)
 	vid_wrap.add_child(vid_card)
 	tr_box.add_child(vid_wrap)
@@ -1043,45 +1058,39 @@ func _build_hud_ui() -> void:
 	bc_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(bc_center)
 
-	_prompt_card = ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_EMERALD,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		16,
+	_prompt_card = SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_GREEN,
+		SpaceUI.COL_BG_DARK,
+		SpaceUI.COL_GREEN,
+		14,
 		6
 	)
 	_prompt_card.visible = false
 	var p_row := HBoxContainer.new()
 	p_row.add_theme_constant_override("separation", 8)
 	p_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var key_pill := ShibuyaLcarsUI.make_pill_badge("E", ShibuyaLcarsUI.COL_BLACK, ShibuyaLcarsUI.COL_YELLOW, 12, 8, 2)
+	var key_pill := SpaceUI.make_badge("E", SpaceUI.COL_AMBER, SpaceUI.COL_INK, 12, 8, 2)
 	_lbl_prompt_key = key_pill.get_child(0) as Label
 	p_row.add_child(key_pill)
-	_lbl_prompt_text = ShibuyaLcarsUI.make_label(13, ShibuyaLcarsUI.COL_BLACK, true)
+	_lbl_prompt_text = SpaceUI.make_label(13, SpaceUI.COL_TEXT, true)
 	p_row.add_child(_lbl_prompt_text)
 	_prompt_card.add_content(p_row)
 	bc_center.add_child(_prompt_card)
 
-	var bl_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_ZINC_700,
-		ShibuyaLcarsUI.COL_BLACK,
-		1.5,
-		Vector2(3, 3),
-		12,
-		4,
-		ShibuyaLcarsUI.COL_LAVENDER,
-		"CTL"
+	var bl_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_SILVER,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER,
+		10,
+		4
 	)
 	bl_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bl_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bl_card.offset_left = 18
 	bl_card.offset_bottom = -14
-	var lbl_ctrl := ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_WHITE, true)
+	var lbl_ctrl := SpaceUI.make_label(11, SpaceUI.COL_TEXT_DIM, true)
 	var deck_hint := "1-9 / [/] DECKS" if not _meta.is_empty() else "1-5 DECK JUMP"
-	lbl_ctrl.text = "WASD MOVE · SPACE/C TURBOLIFT · %s · G ZERO-G · E LCARS CONSOLE · F2 EXIT/ORBIT · F3 VIDEO" % deck_hint
+	lbl_ctrl.text = "WASD MOVE · SPACE/C TURBOLIFT · %s · G ZERO-G · E CONSOLE · F2 EXIT/ORBIT · F3 VIDEO" % deck_hint
 	bl_card.add_content(lbl_ctrl)
 	canvas.add_child(bl_card)
 
@@ -1090,7 +1099,7 @@ func _build_terminal_ui() -> void:
 	_terminal_backdrop = ColorRect.new()
 	_terminal_backdrop.visible = false
 	_terminal_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_terminal_backdrop.color = Color(0.02, 0.03, 0.08, 0.60)
+	_terminal_backdrop.color = Color(0.02, 0.03, 0.06, 0.62)
 	_terminal_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	canvas.add_child(_terminal_backdrop)
 
@@ -1098,12 +1107,12 @@ func _build_terminal_ui() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_terminal_backdrop.add_child(center)
 
-	_terminal_shell = ShibuyaLcarsUI.LcarsTerminalShell.new()
+	_terminal_shell = SpaceUI.TerminalShell.new()
 	center.add_child(_terminal_shell)
 
 	var close_btn := Button.new()
-	close_btn.text = "CLOSE LCARS TERMINAL [ESC / E]"
-	ShibuyaLcarsUI.style_lcars_button(close_btn, ShibuyaLcarsUI.COL_PINK, true)
+	close_btn.text = "CLOSE TERMINAL [ESC / E]"
+	SpaceUI.style_button(close_btn, SpaceUI.COL_RED, true)
 	close_btn.pressed.connect(_close_terminal)
 	_terminal_shell.footer_box.add_child(close_btn)
 
@@ -1150,7 +1159,7 @@ func _add_repair_and_outfitting_controls(list: VBoxContainer) -> void:
 	var hull_btn := Button.new()
 	hull_btn.text = "REPAIR HULL INTEGRITY TO 100%%  (%d CR)" % hull_cost
 	hull_btn.disabled = GameState.hull_hp >= GameState.hull_max or GameState.credits < hull_cost
-	ShibuyaLcarsUI.style_lcars_button(hull_btn, ShibuyaLcarsUI.COL_PEACH)
+	SpaceUI.style_button(hull_btn, SpaceUI.COL_CORAL)
 	hull_btn.pressed.connect(func() -> void:
 		GameState.credits -= hull_cost
 		GameState.hull_hp = GameState.hull_max
@@ -1163,7 +1172,7 @@ func _add_repair_and_outfitting_controls(list: VBoxContainer) -> void:
 	var shield_btn := Button.new()
 	shield_btn.text = "RECHARGE DEFLECTOR SHIELDS TO 100%%  (%d CR)" % shield_cost
 	shield_btn.disabled = GameState.shield_hp >= GameState.shield_max or GameState.credits < shield_cost
-	ShibuyaLcarsUI.style_lcars_button(shield_btn, ShibuyaLcarsUI.COL_CYAN)
+	SpaceUI.style_button(shield_btn, SpaceUI.COL_CYAN)
 	shield_btn.pressed.connect(func() -> void:
 		GameState.credits -= shield_cost
 		GameState.shield_hp = GameState.shield_max
@@ -1176,7 +1185,7 @@ func _add_repair_and_outfitting_controls(list: VBoxContainer) -> void:
 	var fuel_btn := Button.new()
 	fuel_btn.text = "REPLENISH DEUTERIUM / REACTION MASS TO 100%%  (%d CR)" % fuel_cost
 	fuel_btn.disabled = GameState.fuel_pct >= 100 or GameState.credits < fuel_cost
-	ShibuyaLcarsUI.style_lcars_button(fuel_btn, ShibuyaLcarsUI.COL_YELLOW)
+	SpaceUI.style_button(fuel_btn, SpaceUI.COL_AMBER)
 	fuel_btn.pressed.connect(func() -> void:
 		GameState.credits -= fuel_cost
 		GameState.fuel_pct = 100
@@ -1184,22 +1193,42 @@ func _add_repair_and_outfitting_controls(list: VBoxContainer) -> void:
 	)
 	list.add_child(fuel_btn)
 
-	var hdr := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_CYAN_LIGHT, 2)
-	hdr.text = "CORVETTE HARDPOINT OUTFITTING:"
+	var cur_tl := Economy.tech_level(GameState.current_system)
+	var is_docked := GameState.ship_location_mode == "DOCKED_STATION"
+	var hdr := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI, true)
+	hdr.text = "CORVETTE HARDPOINT OUTFITTING (STATION TECH LEVEL %d):" % cur_tl if is_docked else "CORVETTE HARDPOINT MANIFEST (DOCK TO INSTALL):"
 	list.add_child(hdr)
 
 	for p in GameState.parts:
+		var min_tl := int(p.get("min_tech", 1))
+		var stocked := is_docked and GameState.is_part_available_here(p)
+		var owned := bool(p["owned"])
+
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
-		var lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_WHITE, 2)
+
+		var tl_col := SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER
+		var tl_fg := SpaceUI.COL_INK if stocked else SpaceUI.COL_CORAL
+		var tl_badge := SpaceUI.make_badge("TL %d" % min_tl, tl_col, tl_fg, 10)
+		tl_badge.custom_minimum_size = Vector2(52, 0)
+		row.add_child(tl_badge)
+
+		var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT if (owned or stocked) else SpaceUI.COL_TEXT_DIM)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.text = "%s  (%d CR)" % [p["name"], p["cost"]]
 		row.add_child(lbl)
 
 		var btn := Button.new()
-		btn.text = "INSTALLED" if p["owned"] else "INSTALL"
-		btn.disabled = bool(p["owned"]) or GameState.credits < int(p["cost"])
-		ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_CYAN)
+		if owned:
+			btn.text = "INSTALLED"
+		elif not is_docked:
+			btn.text = "DOCK REQ"
+		elif not stocked:
+			btn.text = "REQ TL %d" % min_tl
+		else:
+			btn.text = "INSTALL"
+		btn.disabled = owned or (not stocked) or GameState.credits < int(p["cost"])
+		SpaceUI.style_button(btn, SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER)
 		btn.pressed.connect(func() -> void:
 			GameState.credits -= int(p["cost"])
 			p["owned"] = true
@@ -1223,7 +1252,7 @@ func _refresh_terminal() -> void:
 	var loc_state := ("DOCKED @ " + GameState.station_name.to_upper()) if GameState.ship_location_mode == "DOCKED_STATION" else "IN ORBITAL FLIGHT"
 	_terminal_shell.status_label.text = "%s  |  CR %s  |  CARGO %d/%dt  |  HULL %d/%d  |  SHLD %d/%d  |  FUEL %d%%" % [
 		loc_state,
-		ShibuyaLcarsUI.format_int(GameState.credits),
+		SpaceUI.format_int(GameState.credits),
 		GameState.total_cargo(),
 		GameState.cargo_cap,
 		GameState.hull_hp,
@@ -1235,12 +1264,12 @@ func _refresh_terminal() -> void:
 
 	match _active_terminal_id:
 		"eng_pool", "bridge_aft_lcars":
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_CYAN, "ENG-01")
+			_terminal_shell.set_theme_accent(SpaceUI.COL_CYAN, "ENG-01")
 			_terminal_shell.title_label.text = "MAIN ENGINEERING // WARP CORE & OUTFITTING"
 			_add_repair_and_outfitting_controls(list)
 
 		"cargo_trade":
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_EMERALD, "TRD-02")
+			_terminal_shell.set_theme_accent(SpaceUI.COL_GREEN, "TRD-02")
 			_terminal_shell.title_label.text = "DECK 2 // CARGO MANIFEST & COMMODITIES LINK"
 			var is_docked := GameState.ship_location_mode == "DOCKED_STATION"
 			TradeTerminalUI.build_market(list, is_docked, func() -> void:
@@ -1249,7 +1278,7 @@ func _refresh_terminal() -> void:
 			)
 
 		"lounge_bbs":
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_PINK, "OPS-03")
+			_terminal_shell.set_theme_accent(SpaceUI.COL_AMBER, "OPS-03")
 			_terminal_shell.title_label.text = "DECK 3 // TEN-FORWARD SUBSPACE BBS & CONTRACTS"
 			TradeTerminalUI.build_contracts(list, func() -> void:
 				_sync_ship_systems()
@@ -1258,42 +1287,31 @@ func _refresh_terminal() -> void:
 
 		"capt_codex":
 			var codex_deck := _current_deck_number()
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_LAVENDER, "LOG-%02d" % codex_deck)
-			_terminal_shell.title_label.text = "DECK %d // CAPTAIN'S READY DESK & MEDICAL LOG" % codex_deck
+			_terminal_shell.set_theme_accent(SpaceUI.COL_SILVER, "LOG-%02d" % codex_deck)
+			_terminal_shell.title_label.text = "DECK %d // CAPTAIN'S READY DESK & SYSTEM INTEL" % codex_deck
+			TradeTerminalUI.build_system_intel(list)
+
 			var installed_names: Array[String] = []
 			for p in GameState.parts:
 				if bool(p["owned"]):
 					installed_names.append(String(p["name"]))
-			var upg_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_CYAN_LIGHT, 2)
+			var upg_lbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
 			upg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var default_hull := "Gemini-Class 14-Deck Vertical Corvette" if not _meta.is_empty() else "Stock 5-Deck Coalition Corvette"
-			upg_lbl.text = "INSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else default_hull)
+			upg_lbl.text = "\nINSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else default_hull)
 			list.add_child(upg_lbl)
 
-			var active_jobs: Array[String] = []
-			for m in GameState.missions:
-				if bool(m["accepted"]):
-					active_jobs.append("%s (%d Cr)" % [m["title"], m["reward"]])
-			var job_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_YELLOW, 2)
-			job_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			job_lbl.text = "ACTIVE CONTRACTS: %s" % (" | ".join(active_jobs) if not active_jobs.is_empty() else "None — check Ten-Forward Subspace BBS")
-			list.add_child(job_lbl)
-
-			var lore_lbl := ShibuyaLcarsUI.make_stroked_label(13, ShibuyaLcarsUI.COL_WHITE, 2)
+			var lore_lbl := SpaceUI.make_label(12, SpaceUI.COL_TEXT, false)
 			lore_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			var ship_desc := ("%d-Deck Gemini-Class Vertical Corvette (%s)" % [_deck_count, String(_meta.get("registry", "CS-04"))]) if not _meta.is_empty() else "5-Deck Vertical Cruiser (Starfleet / MCRN Tachi Hybrid)"
-			lore_lbl.text = (
-				"VESSEL CLASS: %s\n" % ship_desc
-				+ "CREW BIOBED STATUS: All 28 crew vitals nominal (1.0G Artificial Deck Gravity)\n"
-				+ "CURRENT LOCATION STATE: %s" % loc_state
-			)
+			var ship_desc := ("%d-Deck Gemini-Class Vertical Corvette (%s)" % [_deck_count, String(_meta.get("registry", "CS-04"))]) if not _meta.is_empty() else "5-Deck Coalition Corvette"
+			lore_lbl.text = "VESSEL: %s  |  STATUS: %s" % [ship_desc, loc_state]
 			list.add_child(lore_lbl)
 
 		"bridge_helm":
 			var bdeck := bridge_deck()
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_YELLOW, "NAV-%02d" % bdeck)
+			_terminal_shell.set_theme_accent(SpaceUI.COL_AMBER, "NAV-%02d" % bdeck)
 			_terminal_shell.title_label.text = "DECK %d // COMMAND BRIDGE CONN & COURSE PLOTTER" % bdeck
-			var course_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_YELLOW, 2)
+			var course_lbl := SpaceUI.make_label(14, SpaceUI.COL_AMBER_HI, true)
 			course_lbl.text = "PLOTTED NAVIGATION COURSE: %s" % GameState.selected_star
 			list.add_child(course_lbl)
 
@@ -1301,7 +1319,7 @@ func _refresh_terminal() -> void:
 				var route_btn := Button.new()
 				var selected := sr == GameState.selected_star
 				route_btn.text = ("[LOCKED] " + sr) if selected else sr
-				ShibuyaLcarsUI.style_lcars_button(route_btn, ShibuyaLcarsUI.COL_CYAN, selected)
+				SpaceUI.style_button(route_btn, SpaceUI.COL_CYAN, selected)
 				route_btn.pressed.connect(func() -> void:
 					GameState.selected_star = sr
 					_refresh_terminal()
@@ -1313,14 +1331,14 @@ func _refresh_terminal() -> void:
 				launch_btn.text = "ENGAGE IMPULSE DRIVE — UNDOCK FROM BERTH A-1 TO SPACE"
 			else:
 				launch_btn.text = "TAKE THE CONN — RETURN TO ORBITAL HELM VIEW"
-			ShibuyaLcarsUI.style_lcars_button(launch_btn, ShibuyaLcarsUI.COL_EMERALD, true)
+			SpaceUI.style_button(launch_btn, SpaceUI.COL_GREEN, true)
 			launch_btn.pressed.connect(_launch_or_pilot_space)
 			list.add_child(launch_btn)
 
 			if GameState.ship_location_mode == "DOCKED_STATION":
 				var prom_btn := Button.new()
 				prom_btn.text = "DISEMBARK VIA STARBOARD AIRLOCK -> %s PROMENADE" % GameState.station_name.to_upper()
-				ShibuyaLcarsUI.style_lcars_button(prom_btn, ShibuyaLcarsUI.COL_PEACH)
+				SpaceUI.style_button(prom_btn, SpaceUI.COL_CORAL)
 				prom_btn.pressed.connect(func() -> void:
 					_close_terminal()
 					_exit_ship_via_airlock()
@@ -1328,7 +1346,7 @@ func _refresh_terminal() -> void:
 				list.add_child(prom_btn)
 
 		"turbolift":
-			_terminal_shell.set_theme_accent(ShibuyaLcarsUI.COL_PEACH, "LFT-00")
+			_terminal_shell.set_theme_accent(SpaceUI.COL_AMBER, "LFT-00")
 			_terminal_shell.title_label.text = "PORT TURBOLIFT SPINE // DECK DIRECTORY"
 			var cur_d := _current_deck_number()
 			if not _meta.is_empty():
@@ -1349,7 +1367,7 @@ func _refresh_terminal() -> void:
 						var btn := Button.new()
 						btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 						btn.text = ("[HERE] " + dtxt) if dnum == cur_d else dtxt
-						ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_PEACH if dnum == cur_d else ShibuyaLcarsUI.COL_CYAN, dnum == cur_d)
+						SpaceUI.style_button(btn, SpaceUI.COL_AMBER if dnum == cur_d else SpaceUI.COL_CYAN, dnum == cur_d)
 						var target_d := dnum
 						btn.pressed.connect(func() -> void:
 							_close_terminal()
@@ -1370,7 +1388,7 @@ func _refresh_terminal() -> void:
 					var dtxt: String = String(dt[1])
 					var btn := Button.new()
 					btn.text = ("[CURRENT] " + dtxt) if dnum == cur_d else dtxt
-					ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_PEACH if dnum == cur_d else ShibuyaLcarsUI.COL_CYAN, dnum == cur_d)
+					SpaceUI.style_button(btn, SpaceUI.COL_AMBER if dnum == cur_d else SpaceUI.COL_CYAN, dnum == cur_d)
 					btn.pressed.connect(func() -> void:
 						_close_terminal()
 						_spawn_player_at_deck(dnum)
@@ -1451,7 +1469,7 @@ func _process(delta: float) -> void:
 	if _lbl_loc != null:
 		_lbl_loc.text = _current_location_label()
 		_lbl_mode_pill.text = "TURBOLIFT" if player.ladder_count > 0 else ("ZERO-G" if player.zero_g_active else "1.0G")
-		_lbl_creds.text = "%s CR" % ShibuyaLcarsUI.format_int(GameState.credits)
+		_lbl_creds.text = "%s CR" % SpaceUI.format_int(GameState.credits)
 		_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
 		_lbl_jobs.text = "JOBS %d" % GameState.active_mission_count()
 		_bar_hull.set_value(GameState.hull_ratio())

@@ -208,11 +208,11 @@ func _build_tiles() -> void:
 ## Each seat's score faces that seat.
 func _build_screen() -> void:
 	var y: float = float(layout.get("console_top", 0.786)) + 0.0015
-	_screen_center = _screen_label(36, ShibuyaLcarsUI.COL_CYAN_LIGHT)
+	_screen_center = _screen_label(36, SpaceUI.COL_CYAN_HI)
 	_screen_center.position = Vector3(0.0, y, 0.0)
 	_root.add_child(_screen_center)
 	for m in 4:
-		var lbl := _screen_label(34, ShibuyaLcarsUI.COL_WHITE)
+		var lbl := _screen_label(34, SpaceUI.COL_TEXT)
 		var a := m * PI / 2.0  # seat m sits at angle m * 90 deg from +Z towards +X
 		lbl.basis = Basis(Vector3.UP, a) * lbl.basis
 		lbl.position = Vector3(sin(a) * 0.058, y, cos(a) * 0.058)
@@ -258,7 +258,7 @@ func set_calls(calls: Array) -> void:
 		var b := Button.new()
 		b.text = String(name)
 		b.custom_minimum_size = Vector2(132, 64)  # thumb-sized
-		ShibuyaLcarsUI.style_lcars_button(b, ShibuyaLcarsUI.COL_PINK if name == "Pass" else ShibuyaLcarsUI.COL_CYAN, name != "Pass")
+		SpaceUI.style_button(b, SpaceUI.COL_RED if name == "Pass" else SpaceUI.COL_CYAN, name != "Pass")
 		b.add_theme_font_size_override("font_size", 24)
 		b.pressed.connect(func() -> void: call_chosen.emit(String(name)))
 		_call_bar.add_child(b)
@@ -425,7 +425,7 @@ func _update_screen(console: Dictionary) -> void:
 		var s: Dictionary = seats[i]
 		var lbl := _screen_seats[_rel(i)]
 		lbl.text = "%s  %d" % [s.get("wind", ""), int(s.get("score", 0))]
-		lbl.modulate = ShibuyaLcarsUI.COL_YELLOW if i == turn else ShibuyaLcarsUI.COL_WHITE
+		lbl.modulate = SpaceUI.COL_AMBER_HI if i == turn else SpaceUI.COL_TEXT
 
 
 # ---------------------------------------------------------------- input

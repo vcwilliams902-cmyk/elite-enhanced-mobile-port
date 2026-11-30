@@ -160,36 +160,6 @@
  ],
  "sliding_doors": [
   {
-   "label": "D01_TURBOLIFT S_1",
-   "deck": 5,
-   "room": "TURBOLIFT S",
-   "style": "turbolift",
-   "pos": [
-    2.0,
-    14.0,
-    -21.0
-   ],
-   "rot_y": 0.0,
-   "width": 1.45,
-   "height": 2.45,
-   "open_radius": 1.7
-  },
-  {
-   "label": "D01_TURBOLIFT P_2",
-   "deck": 5,
-   "room": "TURBOLIFT P",
-   "style": "turbolift",
-   "pos": [
-    -2.0,
-    14.0,
-    -21.0
-   ],
-   "rot_y": 0.0,
-   "width": 1.45,
-   "height": 2.45,
-   "open_radius": 1.7
-  },
-  {
    "label": "D02_OBSERVATION LOUNGE_1",
    "deck": 4,
    "room": "OBSERVATION LOUNGE",
@@ -950,21 +920,6 @@
     -30.0
    ],
    "rot_y": 1.5708,
-   "width": 1.85,
-   "height": 2.45,
-   "open_radius": 2.6
-  },
-  {
-   "label": "D03_CREW LOUNGE (TEN-F_41",
-   "deck": 3,
-   "room": "CREW LOUNGE (TEN-FORWARD)",
-   "style": "standard",
-   "pos": [
-    0.0,
-    7.0,
-    -33.0
-   ],
-   "rot_y": 0.0,
    "width": 1.85,
    "height": 2.45,
    "open_radius": 2.6
@@ -4495,6 +4450,20 @@
    ]
   }
  ],
+ "v4_rooms": [
+  {
+   "deck": 1,
+   "level": 5,
+   "room": 3,
+   "name": "MAIN BRIDGE"
+  },
+  {
+   "deck": 3,
+   "level": 3,
+   "room": 41,
+   "name": "CREW LOUNGE (TEN-FORWARD)"
+  }
+ ],
  "bridge_anchor": {
   "bridge_deck": 5,
   "eye": [
@@ -4525,14 +4494,6 @@
   "faces": "nose"
  },
  "bridge_deck": 5,
- "v4_rooms": [
-  {
-   "deck": 3,
-   "level": 3,
-   "room": 41,
-   "name": "CREW LOUNGE (TEN-FORWARD)"
-  }
- ],
  "parked_shuttle": {
   "glb": "res://assets/models/ships/modular/hull_shuttle.glb",
   "pos": [
@@ -4607,5 +4568,5 @@
   ]
  ],
  "room_basis": "trek",
- "generated_at_utc": "2026-11-30T00:46:19+00:00"
+ "generated_at_utc": "2026-11-30T01:10:36+00:00"
 }

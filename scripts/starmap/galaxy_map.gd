@@ -350,8 +350,8 @@ func _build_ui() -> void:
 	top.offset_right = -PANEL_W
 	top.offset_bottom = 48.0
 	var top_sb := StyleBoxFlat.new()
-	top_sb.bg_color = Color(0.03, 0.05, 0.11, 0.88)
-	top_sb.border_color = ShibuyaLcarsUI.COL_CYAN
+	top_sb.bg_color = SpaceUI.COL_BG_DARK
+	top_sb.border_color = SpaceUI.COL_AMBER
 	top_sb.border_width_bottom = 2
 	top_sb.content_margin_left = 14
 	top_sb.content_margin_right = 14
@@ -364,11 +364,11 @@ func _build_ui() -> void:
 	hbox.add_theme_constant_override("separation", 10)
 	top.add_child(hbox)
 
-	var title := ShibuyaLcarsUI.make_stroked_label(16, ShibuyaLcarsUI.COL_YELLOW, 2)
+	var title := SpaceUI.make_label(16, SpaceUI.COL_AMBER_HI, true)
 	title.text = "GALAXY JUMP MAP // %d SYSTEMS" % _order.size()
 	hbox.add_child(title)
 
-	_status_lbl = ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)
+	_status_lbl = SpaceUI.make_label(12, SpaceUI.COL_CYAN_HI, true)
 	_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.add_child(_status_lbl)
 
@@ -376,11 +376,11 @@ func _build_ui() -> void:
 		var b := Button.new()
 		b.text = String(pair[0])
 		var m := int(pair[1])
-		ShibuyaLcarsUI.style_lcars_button(b, ShibuyaLcarsUI.COL_CYAN, m == color_mode)
+		SpaceUI.style_button(b, SpaceUI.COL_CYAN, m == color_mode)
 		b.pressed.connect(func() -> void:
 			color_mode = m
 			for k in _mode_btns.keys():
-				ShibuyaLcarsUI.style_lcars_button(_mode_btns[k], ShibuyaLcarsUI.COL_CYAN, int(k) == color_mode)
+				SpaceUI.style_button(_mode_btns[k], SpaceUI.COL_CYAN, int(k) == color_mode)
 			_refresh_star_colors()
 			_label_overlay.queue_redraw()
 		)
@@ -389,7 +389,7 @@ func _build_ui() -> void:
 
 	var center_btn := Button.new()
 	center_btn.text = "HERE [C]"
-	ShibuyaLcarsUI.style_lcars_button(center_btn, ShibuyaLcarsUI.COL_YELLOW)
+	SpaceUI.style_button(center_btn, SpaceUI.COL_AMBER)
 	center_btn.pressed.connect(func() -> void:
 		var cur := GameState.current_system if galaxy["systems"].has(GameState.current_system) else StarSystems.HOME
 		_center_on(cur, false)
@@ -399,12 +399,12 @@ func _build_ui() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = "CLOSE [M]"
-	ShibuyaLcarsUI.style_lcars_button(close_btn, ShibuyaLcarsUI.COL_PINK)
+	SpaceUI.style_button(close_btn, SpaceUI.COL_RED)
 	close_btn.pressed.connect(_request_close)
 	hbox.add_child(close_btn)
 
 	# Bottom hint strip
-	var hint := ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_ZINC_400, true)
+	var hint := SpaceUI.make_hud_label(11, SpaceUI.COL_TEXT_DIM, true)
 	hint.text = "L-DRAG: ORBIT  ·  R-DRAG / WASD: PAN  ·  SCROLL: ZOOM  ·  CLICK: SELECT STAR  ·  C: CENTER"
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.offset_left = 14
@@ -417,8 +417,8 @@ func _build_ui() -> void:
 	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	panel.offset_left = -PANEL_W
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = ShibuyaLcarsUI.COL_NAVY_GLASS
-	psb.border_color = ShibuyaLcarsUI.COL_CYAN
+	psb.bg_color = SpaceUI.COL_BG_DARK
+	psb.border_color = SpaceUI.COL_AMBER
 	psb.border_width_left = 3
 	psb.content_margin_left = 14
 	psb.content_margin_right = 14
@@ -440,19 +440,19 @@ func _build_ui() -> void:
 	_info_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(_info_box)
 
-	_route_lbl = ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_YELLOW)
+	_route_lbl = SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI)
 	_route_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	outer.add_child(_route_lbl)
 
 	_plot_btn = Button.new()
 	_plot_btn.text = "PLOT JUMP ROUTE"
-	ShibuyaLcarsUI.style_lcars_button(_plot_btn, ShibuyaLcarsUI.COL_YELLOW, true)
+	SpaceUI.style_button(_plot_btn, SpaceUI.COL_AMBER, true)
 	_plot_btn.pressed.connect(_on_plot_pressed)
 	outer.add_child(_plot_btn)
 
 	_target_btn = Button.new()
 	_target_btn.text = "LOCK NEXT GATE & FLY"
-	ShibuyaLcarsUI.style_lcars_button(_target_btn, ShibuyaLcarsUI.COL_EMERALD, true)
+	SpaceUI.style_button(_target_btn, SpaceUI.COL_GREEN, true)
 	_target_btn.pressed.connect(_on_target_gate_pressed)
 	outer.add_child(_target_btn)
 
@@ -488,20 +488,23 @@ func _select_system(star_name: String) -> void:
 	for c in _info_box.get_children():
 		c.queue_free()
 
-	var hdr := ShibuyaLcarsUI.make_stroked_label(20, ShibuyaLcarsUI.COL_YELLOW, 2)
+	var hdr := SpaceUI.make_label(20, SpaceUI.COL_AMBER_HI, true)
 	hdr.text = String(info["label"]).to_upper()
 	_info_box.add_child(hdr)
 
 	var fcol := GalaxyNetwork.faction_color(String(info["faction"]))
+	var gov := SystemLore.government_info(star_name)
 	var badge_row := HBoxContainer.new()
 	badge_row.add_theme_constant_override("separation", 6)
-	badge_row.add_child(ShibuyaLcarsUI.make_pill_badge(GalaxyNetwork.faction_name(String(info["faction"])), fcol, ShibuyaLcarsUI.COL_BLACK, 11))
-	badge_row.add_child(ShibuyaLcarsUI.make_pill_badge("SEC: " + String(info["security"]), ShibuyaLcarsUI.COL_ZINC_800, ShibuyaLcarsUI.COL_WHITE, 11))
+	badge_row.add_child(SpaceUI.make_badge(GalaxyNetwork.faction_name(String(info["faction"])), fcol, SpaceUI.COL_INK, 11))
+	badge_row.add_child(SpaceUI.make_badge(String(gov["short"]), SpaceUI.COL_CYAN, SpaceUI.COL_INK, 11))
+	badge_row.add_child(SpaceUI.make_badge("SEC: " + String(info["security"]), SpaceUI.COL_SURFACE_HI, SpaceUI.COL_TEXT, 11))
 	_info_box.add_child(badge_row)
 
 	var cur_pos := systems[cur_name]["pos"] as Vector3
 	var dist_here := cur_pos.distance_to(info["pos"] as Vector3)
-	var meta_lbl := ShibuyaLcarsUI.make_label(13, ShibuyaLcarsUI.COL_WHITE)
+	var pop := SystemLore.population_info(star_name)
+	var meta_lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT)
 	meta_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var lines := PackedStringArray([
 		"CLASS: %s   |   SOL: %.2f LY" % [String(info["spect"]) if String(info["spect"]) != "" else "M?", float(info["dist_sol"])],
@@ -509,9 +512,12 @@ func _select_system(star_name: String) -> void:
 		"PLANETS: %d   |   COMPANIONS: %d" % [int(info["planet_count"]), (info["companions"] as Array).size()],
 	])
 	if bool(info["inhabited"]):
-		lines.append("ECONOMY: %s (TECH %d)" % [String(info["economy"]).to_upper(), int(info["tech_level"])])
-		lines.append("BASE: %s" % String(info["station_name"]).to_upper())
-		lines.append("CLASS: %s" % GalaxyNetwork.station_type_name(String(info["station_type"])).to_upper())
+		var tl := Economy.tech_level(star_name)
+		var illegal := SystemLore.illegal_goods(star_name)
+		lines.append("ECONOMY: %s (TL %d)   |   GOV: %s" % [String(info["economy"]).to_upper(), tl, String(gov["name"]).to_upper()])
+		lines.append("POP: %s   |   GDP: %s" % [String(pop["pop_text"]).to_upper(), String(pop["gdp_text"]).to_upper()])
+		lines.append("BASE: %s (%s)" % [String(info["station_name"]).to_upper(), GalaxyNetwork.station_type_name(String(info["station_type"])).to_upper()])
+		lines.append("PROHIBITED: %s" % (", ".join(illegal).to_upper() if not illegal.is_empty() else "NONE (OPEN PORT)"))
 		var exps := Economy.exports_of(star_name)
 		var imps := Economy.imports_of(star_name)
 		if not exps.is_empty():
@@ -522,6 +528,21 @@ func _select_system(star_name: String) -> void:
 		lines.append("STATUS: UNINHABITED FRONTIER (NO BASE)")
 	meta_lbl.text = "\n".join(lines)
 	_info_box.add_child(meta_lbl)
+
+	# Curated Anchor / Goat-Soup System Lore + Active Market Rumor
+	var blurb_lbl := SpaceUI.make_label(12, SpaceUI.COL_SILVER)
+	blurb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb_lbl.text = "\n" + SystemLore.blurb(star_name)
+	_info_box.add_child(blurb_lbl)
+
+	if bool(info["inhabited"]):
+		var rumor := Economy.market_rumor(star_name, GameState.market_day)
+		if not rumor.is_empty():
+			var r_col := SpaceUI.COL_AMBER_HI if String(rumor["kind"]) == "SURGE" else SpaceUI.COL_GREEN
+			var r_lbl := SpaceUI.make_label(12, r_col, true)
+			r_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			r_lbl.text = "MARKET WIRE: %s" % String(rumor["headline"]).to_upper()
+			_info_box.add_child(r_lbl)
 
 	# Trade route profit hints from current system (and for cargo currently in hold)
 	if bool(info["inhabited"]) and star_name != cur_name:
@@ -544,10 +565,10 @@ func _select_system(star_name: String) -> void:
 				int(row["profit"]),
 			])
 		if not trade_lines.is_empty():
-			var tr_hdr := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_EMERALD, true)
+			var tr_hdr := SpaceUI.make_label(12, SpaceUI.COL_GREEN, true)
 			tr_hdr.text = "\nTRADE INTEL (FROM %s):" % StarSystems.system_label(cur_name).to_upper()
 			_info_box.add_child(tr_hdr)
-			var tr_lbl := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_WHITE)
+			var tr_lbl := SpaceUI.make_label(12, SpaceUI.COL_TEXT)
 			tr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tr_lbl.text = "\n".join(trade_lines)
 			_info_box.add_child(tr_lbl)
@@ -555,16 +576,16 @@ func _select_system(star_name: String) -> void:
 	# Resource gathering zones in this system
 	var zone_lines := ResourceZones.map_zone_summaries(star_name)
 	if not zone_lines.is_empty():
-		var rz_hdr := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_YELLOW, true)
+		var rz_hdr := SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI, true)
 		rz_hdr.text = "\nRESOURCE ZONES:"
 		_info_box.add_child(rz_hdr)
-		var rz_lbl := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_WHITE)
+		var rz_lbl := SpaceUI.make_label(12, SpaceUI.COL_TEXT)
 		rz_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rz_lbl.text = "\n".join(zone_lines)
 		_info_box.add_child(rz_lbl)
 
 	# Direct jump gate links
-	var gates_hdr := ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)
+	var gates_hdr := SpaceUI.make_label(12, SpaceUI.COL_CYAN_HI, true)
 	gates_hdr.text = "\nDIRECT JUMP GATES:"
 	_info_box.add_child(gates_hdr)
 	var neighbor_list: Array = (galaxy["links"] as Dictionary).get(star_name, [])
@@ -573,7 +594,7 @@ func _select_system(star_name: String) -> void:
 		var seg_ly := (info["pos"] as Vector3).distance_to(systems[nb_name]["pos"] as Vector3)
 		var btn := Button.new()
 		btn.text = "%s  (%.1f LY · %d%% FUEL)" % [StarSystems.system_label(nb_name).to_upper(), seg_ly, Economy.jump_fuel_pct(seg_ly)]
-		ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_CYAN)
+		SpaceUI.style_button(btn, SpaceUI.COL_CYAN)
 		btn.pressed.connect(func() -> void:
 			_center_on(nb_name, false)
 			_select_system(nb_name)
@@ -596,7 +617,7 @@ func _select_system(star_name: String) -> void:
 		_route_lbl.text = "ROUTE (%d HOPS · %.1f LY · %d%% FUEL%s):\n%s" % [
 			hops.size() - 1, ly, fuel, warn, " -> ".join(hop_labels)
 		]
-		_route_lbl.add_theme_color_override("font_color", ShibuyaLcarsUI.COL_PINK if fuel > GameState.fuel_pct else ShibuyaLcarsUI.COL_YELLOW)
+		_route_lbl.add_theme_color_override("font_color", SpaceUI.COL_RED if fuel > GameState.fuel_pct else SpaceUI.COL_AMBER_HI)
 		_plot_btn.disabled = false
 		_target_btn.disabled = false
 	else:
@@ -766,10 +787,10 @@ func _draw_labels() -> void:
 		var col := Color(0.75, 0.85, 0.96, 0.72)
 		var fsize := 11
 		if name == selected_name:
-			col = ShibuyaLcarsUI.COL_YELLOW
+			col = SpaceUI.COL_AMBER_HI
 			fsize = 13
 		elif name == cur:
-			col = ShibuyaLcarsUI.COL_CYAN_LIGHT
+			col = SpaceUI.COL_CYAN_HI
 			fsize = 13
 			text = "* " + text
 		elif route_hops.has(name):

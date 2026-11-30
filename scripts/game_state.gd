@@ -28,14 +28,39 @@ var cargo: Dictionary = {
 	"Silicates": 0,
 	"Core Crystals": 0,
 	"Computers": 0,
+	"Medical Isotopes": 0,
 	"Luxuries": 0,
 	"Artifacts": 0,
+	"Battle Weapons": 0,
+	"Narcotics": 0,
 }
 
 ## Total credits spent on the tons currently held in cargo[item] (mined goods add 0 cost basis).
 var cargo_cost_basis: Dictionary = {
 	"Food": 36,
 	"Alloys": 75,
+}
+
+## Tons already bought from stations today: "system|day|item" -> qty_bought.
+var market_bought_today: Dictionary = {}
+
+## Cumulative net trade profit (feeds Elite pilot rank alongside kills and contracts).
+var trade_profit_total: int = 0
+
+## Freelancer-style faction standings (-100 to +100).
+var faction_rep: Dictionary = {
+	"TERRAN": 10,
+	"CRIMSON": -5,
+	"ERANI": 5,
+	"FREEPORT": 0,
+}
+
+## Allied / rival spillover when one faction's standing changes.
+const FACTION_SPILLOVER := {
+	"TERRAN": {"ERANI": 0.35, "FREEPORT": -0.40, "CRIMSON": -0.30},
+	"ERANI": {"TERRAN": 0.35, "CRIMSON": -0.25, "FREEPORT": -0.20},
+	"CRIMSON": {"TERRAN": -0.35, "ERANI": -0.25, "FREEPORT": 0.25},
+	"FREEPORT": {"TERRAN": -0.45, "CRIMSON": 0.25, "ERANI": -0.20},
 }
 
 ## Persistent build-materials stockpile banked from mined cargo while docked.
@@ -45,7 +70,7 @@ var build_materials: Dictionary = {
 	"Core Crystals": 0,
 }
 
-## Accepted BBS trade/mining/patrol contracts (see Economy.generate_contracts).
+## Accepted BBS trade/mining/patrol/courier/vip/smuggle contracts (see Economy.generate_contracts).
 var active_contracts: Array[Dictionary] = []
 var completed_contracts: int = 0
 
@@ -57,10 +82,13 @@ var missions: Array[Dictionary] = [
 ]
 
 var parts: Array[Dictionary] = [
-	{"name": "Pulse Laser Mk II", "cost": 650, "owned": false, "upgrade_key": "laser"},
-	{"name": "Shield Booster (+40)", "cost": 520, "owned": false, "upgrade_key": "shield"},
-	{"name": "Cargo Rack (+10t)", "cost": 400, "owned": false, "upgrade_key": "cargo"},
-	{"name": "Fuel Scoop", "cost": 350, "owned": false, "upgrade_key": "scoop"},
+	{"name": "Pulse Laser Mk II", "cost": 650, "owned": false, "upgrade_key": "laser", "min_tech": 6},
+	{"name": "Shield Booster (+40)", "cost": 520, "owned": false, "upgrade_key": "shield", "min_tech": 7},
+	{"name": "Cargo Rack (+10t)", "cost": 400, "owned": false, "upgrade_key": "cargo", "min_tech": 3},
+	{"name": "Fuel Scoop", "cost": 350, "owned": false, "upgrade_key": "scoop", "min_tech": 4},
+	{"name": "Trade Scanner Mk I", "cost": 480, "owned": false, "upgrade_key": "scanner", "min_tech": 5},
+	{"name": "ECM Countermeasure", "cost": 820, "owned": false, "upgrade_key": "ecm", "min_tech": 9},
+	{"name": "Military Pulse Laser", "cost": 1650, "owned": false, "upgrade_key": "mil_laser", "min_tech": 12},
 ]
 
 var star_routes: Array[String] = [
@@ -121,21 +149,35 @@ func avg_cost(item: String) -> int:
 	return roundi(float(cargo_cost_basis.get(item, 0)) / float(held))
 
 
-## Buy up to `qty` tons of `item` at current system's price. Returns actual tons bought.
+## Remaining station stock (in tons) available to buy today at current_system.
+func available_stock(item: String) -> int:
+	var base_stock := Economy.daily_stock(current_system, item, market_day)
+	var key := "%s|%d|%s" % [current_system, market_day, item]
+	var bought := int(market_bought_today.get(key, 0))
+	return maxi(0, base_stock - bought)
+
+
+## Buy up to `qty` tons of `item` at current system's price, respecting finite daily station stock.
+## Returns actual tons bought.
 func buy_cargo(item: String, qty: int) -> int:
 	if qty <= 0 or not cargo.has(item):
 		return 0
 	var unit := buy_price(item)
 	if unit <= 0:
 		return 0
+	var stock := available_stock(item)
+	if stock <= 0:
+		return 0
 	var max_afford := credits / unit
-	var actual := mini(qty, mini(max_afford, free_cargo()))
+	var actual := mini(qty, mini(stock, mini(max_afford, free_cargo())))
 	if actual <= 0:
 		return 0
 	var spent := actual * unit
 	credits -= spent
 	cargo[item] = int(cargo[item]) + actual
 	cargo_cost_basis[item] = int(cargo_cost_basis.get(item, 0)) + spent
+	var key := "%s|%d|%s" % [current_system, market_day, item]
+	market_bought_today[key] = int(market_bought_today.get(key, 0)) + actual
 	return actual
 
 
@@ -150,10 +192,13 @@ func sell_cargo(item: String, qty: int) -> Dictionary:
 	var rev := actual * unit
 	var basis := int(cargo_cost_basis.get(item, 0))
 	var basis_removed := basis if actual >= held else roundi(float(basis) * float(actual) / float(held))
+	var profit := rev - basis_removed
 	credits += rev
+	if profit > 0:
+		trade_profit_total += profit
 	cargo[item] = held - actual
 	cargo_cost_basis[item] = maxi(0, basis - basis_removed)
-	return {"qty": actual, "revenue": rev, "profit": rev - basis_removed}
+	return {"qty": actual, "revenue": rev, "profit": profit}
 
 
 ## Add mined/scooped resources into the unified cargo hold (0 credit cost basis). Returns actual tons added.
@@ -217,10 +262,12 @@ func can_turn_in_contract(contract: Dictionary) -> bool:
 	var dest := String(contract.get("dest_system", ""))
 	if dest != "" and dest != current_system:
 		return false
-	if kind == "mining" or kind == "delivery":
+	if kind == "mining" or kind == "delivery" or kind == "smuggle":
 		var item := String(contract.get("item", ""))
 		var qty := int(contract.get("qty", 0))
 		return qty > 0 and int(cargo.get(item, 0)) >= qty
+	if kind == "courier" or kind == "vip":
+		return dest != "" and dest == current_system
 	if kind == "patrol":
 		var need := int(contract.get("kills_needed", 0))
 		var start := int(contract.get("kills_start", 0))
@@ -228,7 +275,7 @@ func can_turn_in_contract(contract: Dictionary) -> bool:
 	return false
 
 
-## Turn in an eligible active contract: deducts delivered cargo (if any), pays credits, removes from active.
+## Turn in an eligible active contract: deducts delivered cargo (if any), pays credits, awards faction rep, clears.
 func turn_in_contract(contract_id: String) -> int:
 	for i in active_contracts.size():
 		var c := active_contracts[i]
@@ -237,7 +284,7 @@ func turn_in_contract(contract_id: String) -> int:
 		if not can_turn_in_contract(c):
 			return 0
 		var kind := String(c.get("kind", ""))
-		if kind == "mining" or kind == "delivery":
+		if kind == "mining" or kind == "delivery" or kind == "smuggle":
 			var item := String(c.get("item", ""))
 			var qty := int(c.get("qty", 0))
 			var held := int(cargo.get(item, 0))
@@ -248,9 +295,67 @@ func turn_in_contract(contract_id: String) -> int:
 		var reward := int(c.get("reward", 0))
 		credits += reward
 		completed_contracts += 1
+		var fac := String(c.get("faction", ""))
+		var rep_gain := int(c.get("rep_reward", 0))
+		if fac != "" and rep_gain != 0:
+			adjust_faction_rep(fac, rep_gain)
 		active_contracts.remove_at(i)
 		return reward
 	return 0
+
+
+## Adjust standing with `faction_id` (-100..+100) and apply Freelancer-style allied/rival spillover.
+func adjust_faction_rep(faction_id: String, delta: int) -> void:
+	var fid := faction_id.to_upper()
+	if not faction_rep.has(fid) or delta == 0:
+		return
+	faction_rep[fid] = clampi(int(faction_rep[fid]) + delta, -100, 100)
+	var spill: Dictionary = FACTION_SPILLOVER.get(fid, {})
+	for other_id: String in spill.keys():
+		if not faction_rep.has(other_id):
+			continue
+		var s_delta := roundi(float(delta) * float(spill[other_id]))
+		if s_delta != 0:
+			faction_rep[other_id] = clampi(int(faction_rep[other_id]) + s_delta, -100, 100)
+
+
+func faction_standing_label(faction_id: String) -> String:
+	var val := int(faction_rep.get(faction_id.to_upper(), 0))
+	if val >= 50:
+		return "ALLIED"
+	if val >= 15:
+		return "FRIENDLY"
+	if val <= -50:
+		return "HOSTILE"
+	if val <= -15:
+		return "UNFRIENDLY"
+	return "NEUTRAL"
+
+
+## Classic Elite pilot rank driven by combat kills, completed contracts, and net trade profit.
+func pilot_rank() -> String:
+	var score := kills * 12 + completed_contracts * 10 + (trade_profit_total / 400)
+	if score >= 600:
+		return "ELITE"
+	if score >= 360:
+		return "DEADLY"
+	if score >= 210:
+		return "DANGEROUS"
+	if score >= 110:
+		return "COMPETENT"
+	if score >= 55:
+		return "AVERAGE"
+	if score >= 24:
+		return "POOR"
+	if score >= 8:
+		return "MOSTLY HARMLESS"
+	return "HARMLESS"
+
+
+## True if `part` is stocked by the current system's Tech Level.
+func is_part_available_here(part: Dictionary) -> bool:
+	var min_tl := int(part.get("min_tech", 1))
+	return Economy.tech_level(current_system) >= min_tl
 
 
 func ready_contracts_here() -> Array[Dictionary]:

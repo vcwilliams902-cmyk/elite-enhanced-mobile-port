@@ -4,12 +4,12 @@
  "level": 3,
  "room_id": 41,
  "glb": "res://assets/models/interiors/v4_ten_forward.glb",
- "light_scale": 3.3041,
+ "light_scale": 3.3113,
  "floor_y": 7.0,
  "lounge_floor_y": 7.36,
  "tris": {
-  "lit": 16434,
-  "glow": 4952,
+  "lit": 16454,
+  "glow": 4964,
   "glass": 18
  },
  "lights": [
@@ -75,6 +75,28 @@
    ],
    "range": 6.0,
    "energy": 0.7
+  }
+ ],
+ "doors": [
+  {
+   "label": "D03_TEN_FORWARD_V4",
+   "deck": 3,
+   "room": "CREW LOUNGE (TEN-FORWARD)",
+   "style": "standard",
+   "visual": "v4",
+   "pos": [
+    0.0,
+    7.0,
+    -33.025
+   ],
+   "rot_y": 0.0,
+   "width": 1.6,
+   "height": 2.45,
+   "open_radius": 2.6,
+   "leaves": [
+    "DoorLeaf_TenForward_L",
+    "DoorLeaf_TenForward_R"
+   ]
   }
  ],
  "station": {

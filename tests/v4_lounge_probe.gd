@@ -62,6 +62,8 @@ func _run() -> void:
 					vals.append(v)
 			elif m != null and m.resource_name == "TNG_Glass":
 				glass += 1
+			elif m != null and m.resource_name.begins_with("V4_Dyn_"):
+				pass  # runtime-lit by design (door leaves, faces into other rooms)
 			elif m is StandardMaterial3D and (m as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 				glow += 1
 			else:
@@ -88,6 +90,25 @@ func _run() -> void:
 		if String(probe[2]).begins_with("pit"):
 			want = want + 0.37  # the lacquer table top is what a ray straight down hits first
 		_check(absf(y - want) < 0.06, "%s at y %.2f (want %.2f)" % [probe[2], y, want])
+
+	# The bridge and the bespoke doors (leaf meshes ride the door bodies)
+	var bridge := _zone.get_node_or_null("V4_v4_bridge") as Node3D
+	_check(bridge != null, "the v4 bridge is in the ship interior")
+	var bm: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/deckplans/v4_bridge_meta.json"))
+	for d: Dictionary in (rm.get("doors", []) as Array) + (bm.get("doors", []) as Array):
+		var door := _zone.get_node_or_null("Door_" + String(d["label"]).validate_node_name())
+		var riding := 0
+		if door != null:
+			for leaf_name in d["leaves"]:
+				var leaf := door.find_child(String(leaf_name), true, false)
+				if leaf != null and leaf.get_parent() is AnimatableBody3D:
+					riding += 1
+		_check(door != null and riding == 2, "door %s has its two v4 leaves on its moving bodies" % d["label"])
+	var bstat := false
+	for s in _zone.get("_stations"):
+		if (s as Dictionary).get("id", "") == "captain_chair":
+			bstat = true
+	_check(bstat, "the captain's chair station is still registered")
 
 	var has_station := false
 	for s in _zone.get("_stations"):
@@ -118,6 +139,10 @@ func _shots(rm: Dictionary) -> void:
 		"godot_b_bow": [Vector3(2.2, main + 1.65, -56.5), Vector3(-3.0, z0 + 0.9, -37.0)],
 		"godot_c_pit": [Vector3(-1.6, z0 + 1.15, -45.3), Vector3(9.0, z0 + 1.6, -44.0)],
 		"godot_d_bar": [Vector3(6.5, main + 1.6, -38.6), Vector3(3.0, z0 + 1.2, -33.4)],
+		"godot_bridge_a_tactical": [Vector3(0.0, 15.65, -23.5), Vector3(0.0, 15.0, -28.6)],
+		"godot_bridge_b_corner": [Vector3(4.2, 15.6, -25.6), Vector3(-1.6, 14.9, -23.6)],
+		"godot_bridge_c_captain": [Vector3(0.0, 15.36, -26.3), Vector3(0.0, 15.2, -31.0)],
+		"godot_bridge_d_aft": [Vector3(3.9, 15.6, -20.3), Vector3(-1.0, 15.2, -18.2)],
 	}
 	for name: String in shots:
 		var p: Array = shots[name]

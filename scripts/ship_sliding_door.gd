@@ -9,6 +9,9 @@ var _width: float = 1.6
 var _height: float = 2.45
 var _thickness: float = 0.14
 var _style: String = "standard"
+## "v4": the leaves are meshes modelled with their room (DoorLeaf_* in a v4 room glb); this node only supplies the
+## moving collision bodies and the opening logic, and the room reparents its leaf meshes onto leaf_bodies().
+var _visual: String = ""
 var _open_radius: float = 2.3
 var _slide_speed: float = 3.2
 var _open_t: float = 0.0
@@ -26,6 +29,7 @@ static func create(cfg: Dictionary) -> TNGSlidingDoor:
 	if lbl != "":
 		door.name = "Door_" + lbl.validate_node_name()
 	door._style = String(cfg.get("style", "standard"))
+	door._visual = String(cfg.get("visual", ""))
 	door._width = maxf(0.8, float(cfg.get("width", 1.6)))
 	door._height = maxf(1.8, float(cfg.get("height", 2.45)))
 	door._thickness = clampf(float(cfg.get("thickness", 0.14)), 0.06, 0.30)
@@ -43,6 +47,10 @@ static func create(cfg: Dictionary) -> TNGSlidingDoor:
 		door.set_meta("door_label", lbl)
 	door._build_door()
 	return door
+
+
+func leaf_bodies() -> Array[AnimatableBody3D]:
+	return [_leaf_l, _leaf_r]
 
 
 func is_open() -> bool:
@@ -94,7 +102,9 @@ func _build_door() -> void:
 		col.position = Vector3(0.0, mid_y, 0.0)
 		body.add_child(col)
 
-		if _style == "glass":
+		if _visual == "v4":
+			pass  # leaves come from the room's glb
+		elif _style == "glass":
 			# Translucide glass leaf wrapped in brushed steel/navy stiles (never named TNG_Glass)
 			_add_mesh(body, "GlassPane", Vector3(leaf_w - 0.14, _height - 0.34, _thickness * 0.25),
 				Vector3(0.0, mid_y, 0.0), mats["glass"])
@@ -134,6 +144,8 @@ func _build_door() -> void:
 		else:
 			_leaf_r = body
 
+	if _visual == "v4":
+		return
 	# Compact LCARS keypad touchplates on both jamb sides (front & back faces of the doorframe)
 	var jamb_x := _width * 0.5 + 0.12
 	var jamb_z := _thickness * 0.65

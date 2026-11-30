@@ -120,5 +120,5 @@ func _update_hud() -> void:
 	var dist := _pos.length()
 	var state := SunRules.state_name(SunRules.heat_state(dist, _system.sun_radius))
 	_label.text = "SOL SYSTEM 1:10\nSun: %s (%.1f radii)  %s   Hull: %d%%\nNearest surface: %s\nOrbits: %s days/s\n\nWASD/QE fly, Shift faster, mouse look, 0-9 go to a body, J jump in, T speed, Esc release" % [
-		ShibuyaLcarsUI.format_dist(dist), dist / _system.sun_radius, state, int(_hull),
-		ShibuyaLcarsUI.format_dist(_gap()), str(TIME_SCALES[_time_idx])]
+		SpaceUI.format_dist(dist), dist / _system.sun_radius, state, int(_hull),
+		SpaceUI.format_dist(_gap()), str(TIME_SCALES[_time_idx])]

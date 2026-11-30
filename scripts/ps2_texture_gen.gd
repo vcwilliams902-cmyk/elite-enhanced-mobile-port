@@ -562,28 +562,57 @@ static func make_sign_texture(
 
 
 static func make_lcars_panel_texture(
-	accent_a: Color = Color(0.98, 0.66, 0.22),
-	accent_b: Color = Color(0.36, 0.82, 0.96),
+	accent_a: Color = Color(0.91, 0.64, 0.22),
+	accent_b: Color = Color(0.22, 0.74, 0.97),
 	size: int = 128
 ) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var bg := Color(0.05, 0.07, 0.14)
+	var bg := Color(0.05, 0.07, 0.11)
+	var grid_col := Color(0.14, 0.20, 0.30)
+	var cx := float(size) * 0.72
+	var cy := float(size) * 0.42
+	var ring_r := float(size) * 0.20
 	for y in size:
 		for x in size:
 			var col := bg
-			if x < 18 or y < 14:
-				col = accent_a if y < 64 else accent_b
-			elif x >= 24 and y >= 22 and x < size - 8 and y < size - 8:
-				var row := (y - 22) / 14
-				var blk := (x - 24) / 22
-				if (y - 22) % 14 < 10 and (x - 24) % 22 < 18:
-					var h := _hash_px(blk, row, 91)
-					if h > 0.72:
-						col = accent_b
-					elif h > 0.45:
-						col = accent_a
-					elif h > 0.25:
-						col = Color(0.92, 0.48, 0.68)
+			# Crisp 1px tactical hairline border + thin top accent rule
+			if x == 1 or x == size - 2 or y == 1 or y == size - 2:
+				col = grid_col
+			elif y >= 3 and y <= 6 and x >= 4 and x < size - 4:
+				col = accent_a if x < int(size * 0.28) else grid_col
+			elif y == 10 and x >= 4 and x < size - 4:
+				col = grid_col
+			# Left half: straight horizontal telemetry bars
+			elif x >= 8 and x < int(size * 0.46) and y >= 18 and y < int(size * 0.68):
+				var row := (y - 18) / 10
+				if (y - 18) % 10 < 6:
+					var fill_w := int((0.35 + 0.60 * _hash_px(row, 3, 91)) * float(size) * 0.38)
+					if (x - 8) < fill_w:
+						col = accent_a if row % 2 == 0 else accent_b
+					else:
+						col = Color(0.10, 0.14, 0.22)
+			# Right half: circular tactical scanner ring
+			elif x >= int(size * 0.48) and y >= 14 and y < int(size * 0.70):
+				var dx := float(x) - cx
+				var dy := float(y) - cy
+				var dist := sqrt(dx * dx + dy * dy)
+				if absf(dist - ring_r) < 1.8:
+					col = accent_b
+				elif absf(dist - ring_r * 0.5) < 1.0:
+					col = grid_col
+				elif dist < 3.2:
+					col = accent_a
+				elif absf(dx) < 0.7 and dist < ring_r:
+					col = grid_col
+				elif absf(dy) < 0.7 and dist < ring_r:
+					col = grid_col
+			# Horizontal divider & bottom compact tactical keys
+			elif y == int(size * 0.74) and x >= 6 and x < size - 6:
+				col = grid_col
+			elif y >= int(size * 0.80) and y < size - 6 and x >= 8 and x < size - 8:
+				var k_idx := (x - 8) / 20
+				if (x - 8) % 20 < 15 and (y - int(size * 0.80)) < 10:
+					col = accent_a if k_idx % 3 == 0 else (accent_b if k_idx % 3 == 1 else Color(0.20, 0.28, 0.40))
 			img.set_pixel(x, y, _quantize_ps2(col, x, y))
 	return _make_tex(img)
 

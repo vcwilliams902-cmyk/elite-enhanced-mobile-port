@@ -204,12 +204,12 @@ func _setup_ui() -> void:
 	add_child(layer)
 
 	# Top title banner
-	var title := ShibuyaLcarsUI.make_stroked_label(22, ShibuyaLcarsUI.COL_YELLOW, 3)
+	var title := SpaceUI.make_hud_label(20, SpaceUI.COL_AMBER_HI, true)
 	title.text = "PACIFICA DRY DOCK // MODULAR FABRICATOR"
 	title.position = Vector2(20, 12)
 	layer.add_child(title)
 
-	_lbl_credits = ShibuyaLcarsUI.make_stroked_label(16, ShibuyaLcarsUI.COL_CYAN, 2)
+	_lbl_credits = SpaceUI.make_hud_label(15, SpaceUI.COL_CYAN_HI, true)
 	_lbl_credits.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_lbl_credits.offset_left = -300
 	_lbl_credits.offset_right = -20
@@ -218,7 +218,7 @@ func _setup_ui() -> void:
 	layer.add_child(_lbl_credits)
 
 	# Left panel: Hull, Proportions, Core/Drive/Livery, and KSP Snap Parts Tray
-	var left_panel := _make_panel(Vector2(16, 54), Vector2(322, 578), ShibuyaLcarsUI.COL_CYAN)
+	var left_panel := _make_panel(Vector2(16, 54), Vector2(322, 578), SpaceUI.COL_CYAN)
 	layer.add_child(left_panel)
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 6)
@@ -233,7 +233,7 @@ func _setup_ui() -> void:
 		var fbtn := Button.new()
 		fbtn.text = String(fspec[1])
 		fbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShibuyaLcarsUI.style_lcars_button(fbtn, ShibuyaLcarsUI.COL_YELLOW if fid == "all" else ShibuyaLcarsUI.COL_CYAN)
+		SpaceUI.style_button(fbtn, SpaceUI.COL_AMBER if fid == "all" else SpaceUI.COL_CYAN, fid == "all")
 		fbtn.pressed.connect(func() -> void: _set_family_filter(fid))
 		fam_row.add_child(fbtn)
 		_family_buttons[fid] = fbtn
@@ -253,7 +253,7 @@ func _setup_ui() -> void:
 	_lbl_livery = _add_selector(lv, "4. FLEET LIVERY", func(dir: int) -> void: _cycle("livery", ShipCreatorCatalog.LIVERIES, dir))
 
 	# 5. KSP-Style Fabricate & Snap Parts Tray
-	var tray_hdr := ShibuyaLcarsUI.make_stroked_label(12, ShibuyaLcarsUI.COL_YELLOW, 1)
+	var tray_hdr := SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI, true)
 	tray_hdr.text = "5. SNAP PODS ONTO HULL (CLICK TO PLACE)"
 	lv.add_child(tray_hdr)
 
@@ -267,7 +267,7 @@ func _setup_ui() -> void:
 		var btn := Button.new()
 		btn.text = "+ " + String(adef["name"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShibuyaLcarsUI.style_lcars_button(btn, ShibuyaLcarsUI.COL_CYAN)
+		SpaceUI.style_button(btn, SpaceUI.COL_CYAN)
 		btn.pressed.connect(func() -> void: _select_snap_part(aid))
 		grid.add_child(btn)
 		_part_buttons[aid] = btn
@@ -279,86 +279,86 @@ func _setup_ui() -> void:
 	_btn_mirror = Button.new()
 	_btn_mirror.text = "[X] SYM: ON"
 	_btn_mirror.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ShibuyaLcarsUI.style_lcars_button(_btn_mirror, ShibuyaLcarsUI.COL_EMERALD)
+	SpaceUI.style_button(_btn_mirror, SpaceUI.COL_GREEN)
 	_btn_mirror.pressed.connect(_toggle_mirror)
 	tool_row.add_child(_btn_mirror)
 
 	_btn_rot = Button.new()
 	_btn_rot.text = "[R] 0°"
-	ShibuyaLcarsUI.style_lcars_button(_btn_rot, ShibuyaLcarsUI.COL_YELLOW)
+	SpaceUI.style_button(_btn_rot, SpaceUI.COL_AMBER)
 	_btn_rot.pressed.connect(_rotate_part)
 	tool_row.add_child(_btn_rot)
 
 	var btn_undo := Button.new()
 	btn_undo.text = "UNDO"
-	ShibuyaLcarsUI.style_lcars_button(btn_undo, ShibuyaLcarsUI.COL_PEACH)
+	SpaceUI.style_button(btn_undo, SpaceUI.COL_CORAL)
 	btn_undo.pressed.connect(_undo_last_part)
 	tool_row.add_child(btn_undo)
 
 	var btn_clr := Button.new()
 	btn_clr.text = "CLR"
-	ShibuyaLcarsUI.style_lcars_button(btn_clr, ShibuyaLcarsUI.COL_PEACH)
+	SpaceUI.style_button(btn_clr, SpaceUI.COL_CORAL)
 	btn_clr.pressed.connect(_clear_parts)
 	tool_row.add_child(btn_clr)
 
-	var hint := ShibuyaLcarsUI.make_stroked_label(11, Color(0.75, 0.85, 0.96), 1)
+	var hint := SpaceUI.make_label(11, SpaceUI.COL_TEXT_DIM)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.text = "Right-Drag: Orbit · Scroll: Zoom · [Space] Spin · [Esc] Cancel Pod"
 	lv.add_child(hint)
 
 	# Right panel: Live Ship Spec & Commission buttons
-	var right_panel := _make_panel(Vector2(-342, 54), Vector2(326, 514), ShibuyaLcarsUI.COL_YELLOW, true)
+	var right_panel := _make_panel(Vector2(-342, 54), Vector2(326, 514), SpaceUI.COL_AMBER, true)
 	layer.add_child(right_panel)
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 9)
 	right_panel.add_child(rv)
 
-	_lbl_role = ShibuyaLcarsUI.make_stroked_label(15, ShibuyaLcarsUI.COL_YELLOW, 2)
+	_lbl_role = SpaceUI.make_label(15, SpaceUI.COL_AMBER_HI, true)
 	_lbl_role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rv.add_child(_lbl_role)
 
-	_lbl_desc = ShibuyaLcarsUI.make_stroked_label(12, ShibuyaLcarsUI.COL_WHITE, 1)
+	_lbl_desc = SpaceUI.make_label(12, SpaceUI.COL_TEXT)
 	_lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rv.add_child(_lbl_desc)
 
-	_lbl_stats = ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_CYAN_LIGHT, 2)
+	_lbl_stats = SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
 	rv.add_child(_lbl_stats)
 
-	_lbl_cost = ShibuyaLcarsUI.make_stroked_label(15, ShibuyaLcarsUI.COL_PEACH, 2)
+	_lbl_cost = SpaceUI.make_label(14, SpaceUI.COL_CORAL, true)
 	rv.add_child(_lbl_cost)
 
 	_btn_commission = Button.new()
 	_btn_commission.text = "COMMISSION & FLY SHIP"
-	ShibuyaLcarsUI.style_lcars_button(_btn_commission, ShibuyaLcarsUI.COL_EMERALD)
+	SpaceUI.style_button(_btn_commission, SpaceUI.COL_GREEN, true)
 	_btn_commission.pressed.connect(_commission_ship)
 	rv.add_child(_btn_commission)
 
 	var btn_fold := Button.new()
 	btn_fold.text = "[F] FOLD / UNFOLD TIE-WINGS"
-	ShibuyaLcarsUI.style_lcars_button(btn_fold, ShibuyaLcarsUI.COL_YELLOW)
+	SpaceUI.style_button(btn_fold, SpaceUI.COL_AMBER)
 	btn_fold.pressed.connect(_toggle_wings)
 	rv.add_child(btn_fold)
 
 	var btn_stock := Button.new()
 	btn_stock.text = "RESET TO STOCK HERO CORVETTE"
-	ShibuyaLcarsUI.style_lcars_button(btn_stock, ShibuyaLcarsUI.COL_CYAN)
+	SpaceUI.style_button(btn_stock, SpaceUI.COL_CYAN)
 	btn_stock.pressed.connect(_reset_to_stock_hero)
 	rv.add_child(btn_stock)
 
 	var btn_free := Button.new()
 	btn_free.text = "FREE BLOCK BUILDER (CUSTOM BRICKS)"
-	ShibuyaLcarsUI.style_lcars_button(btn_free, ShibuyaLcarsUI.COL_CYAN)
+	SpaceUI.style_button(btn_free, SpaceUI.COL_CYAN)
 	btn_free.pressed.connect(_open_block_builder)
 	rv.add_child(btn_free)
 
 	var btn_back := Button.new()
 	btn_back.text = "RETURN TO PACIFICA STATION"
-	ShibuyaLcarsUI.style_lcars_button(btn_back, ShibuyaLcarsUI.COL_PEACH)
+	SpaceUI.style_button(btn_back, SpaceUI.COL_CORAL)
 	btn_back.pressed.connect(_return_to_station)
 	rv.add_child(btn_back)
 
 	# Bottom toast
-	_toast_lbl = ShibuyaLcarsUI.make_stroked_label(15, ShibuyaLcarsUI.COL_EMERALD, 2)
+	_toast_lbl = SpaceUI.make_hud_label(15, SpaceUI.COL_GREEN, true)
 	_toast_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_lbl.offset_top = -44
@@ -379,11 +379,10 @@ func _make_panel(pos: Vector2, sz: Vector2, accent: Color, anchor_right: bool = 
 		p.position = pos
 		p.custom_minimum_size = sz
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.08, 0.14, 0.88)
+	sb.bg_color = SpaceUI.COL_BG_DARK
 	sb.border_color = accent
 	sb.border_width_left = 4
-	sb.corner_radius_top_right = 8
-	sb.corner_radius_bottom_right = 8
+	sb.set_corner_radius_all(2)
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
 	sb.content_margin_top = 10
@@ -393,7 +392,7 @@ func _make_panel(pos: Vector2, sz: Vector2, accent: Color, anchor_right: bool = 
 
 
 func _add_selector(parent: VBoxContainer, heading: String, on_step: Callable) -> Label:
-	var hdr := ShibuyaLcarsUI.make_stroked_label(11, ShibuyaLcarsUI.COL_YELLOW, 1)
+	var hdr := SpaceUI.make_label(11, SpaceUI.COL_AMBER_HI, true)
 	hdr.text = heading
 	parent.add_child(hdr)
 
@@ -401,18 +400,18 @@ func _add_selector(parent: VBoxContainer, heading: String, on_step: Callable) ->
 	row.add_theme_constant_override("separation", 6)
 	var b_prev := Button.new()
 	b_prev.text = " < "
-	ShibuyaLcarsUI.style_lcars_button(b_prev, ShibuyaLcarsUI.COL_CYAN)
+	SpaceUI.style_button(b_prev, SpaceUI.COL_CYAN)
 	b_prev.pressed.connect(func() -> void: on_step.call(-1))
 	row.add_child(b_prev)
 
-	var lbl := ShibuyaLcarsUI.make_stroked_label(13, ShibuyaLcarsUI.COL_WHITE, 2)
+	var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(lbl)
 
 	var b_next := Button.new()
 	b_next.text = " > "
-	ShibuyaLcarsUI.style_lcars_button(b_next, ShibuyaLcarsUI.COL_CYAN)
+	SpaceUI.style_button(b_next, SpaceUI.COL_CYAN)
 	b_next.pressed.connect(func() -> void: on_step.call(1))
 	row.add_child(b_next)
 	parent.add_child(row)
@@ -422,7 +421,7 @@ func _add_selector(parent: VBoxContainer, heading: String, on_step: Callable) ->
 func _add_slider(parent: VBoxContainer, title: String, mn: float, mx: float, val: float, on_change: Callable) -> Array:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var lbl := ShibuyaLcarsUI.make_stroked_label(11, ShibuyaLcarsUI.COL_CYAN_LIGHT, 1)
+	var lbl := SpaceUI.make_label(11, SpaceUI.COL_CYAN_HI, true)
 	lbl.custom_minimum_size = Vector2(92, 0)
 	lbl.text = "%s %.2fx" % [title, val]
 	row.add_child(lbl)
@@ -462,7 +461,7 @@ func _set_family_filter(fid: String) -> void:
 	_family_filter = fid
 	for k: String in _family_buttons.keys():
 		var b: Button = _family_buttons[k]
-		ShibuyaLcarsUI.style_lcars_button(b, ShibuyaLcarsUI.COL_YELLOW if k == fid else ShibuyaLcarsUI.COL_CYAN)
+		SpaceUI.style_button(b, SpaceUI.COL_AMBER if k == fid else SpaceUI.COL_CYAN, k == fid)
 	var list := _filtered_hulls()
 	if not list.is_empty():
 		var cur := String(_cfg.get("hull", "wedge"))
@@ -512,8 +511,8 @@ func _select_snap_part(part_id: String) -> void:
 	_active_part_id = "" if _active_part_id == part_id else part_id
 	for aid: String in _part_buttons.keys():
 		var btn: Button = _part_buttons[aid]
-		var col := ShibuyaLcarsUI.COL_YELLOW if aid == _active_part_id else ShibuyaLcarsUI.COL_CYAN
-		ShibuyaLcarsUI.style_lcars_button(btn, col)
+		var col := SpaceUI.COL_AMBER if aid == _active_part_id else SpaceUI.COL_CYAN
+		SpaceUI.style_button(btn, col, aid == _active_part_id)
 	if _active_part_id != "":
 		_auto_spin = false
 		_rebuild_ghost()
@@ -618,7 +617,7 @@ func _commit_snapped_part() -> void:
 func _toggle_mirror() -> void:
 	_mirror_sym = not _mirror_sym
 	_btn_mirror.text = "[X] SYM: ON" if _mirror_sym else "[X] SYM: OFF"
-	ShibuyaLcarsUI.style_lcars_button(_btn_mirror, ShibuyaLcarsUI.COL_EMERALD if _mirror_sym else ShibuyaLcarsUI.COL_PEACH)
+	SpaceUI.style_button(_btn_mirror, SpaceUI.COL_GREEN if _mirror_sym else SpaceUI.COL_CORAL)
 
 
 func _rotate_part() -> void:
@@ -702,8 +701,8 @@ func _rebuild_ship() -> void:
 	)
 	var gs := get_node_or_null("/root/GameState")
 	var creds := int(gs.get("credits")) if gs != null else 1000
-	_lbl_credits.text = "CREDITS: %s CR" % ShibuyaLcarsUI.format_int(creds)
-	_lbl_cost.text = "FABRICATION COST: %s CR" % ShibuyaLcarsUI.format_int(int(st["cost"]))
+	_lbl_credits.text = "CREDITS: %s CR" % SpaceUI.format_int(creds)
+	_lbl_cost.text = "FABRICATION COST: %s CR" % SpaceUI.format_int(int(st["cost"]))
 
 
 func _commission_ship() -> void:

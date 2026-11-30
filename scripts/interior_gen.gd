@@ -20,7 +20,9 @@ const SPINE := Color(0.98, 0.98, 1.0)
 const NagaiTerrain := preload("res://scripts/nagai_terrain.gd")
 const NagaiCity := preload("res://scripts/nagai_city.gd")
 const PromenadeKit := preload("res://scripts/promenade_kit.gd")
+const StarportPlazaHub := preload("res://scripts/starport_plaza_hub.gd")
 const StationRail := preload("res://scripts/station_rail.gd")
+const USE_STARPORT_PLAZA := true  # Oval Starport Plaza + Unified Starter Ship on the pad
 
 const PROM_U_CENTER := -PI * 0.5
 const PROM_Z_CENTER := 68.0
@@ -128,7 +130,12 @@ static func build_interior(
 		var h_right := Vector3(-sin(PROM_U_CENTER), cos(PROM_U_CENTER), 0.0).normalized()
 		hub_xform = Transform3D(Basis(h_right, h_up, Vector3.BACK), hub_pos)
 
-	var hub_res := PromenadeKit.build(parent, station_name, seed_val, palette, hub_xform)
+	var using_starport_plaza := USE_STARPORT_PLAZA and ResourceLoader.exists(StarportPlazaHub.PLAZA_GLB)
+	var hub_res: Dictionary
+	if using_starport_plaza:
+		hub_res = StarportPlazaHub.build(parent, station_name, seed_val, palette, hub_xform, style)
+	else:
+		hub_res = PromenadeKit.build(parent, station_name, seed_val, palette, hub_xform)
 	var rail := {}
 	if kind == SurfaceKind.CYLINDER:
 		rail = StationRail.plan(
@@ -138,8 +145,8 @@ static func build_interior(
 
 	# 3. Hiroshi Nagai City, Roads, Viaducts, Pools & Palms (cylinder-mapped)
 	NagaiCity.flight_boxes = []
-	if kind == SurfaceKind.CYLINDER:
-		# the enclosed promenade is a building too: ships should not fly through its glass
+	if kind == SurfaceKind.CYLINDER and not using_starport_plaza:
+		# the old enclosed promenade has a glass roof; the open-air Starport Plaza does not
 		var hub_r := (radius - 1.6095) * scale_factor
 		NagaiCity.flight_boxes.append_array(PromenadeKit.flight_boxes(PROM_U_CENTER, PROM_Z_CENTER * scale_factor, 1.6095 * scale_factor, hub_r))
 	if style != StationTheme.Style.INDUSTRIAL_FOUNDRY:
@@ -256,11 +263,12 @@ static func build_interior(
 		spine_mi.material_override = mat_unlit
 		parent.add_child(spine_mi)
 
-	# 4. Parked Hero Ship on Pad 0 (North +Z radial landing pad, raised cleanly onto pad deck, facing gangway)
-	var ship_inst: Node3D = null
-	var ship_upgrades: Dictionary = {}
-	var ship_interior_refs: Dictionary = {}
-	var hero_ship_scene := load("res://assets/models/hero_ship.glb") as PackedScene
+	# 4. Parked Ship: StarportPlazaHub already parks the unified Starter Ship on the oval pad;
+	#    only fall back to the legacy hero_ship.glb when using the old promenade kit.
+	var ship_inst: Node3D = hub_res.get("parked_ship", null)
+	var ship_upgrades: Dictionary = hub_res.get("ship_upgrades", {})
+	var ship_interior_refs: Dictionary = hub_res.get("ship_interior_refs", {})
+	var hero_ship_scene: PackedScene = null if ship_inst != null else (load("res://assets/models/hero_ship.glb") as PackedScene)
 	if hero_ship_scene != null:
 		ship_inst = hero_ship_scene.instantiate() as Node3D
 		ship_inst.name = "ParkedHeroShip"
@@ -353,6 +361,7 @@ static func build_interior(
 		"ship_interior_refs": ship_interior_refs,
 		"rail_hook": hub_res.get("rail_hook", {}),
 		"gangway": hub_res.get("gangway", null),
+		"spawn_xform": hub_res.get("spawn_xform", Transform3D.IDENTITY),
 		"city_boxes": NagaiCity.flight_boxes,
 		"heightmap": heightmap,
 	}

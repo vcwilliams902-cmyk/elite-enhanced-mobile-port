@@ -77,8 +77,8 @@ func _cruise_to(short: String, limit_s: int) -> void:
 		min_gap = minf(min_gap, ship.body_gap_m)
 		top = maxf(top, ship.linear_velocity.length())
 	_check("cruise to %s arrives" % short, ship.autopilot == HeroShip.AutopilotMode.MANUAL and min_gap > SolarNav.MIN_ALTITUDE_M + 50.0 and int(root.get_node("GameState").get("hull_hp")) + int(root.get_node("GameState").get("shield_hp")) == hull0,
-		"%.0f s, estimate %.0f s, top %s, closest surface %.1f km, left %s" % [f / 60.0, eta, ShibuyaLcarsUI.format_speed(top), min_gap / 1000.0,
-		ShibuyaLcarsUI.format_dist(ship.cruise_target_pos.length() - ship.cruise_stop_m)])
+		"%.0f s, estimate %.0f s, top %s, closest surface %.1f km, left %s" % [f / 60.0, eta, SpaceUI.format_speed(top), min_gap / 1000.0,
+		SpaceUI.format_dist(ship.cruise_target_pos.length() - ship.cruise_stop_m)])
 
 
 func _wait(n: int) -> void:

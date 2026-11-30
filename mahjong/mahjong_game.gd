@@ -58,18 +58,18 @@ func _ready() -> void:
 	var leave := Button.new()
 	leave.text = "Leave table"
 	leave.custom_minimum_size = Vector2(150, 52)
-	ShibuyaLcarsUI.style_lcars_button(leave, ShibuyaLcarsUI.COL_PEACH)
+	SpaceUI.style_button(leave, SpaceUI.COL_CORAL)
 	leave.add_theme_font_size_override("font_size", 20)
 	leave.position = Vector2(24, 24)
 	leave.visible = leave_button
 	leave.pressed.connect(func() -> void: leave_requested.emit())
 	layer.add_child(leave)
-	_callout = ShibuyaLcarsUI.make_stroked_label(64, ShibuyaLcarsUI.COL_YELLOW, 6, Vector2(4, 4))
+	_callout = SpaceUI.make_hud_label(64, SpaceUI.COL_AMBER_HI, true)
 	_callout.set_anchors_preset(Control.PRESET_CENTER)
 	_callout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_callout.visible = false
 	layer.add_child(_callout)
-	_result_label = ShibuyaLcarsUI.make_stroked_label(30, ShibuyaLcarsUI.COL_WHITE, 4, Vector2(3, 3))
+	_result_label = SpaceUI.make_hud_label(30, SpaceUI.COL_TEXT, true)
 	_result_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_label.position.y = 40

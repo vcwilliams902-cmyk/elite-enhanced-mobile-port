@@ -30,6 +30,7 @@ var _walk_bodies: Array[StaticBody3D] = []
 var _fore_cap_open: bool = false
 var _parked_ship_hidden: bool = false
 var _walk_collision_enabled: bool = true
+var promenade_spawn_local: Transform3D = Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -72,6 +73,7 @@ func _build_interior_style(style: int) -> void:
 	heightmap = result["heightmap"]
 	gangway = result.get("gangway", null)
 	rail_hook = result.get("rail_hook", {})
+	promenade_spawn_local = result.get("spawn_xform", Transform3D.IDENTITY)
 	if parked_ship != null:
 		_build_pad_marker()
 
@@ -134,17 +136,34 @@ func _build_hull() -> void:
 func _build_pad_marker() -> void:
 	pad_marker = Marker3D.new()
 	pad_marker.name = "PadMarker"
+	if parked_ship.name == "ParkedStarterShip":
+		var ship_xf := parked_ship.transform
+		if parked_ship.get_parent() != null and parked_ship.get_parent() != hull_pivot:
+			ship_xf = (parked_ship.get_parent() as Node3D).transform * ship_xf
+		pad_marker.transform = ship_xf
+		hull_pivot.add_child(pad_marker)
+		return
 	var up := Vector3(-cos(InteriorGen.PROM_U_CENTER), -sin(InteriorGen.PROM_U_CENTER), 0.0)
-	pad_marker.transform = Transform3D(Basis(up.cross(Vector3.BACK), up, Vector3.BACK), parked_ship.position)
+	var ship_in_hull := parked_ship.position
+	if parked_ship.get_parent() != null and parked_ship.get_parent() != hull_pivot:
+		ship_in_hull = (parked_ship.get_parent() as Node3D).transform * parked_ship.position
+	pad_marker.transform = Transform3D(Basis(up.cross(Vector3.BACK), up, Vector3.BACK), ship_in_hull)
 	hull_pivot.add_child(pad_marker)
 
 
-## The flyable ship stands on the pad when docked, so the model built for the promenade alone is hidden.
+## The flyable ship stands on the pad when docked, so the model built for the promenade alone is hidden when flying.
 func hide_parked_ship() -> void:
 	_parked_ship_hidden = true
 	if parked_ship != null:
 		parked_ship.visible = false
 		parked_ship.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func show_parked_ship() -> void:
+	_parked_ship_hidden = false
+	if parked_ship != null:
+		parked_ship.visible = true
+		parked_ship.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 ## Open the fore end cap so ships can see and fly through to the funnel and the mail slot.
@@ -213,7 +232,10 @@ func set_ship_upgrade_visible(upgrade_key: String, is_visible: bool) -> void:
 
 
 func update_ship_systems(hull_ratio: float, shield_ratio: float, cargo_dict: Dictionary) -> void:
-	HeroShipBuilder.update_ship_systems(ship_interior_refs, hull_ratio, shield_ratio, cargo_dict)
+	if ship_interior_refs.has("cargo_slots") and parked_ship != null:
+		StarportPlazaHub.sync_cargo_crates(parked_ship, ship_interior_refs["cargo_slots"])
+	else:
+		HeroShipBuilder.update_ship_systems(ship_interior_refs, hull_ratio, shield_ratio, cargo_dict)
 
 
 func _process(delta: float) -> void:
@@ -231,6 +253,8 @@ func _physics_process(delta: float) -> void:
 
 
 func get_promenade_spawn_transform() -> Transform3D:
+	if promenade_spawn_local != Transform3D.IDENTITY:
+		return hull_pivot.global_transform * promenade_spawn_local
 	# 14 m south of the hub centre: the atrium by the main entrance, clear of the lounge in the middle
 	var pose := promenade_world_pose(InteriorGen.PROM_U_CENTER, InteriorGen.PROM_Z_CENTER - 0.14, 0.15)
 	var pos: Vector3 = pose["pos"]

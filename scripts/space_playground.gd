@@ -8,7 +8,7 @@ extends Node3D
 ##   city holds still around the ship and the stars turn instead. In open space the stars hold still.
 ## - The cockpit view is the captain's chair on the ship's own bridge (see bridge_station.gd). [U] stands up from it
 ##   to walk the ship, whose rooms are the one part that is still a zone of its own.
-## - Shibuya Punk x Pseudo-LCARS orbital flight HUD + Ship Log modal.
+## - Tactical Avionics orbital flight HUD + Ship Log modal.
 
 const DUST_COUNT := 160
 const DUST_HALF := 80.0
@@ -119,8 +119,8 @@ var _galaxy_map_layer: CanvasLayer = null
 var _galaxy_map: GalaxyMap = null
 var _galaxy_map_open: bool = false
 
-# Shibuya x Pseudo-LCARS Flight HUD Controls
-var _reticle: ShibuyaLcarsUI.FlightReticleOverlay
+# Tactical Avionics Flight HUD Controls
+var _reticle: SpaceUI.FlightReticleOverlay
 var _lbl_sector: Label
 var _lbl_dist_pill: Label
 var _lbl_creds: Label
@@ -130,23 +130,23 @@ var _badge_panel: PanelContainer
 var _badge_label: Label
 var _lbl_target_main: Label
 var _lbl_target_sub: Label
-var _guide_arrow: ShibuyaLcarsUI.GuideArrowWidget
-var _toast_card: ShibuyaLcarsUI.SkewCard
+var _guide_arrow: SpaceUI.GuideArrowWidget
+var _toast_card: SpaceUI.TacticalPanel
 var _lbl_toast: Label
-var _bar_hull: ShibuyaLcarsUI.SegmentedBar
-var _bar_shld: ShibuyaLcarsUI.SegmentedBar
-var _bar_cap: ShibuyaLcarsUI.SegmentedBar
-var _bar_spool: ShibuyaLcarsUI.SegmentedBar
+var _bar_hull: SpaceUI.InstrumentBar
+var _bar_shld: SpaceUI.InstrumentBar
+var _bar_cap: SpaceUI.InstrumentBar
+var _bar_spool: SpaceUI.InstrumentBar
 var _lbl_flags: Label
-var _radar: ShibuyaLcarsUI.OrbitalRadarWidget
-var _speedo: ShibuyaLcarsUI.SpeedoWidget
-var _prompt_card: ShibuyaLcarsUI.SkewCard
+var _radar: SpaceUI.OrbitalRadarWidget
+var _speedo: SpaceUI.SpeedoWidget
+var _prompt_card: SpaceUI.TacticalPanel
 var _lbl_prompt_key: Label
 var _lbl_prompt_text: Label
 var _lbl_controls: Label
 
 var _log_backdrop: ColorRect
-var _log_shell: ShibuyaLcarsUI.LcarsTerminalShell
+var _log_shell: SpaceUI.TerminalShell
 
 
 func _ready() -> void:
@@ -256,10 +256,10 @@ func _build_habitat() -> void:
 	station_ext.spinning_drum.add_child(promenade)
 	promenade.call("set_active", false)
 
-	habitat.hide_parked_ship()
+	habitat.show_parked_ship()
 	habitat.open_fore_cap()
-	# Ships dock in the berth ring around the entry bore now; Pad 0 on the promenade is scenery.
-	pad = station_ext.berth_markers.get("A-1", habitat.pad_marker) as Marker3D
+	# Dock & launch directly from the Oval Starport Plaza landing pad!
+	pad = habitat.pad_marker if habitat.pad_marker != null else (station_ext.berth_markers.get("A-1", null) as Marker3D)
 	ship.gangway = null
 	if habitat.gangway != null:
 		habitat.gangway.set_extended(false, true)
@@ -338,10 +338,16 @@ func _perform_transition(target: String, arg: int) -> void:
 		"promenade":
 			if ship.docked:
 				_enter_zone(Zone.PROMENADE, true)
-				if berth_port != null and ship.at_berth():
+				if ship.is_starter_ship and arg == 1:
+					promenade.call("_board_starter_ship", -6.0)
+				elif berth_port != null and ship.at_berth():
 					berth_port.put_walker_at_ramp()
 		"ship":
-			_enter_zone(Zone.SHIP, arg)
+			if ship.is_starter_ship and ship.docked:
+				_enter_zone(Zone.PROMENADE, true)
+				promenade.call("_board_starter_ship", -2.8)
+			else:
+				_enter_zone(Zone.SHIP, arg)
 		"hangar", "launch":
 			_take_helm()
 			if ship.docked:
@@ -355,7 +361,8 @@ func _take_helm() -> void:
 	ship.use_cockpit_cam = true
 	_activate_zone(Zone.FLIGHT)
 	_set_walk_mode(false)
-	_bridge.sit(false)
+	if not ship.is_starter_ship and _bridge != null:
+		_bridge.sit(false)
 
 
 func _on_bridge() -> bool:
@@ -384,6 +391,14 @@ func _sit_down() -> void:
 
 ## Out of the chair to stand beside it. The ship keeps flying if its autopilot is on.
 func _stand_up() -> void:
+	if ship.is_starter_ship:
+		if _zone_busy:
+			return
+		if ship.docked:
+			_begin_transition("promenade", 1)
+		else:
+			_set_walk_mode(true)
+		return
 	if _zone_busy or _bridge == null or _bridge.is_gliding():
 		return
 	_zone_busy = true
@@ -498,10 +513,30 @@ func _set_walker_in_rooms(aboard: bool) -> void:
 	walk_player.collision_mask = (1 << ROOM_BODY_BIT) if aboard else WALKER_MASK
 
 
+## Disable the flying HeroShip's ClosedHullExteriorCollision while walking the promenade
+## (where ParkedStarterShip stands on the pad with its own walkable ramp & interior).
+func _set_ship_hull_collision(enabled: bool) -> void:
+	if ship == null:
+		return
+	for cs in ship.find_children("*", "CollisionShape3D", true, false):
+		(cs as CollisionShape3D).disabled = not enabled
+
+
 ## Flying and walking the promenade share the sector. Walking the ship keeps it running too, because its windows
 ## look out on it, but the walk camera only draws the rooms.
 func _activate_zone(kind: int) -> void:
 	promenade.call("set_active", kind == Zone.PROMENADE)
+	if habitat != null:
+		if kind == Zone.PROMENADE:
+			habitat.show_parked_ship()
+			if ship != null:
+				ship.visible = false
+				_set_ship_hull_collision(false)
+		else:
+			habitat.hide_parked_ship()
+			if ship != null:
+				ship.visible = true
+				_set_ship_hull_collision(true)
 	if berth_port != null:
 		berth_port.set_active(kind == Zone.PROMENADE)
 	if transit_line != null:
@@ -516,6 +551,14 @@ func _activate_zone(kind: int) -> void:
 ## In the cockpit view or on foot in the ship, the camera is in the rooms and the outside comes in through the
 ## windows and the holo screen. Otherwise it is out in the sector.
 func _refresh_view() -> void:
+	if ship.is_starter_ship:
+		ship.seat_cam = null
+		ship.chair_frame = false
+		world_env.environment = _live_env
+		_live_env.tonemap_mode = _space_env.tonemap_mode
+		_radar.visible = _zone_kind == Zone.FLIGHT and not walking_interior
+		ship.update_cameras()
+		return
 	var seated := _zone_kind == Zone.FLIGHT and ship.use_cockpit_cam
 	var in_room := seated or _zone_kind == Zone.SHIP
 	var zone := _ensure_ship_zone() if in_room else _zones.get(Zone.SHIP) as Node3D
@@ -833,7 +876,7 @@ func _start_jump(dest: String) -> void:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(rect)
-	var lbl := ShibuyaLcarsUI.make_stroked_label(30, ShibuyaLcarsUI.COL_YELLOW, 3)
+	var lbl := SpaceUI.make_hud_label(28, SpaceUI.COL_AMBER_HI, true)
 	lbl.text = "JUMP // %s\n%.2f LY" % [StarSystems.system_label(dest).to_upper(), StarSystems.distance_ly(_stars, here, dest)]
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1191,7 +1234,7 @@ func _cycle_target(bodies: bool) -> void:
 			break
 	var text := "NAV TARGET: %s" % String(waypoints[active_wp_idx]["name"])
 	if bodies:
-		text += "  %s — [O] CRUISE" % ShibuyaLcarsUI.format_dist(_waypoint_world(active_wp_idx).length())
+		text += "  %s — [O] CRUISE" % SpaceUI.format_dist(_waypoint_world(active_wp_idx).length())
 	_show_toast(text, 2.5, "select")
 
 
@@ -1423,10 +1466,10 @@ func _build_space_dust() -> void:
 
 func _build_flight_hud() -> void:
 	# Center Tactical Flight Reticle
-	_reticle = ShibuyaLcarsUI.FlightReticleOverlay.new()
+	_reticle = SpaceUI.FlightReticleOverlay.new()
 	hud_layer.add_child(_reticle)
 
-	# --- TOP-LEFT: Acid Yellow Sector Card + Jet Black Credits / Cargo / Route ---
+	# --- TOP-LEFT: Sector / Credits / Cargo / Route ---
 	var tl_box := VBoxContainer.new()
 	tl_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	tl_box.offset_left = 18
@@ -1435,35 +1478,29 @@ func _build_flight_hud() -> void:
 	tl_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(tl_box)
 
-	var sec_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_YELLOW,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		14,
-		5,
-		ShibuyaLcarsUI.COL_CYAN,
-		"ORB-01"
+	var sec_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_AMBER,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER_HI,
+		12,
+		6
 	)
 	var sec_row := HBoxContainer.new()
 	sec_row.add_theme_constant_override("separation", 8)
 	sec_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lbl_sector = ShibuyaLcarsUI.make_label(13, ShibuyaLcarsUI.COL_BLACK, true)
+	_lbl_sector = SpaceUI.make_label(13, SpaceUI.COL_TEXT, true)
 	sec_row.add_child(_lbl_sector)
-	var dist_pill := ShibuyaLcarsUI.make_pill_badge("0.0 KM", Color(1, 1, 1, 0.88), ShibuyaLcarsUI.COL_BLACK, 11, 6, 1)
+	var dist_pill := SpaceUI.make_badge("0.0 KM", SpaceUI.COL_AMBER, SpaceUI.COL_INK, 11, 6, 1)
 	_lbl_dist_pill = dist_pill.get_child(0) as Label
 	sec_row.add_child(dist_pill)
 	sec_card.add_content(sec_row)
 	tl_box.add_child(sec_card)
 
-	var stats_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		14,
+	var stats_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_CYAN,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER,
+		12,
 		5
 	)
 	var stats_col := VBoxContainer.new()
@@ -1472,22 +1509,22 @@ func _build_flight_hud() -> void:
 	var stats_row := HBoxContainer.new()
 	stats_row.add_theme_constant_override("separation", 10)
 	stats_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lbl_creds = ShibuyaLcarsUI.make_label(16, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)
+	_lbl_creds = SpaceUI.make_label(15, SpaceUI.COL_AMBER_HI, true)
 	stats_row.add_child(_lbl_creds)
 	var div := ColorRect.new()
-	div.custom_minimum_size = Vector2(2, 16)
-	div.color = ShibuyaLcarsUI.COL_ZINC_700
+	div.custom_minimum_size = Vector2(1, 16)
+	div.color = SpaceUI.COL_BORDER_HI
 	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_row.add_child(div)
-	_lbl_cargo = ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_YELLOW, true)
+	_lbl_cargo = SpaceUI.make_label(12, SpaceUI.COL_TEXT, true)
 	stats_row.add_child(_lbl_cargo)
 	stats_col.add_child(stats_row)
-	_lbl_route = ShibuyaLcarsUI.make_label(10, ShibuyaLcarsUI.COL_ZINC_400, true)
+	_lbl_route = SpaceUI.make_label(10, SpaceUI.COL_TEXT_DIM, true)
 	stats_col.add_child(_lbl_route)
 	stats_card.add_content(stats_col)
 	tl_box.add_child(stats_card)
 
-	# --- TOP-CENTER: White Target Pill + Crazy Taxi Guide Arrow + Toast ---
+	# --- TOP-CENTER: Target Lock Strip + Bearing Chevron + Toast ---
 	var tc_box := VBoxContainer.new()
 	tc_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	tc_box.offset_top = 14
@@ -1500,24 +1537,22 @@ func _build_flight_hud() -> void:
 
 	var t_center := CenterContainer.new()
 	t_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var target_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_WHITE,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		14,
+	var target_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_AMBER,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER_HI,
+		12,
 		5
 	)
 	var t_row := HBoxContainer.new()
 	t_row.add_theme_constant_override("separation", 10)
 	t_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_badge_panel = ShibuyaLcarsUI.make_pill_badge("IMPULSE", ShibuyaLcarsUI.COL_CYAN, ShibuyaLcarsUI.COL_BLACK, 11, 8, 2)
+	_badge_panel = SpaceUI.make_badge("IMPULSE", SpaceUI.COL_AMBER, SpaceUI.COL_INK, 11, 8, 2)
 	_badge_label = _badge_panel.get_child(0) as Label
 	t_row.add_child(_badge_panel)
-	_lbl_target_main = ShibuyaLcarsUI.make_label(13, ShibuyaLcarsUI.COL_BLACK, true)
+	_lbl_target_main = SpaceUI.make_label(13, SpaceUI.COL_TEXT, true)
 	t_row.add_child(_lbl_target_main)
-	_lbl_target_sub = ShibuyaLcarsUI.make_label(12, ShibuyaLcarsUI.COL_PINK_DARK, true)
+	_lbl_target_sub = SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI, true)
 	t_row.add_child(_lbl_target_sub)
 	target_card.add_content(t_row)
 	t_center.add_child(target_card)
@@ -1525,28 +1560,26 @@ func _build_flight_hud() -> void:
 
 	var arr_center := CenterContainer.new()
 	arr_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_guide_arrow = ShibuyaLcarsUI.GuideArrowWidget.new()
+	_guide_arrow = SpaceUI.GuideArrowWidget.new()
 	arr_center.add_child(_guide_arrow)
 	tc_box.add_child(arr_center)
 
 	var toast_center := CenterContainer.new()
 	toast_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_card = ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_EMERALD,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(3, 3),
-		14,
+	_toast_card = SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_GREEN,
+		SpaceUI.COL_BG_DARK,
+		SpaceUI.COL_GREEN,
+		12,
 		5
 	)
 	_toast_card.visible = false
-	_lbl_toast = ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_EMERALD, true)
+	_lbl_toast = SpaceUI.make_label(11, SpaceUI.COL_GREEN, true)
 	_toast_card.add_content(_lbl_toast)
 	toast_center.add_child(_toast_card)
 	tc_box.add_child(toast_center)
 
-	# --- TOP-RIGHT: LCARS-Capped Ship Systems Stack + Flight Flags ---
+	# --- TOP-RIGHT: Ship Telemetry Stack + Flight Flags ---
 	var tr_box := VBoxContainer.new()
 	tr_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	tr_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -1556,24 +1589,21 @@ func _build_flight_hud() -> void:
 	tr_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(tr_box)
 
-	var sys_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_NAVY_GLASS,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
+	var sys_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_CYAN,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER_HI,
 		12,
 		6,
-		ShibuyaLcarsUI.COL_PEACH,
-		"SYS-05"
+		"SHIP TELEMETRY"
 	)
 	var sys_bars := VBoxContainer.new()
 	sys_bars.add_theme_constant_override("separation", 3)
 	sys_bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar_hull = ShibuyaLcarsUI.SegmentedBar.new("HULL", 10, ShibuyaLcarsUI.COL_PINK, ShibuyaLcarsUI.COL_YELLOW, ShibuyaLcarsUI.COL_EMERALD)
-	_bar_shld = ShibuyaLcarsUI.SegmentedBar.new("SHLD", 10, ShibuyaLcarsUI.COL_PINK, ShibuyaLcarsUI.COL_LAVENDER, ShibuyaLcarsUI.COL_CYAN)
-	_bar_cap = ShibuyaLcarsUI.SegmentedBar.new("CAP", 10, ShibuyaLcarsUI.COL_PINK, ShibuyaLcarsUI.COL_PEACH, ShibuyaLcarsUI.COL_YELLOW)
-	_bar_spool = ShibuyaLcarsUI.SegmentedBar.new("WARP", 10, ShibuyaLcarsUI.COL_ZINC_700, ShibuyaLcarsUI.COL_YELLOW, ShibuyaLcarsUI.COL_CYAN)
+	_bar_hull = SpaceUI.InstrumentBar.new("HULL", 10, SpaceUI.COL_RED, SpaceUI.COL_AMBER, SpaceUI.COL_GREEN)
+	_bar_shld = SpaceUI.InstrumentBar.new("SHLD", 10, SpaceUI.COL_RED, SpaceUI.COL_AMBER, SpaceUI.COL_CYAN)
+	_bar_cap = SpaceUI.InstrumentBar.new("CAP", 10, SpaceUI.COL_RED, SpaceUI.COL_CORAL, SpaceUI.COL_AMBER_HI)
+	_bar_spool = SpaceUI.InstrumentBar.new("WARP", 10, SpaceUI.COL_BORDER, SpaceUI.COL_AMBER, SpaceUI.COL_CYAN)
 	sys_bars.add_child(_bar_hull)
 	sys_bars.add_child(_bar_shld)
 	sys_bars.add_child(_bar_cap)
@@ -1584,21 +1614,19 @@ func _build_flight_hud() -> void:
 	var flag_wrap := HBoxContainer.new()
 	flag_wrap.alignment = BoxContainer.ALIGNMENT_END
 	flag_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var flag_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_CYAN,
-		ShibuyaLcarsUI.COL_BLACK,
-		1.5,
-		Vector2(3, 3),
-		12,
+	var flag_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_BORDER_HI,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER,
+		10,
 		4
 	)
-	_lbl_flags = ShibuyaLcarsUI.make_label(11, ShibuyaLcarsUI.COL_CYAN_LIGHT, true)
+	_lbl_flags = SpaceUI.make_label(11, SpaceUI.COL_TEXT_DIM, true)
 	flag_card.add_content(_lbl_flags)
 	flag_wrap.add_child(flag_card)
 	tr_box.add_child(flag_wrap)
 
-	# --- BOTTOM-LEFT: Pop-Art Orbital Radar + Controls Strip ---
+	# --- BOTTOM-LEFT: Tactical Orbital Scanner + Controls Strip ---
 	var bl_box := VBoxContainer.new()
 	bl_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	bl_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -1608,26 +1636,22 @@ func _build_flight_hud() -> void:
 	bl_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(bl_box)
 
-	_radar = ShibuyaLcarsUI.OrbitalRadarWidget.new()
+	_radar = SpaceUI.OrbitalRadarWidget.new()
 	_radar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	bl_box.add_child(_radar)
 
-	var ctl_card := ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_ZINC_700,
-		ShibuyaLcarsUI.COL_BLACK,
-		1.5,
-		Vector2(3, 3),
-		12,
-		4,
-		ShibuyaLcarsUI.COL_LAVENDER,
-		"CTL"
+	var ctl_card := SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_SILVER,
+		SpaceUI.COL_BG_HUD,
+		SpaceUI.COL_BORDER,
+		10,
+		4
 	)
-	_lbl_controls = ShibuyaLcarsUI.make_label(10, ShibuyaLcarsUI.COL_WHITE, true)
+	_lbl_controls = SpaceUI.make_label(10, SpaceUI.COL_TEXT_DIM, true)
 	ctl_card.add_content(_lbl_controls)
 	bl_box.add_child(ctl_card)
 
-	# --- BOTTOM-CENTER: Emerald Action Prompt ---
+	# --- BOTTOM-CENTER: Context Action Prompt ---
 	var bc_center := CenterContainer.new()
 	bc_center.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bc_center.offset_bottom = -22
@@ -1638,29 +1662,27 @@ func _build_flight_hud() -> void:
 	bc_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_layer.add_child(bc_center)
 
-	_prompt_card = ShibuyaLcarsUI.SkewCard.new(
-		ShibuyaLcarsUI.COL_EMERALD,
-		ShibuyaLcarsUI.COL_BLACK,
-		ShibuyaLcarsUI.COL_BLACK,
-		2.0,
-		Vector2(4, 4),
-		16,
+	_prompt_card = SpaceUI.TacticalPanel.new(
+		SpaceUI.COL_GREEN,
+		SpaceUI.COL_BG_DARK,
+		SpaceUI.COL_GREEN,
+		14,
 		6
 	)
 	_prompt_card.visible = false
 	var p_row := HBoxContainer.new()
 	p_row.add_theme_constant_override("separation", 8)
 	p_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var p_pill := ShibuyaLcarsUI.make_pill_badge("E", ShibuyaLcarsUI.COL_BLACK, ShibuyaLcarsUI.COL_YELLOW, 12, 8, 2)
+	var p_pill := SpaceUI.make_badge("E", SpaceUI.COL_AMBER, SpaceUI.COL_INK, 12, 8, 2)
 	_lbl_prompt_key = p_pill.get_child(0) as Label
 	p_row.add_child(p_pill)
-	_lbl_prompt_text = ShibuyaLcarsUI.make_label(13, ShibuyaLcarsUI.COL_BLACK, true)
+	_lbl_prompt_text = SpaceUI.make_label(13, SpaceUI.COL_TEXT, true)
 	p_row.add_child(_lbl_prompt_text)
 	_prompt_card.add_content(p_row)
 	bc_center.add_child(_prompt_card)
 
 	# --- BOTTOM-RIGHT: 3-Gear Orbital Speedo ---
-	_speedo = ShibuyaLcarsUI.SpeedoWidget.new()
+	_speedo = SpaceUI.SpeedoWidget.new()
 	_speedo.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_speedo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_speedo.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -1682,7 +1704,7 @@ func _build_ship_log_modal() -> void:
 	_log_backdrop = ColorRect.new()
 	_log_backdrop.visible = false
 	_log_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_log_backdrop.color = Color(0.02, 0.03, 0.08, 0.58)
+	_log_backdrop.color = Color(0.02, 0.03, 0.06, 0.62)
 	_log_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud_layer.add_child(_log_backdrop)
 
@@ -1690,14 +1712,14 @@ func _build_ship_log_modal() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_log_backdrop.add_child(center)
 
-	_log_shell = ShibuyaLcarsUI.LcarsTerminalShell.new()
-	_log_shell.set_theme_accent(ShibuyaLcarsUI.COL_LAVENDER, "LOG-03")
+	_log_shell = SpaceUI.TerminalShell.new()
+	_log_shell.set_theme_accent(SpaceUI.COL_SILVER, "LOG-03")
 	_log_shell.title_label.text = "FLOOR 3 // SHIP LOG & ORBITAL TELEMETRY"
 	center.add_child(_log_shell)
 
 	var close_btn := Button.new()
 	close_btn.text = "CLOSE LOG [ESC / E]"
-	ShibuyaLcarsUI.style_lcars_button(close_btn, ShibuyaLcarsUI.COL_PINK, true)
+	SpaceUI.style_button(close_btn, SpaceUI.COL_RED, true)
 	close_btn.pressed.connect(_close_ship_log)
 	_log_shell.footer_box.add_child(close_btn)
 
@@ -1712,7 +1734,7 @@ func _open_ship_log() -> void:
 		c.queue_free()
 
 	_log_shell.status_label.text = "CR %s  |  CARGO %d/%dt  |  HULL %d/%d  |  SHLD %d/%d  |  FUEL %d%%" % [
-		ShibuyaLcarsUI.format_int(GameState.credits),
+		SpaceUI.format_int(GameState.credits),
 		GameState.total_cargo(),
 		GameState.cargo_cap,
 		GameState.hull_hp,
@@ -1722,7 +1744,7 @@ func _open_ship_log() -> void:
 		GameState.fuel_pct,
 	]
 
-	var route_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_YELLOW, 2)
+	var route_lbl := SpaceUI.make_label(14, SpaceUI.COL_AMBER_HI, true)
 	route_lbl.text = "PLOTTED COURSE: %s" % GameState.selected_star
 	_log_shell.content_box.add_child(route_lbl)
 
@@ -1730,12 +1752,12 @@ func _open_ship_log() -> void:
 	for m in GameState.missions:
 		if bool(m["accepted"]):
 			active_jobs.append("%s (%d Cr)" % [m["title"], m["reward"]])
-	var job_lbl := ShibuyaLcarsUI.make_stroked_label(14, ShibuyaLcarsUI.COL_CYAN_LIGHT, 2)
+	var job_lbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
 	job_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	job_lbl.text = "ACTIVE CONTRACTS: %s" % (" | ".join(active_jobs) if not active_jobs.is_empty() else "None — visit Starport Lounge")
 	_log_shell.content_box.add_child(job_lbl)
 
-	var pos_lbl := ShibuyaLcarsUI.make_stroked_label(13, ShibuyaLcarsUI.COL_WHITE, 2)
+	var pos_lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT)
 	pos_lbl.text = "STATION RELATIVE COORDS: (%.0f, %.0f, %.0f) m — ALL-STOP INTERIOR WALK" % [
 		logical_ship_pos.x, logical_ship_pos.y, logical_ship_pos.z
 	]
@@ -1766,10 +1788,13 @@ func _set_walk_mode(enabled: bool) -> void:
 		walk_collider.disabled = not enabled
 
 	if enabled:
+		if ship.is_starter_ship:
+			_set_ship_hull_collision(true)
 		walk_player.custom_up_node = ship.ship_visual_root
 		walk_player.zero_g_active = false
 		walk_player.ladder_count = 0
-		walk_player.global_position = ship.ship_visual_root.global_transform * Vector3(0.0, 14.65, 0.3)
+		var walk_spawn := Vector3(0.0, 1.18, -5.8) if ship.is_starter_ship else Vector3(0.0, 14.65, 0.3)
+		walk_player.global_position = ship.ship_visual_root.global_transform * walk_spawn
 		walk_player.velocity = Vector3.ZERO
 		walk_player.yaw = 0.0
 		walk_player.pitch = 0.0
@@ -1778,6 +1803,8 @@ func _set_walk_mode(enabled: bool) -> void:
 		walk_player.cam.make_current()
 		_show_toast("INTERIOR WALK ENGAGED — [G] ZERO-G | [E] HELM OR [U] RESUME FLIGHT", 4.0)
 	else:
+		if ship.is_starter_ship and _zone_kind == Zone.FLIGHT:
+			_set_ship_hull_collision(false)
 		walk_player.custom_up_node = null
 		walk_player.zero_g_active = false
 		walk_player.ladder_count = 0
@@ -1790,6 +1817,12 @@ func _nearest_interior_station() -> String:
 	if not walking_interior:
 		return ""
 	var local_p := ship.ship_visual_root.global_transform.affine_inverse() * walk_player.global_position
+	if ship.is_starter_ship:
+		if local_p.distance_to(Vector3(0.0, 1.05, -7.45)) <= 3.0:
+			return "ship_helm"
+		if local_p.distance_to(Vector3(0.0, 1.05, -1.5)) <= 2.8:
+			return "ship_log"
+		return ""
 	if local_p.distance_to(Vector3(0.0, 15.3, -1.2)) <= 3.0:
 		return "ship_helm"
 	if local_p.distance_to(Vector3(0.0, 8.2, -1.0)) <= 2.8:
@@ -2071,10 +2104,10 @@ func _update_flight_hud() -> void:
 	# Top-Left
 	_lbl_sector.text = _sector_label()
 	if _has_station:
-		_lbl_dist_pill.text = ShibuyaLcarsUI.format_dist(st_dist)
+		_lbl_dist_pill.text = SpaceUI.format_dist(st_dist)
 	else:
 		_lbl_dist_pill.text = "%.2f LY" % StarSystems.distance_ly(_stars, String(_solar.system["name"]), StarSystems.HOME)
-	_lbl_creds.text = "%s CR" % ShibuyaLcarsUI.format_int(GameState.credits)
+	_lbl_creds.text = "%s CR" % SpaceUI.format_int(GameState.credits)
 	_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
 	var next_hop := GameState.next_route_hop()
 	if next_hop != "":
@@ -2084,16 +2117,16 @@ func _update_flight_hud() -> void:
 	else:
 		_lbl_route.text = "COURSE: %s  [M] MAP" % GameState.selected_star.to_upper()
 
-	# Top-Center Target Pill & Crazy Taxi Guide Arrow
+	# Top-Center Target Strip & Guide Chevron
 	var badge_sb := _badge_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var mode_txt := ship.get_autopilot_label() if not walking_interior else ("ZERO-G" if walk_player.zero_g_active else "WALK 1G")
-	badge_sb.bg_color = ship.get_gear_color() if not walking_interior else ShibuyaLcarsUI.COL_LAVENDER
+	badge_sb.bg_color = ship.get_gear_color() if not walking_interior else SpaceUI.COL_SILVER
 	_badge_label.text = mode_txt
 	_lbl_target_main.text = target_name
 	var closing_ms := 0.0
 	if target_dist > 1.0:
 		closing_ms = ship.linear_velocity.dot(target_world / target_dist)
-	_lbl_target_sub.text = ShibuyaLcarsUI.format_speed(closing_ms, true)
+	_lbl_target_sub.text = SpaceUI.format_speed(closing_ms, true)
 	if target_dist > HeroShip.CRUISE_LONG_M:
 		var eta := roundi(_cruise_eta())
 		_lbl_target_sub.text += " · ETA %d:%02d" % [eta / 60, eta % 60]
@@ -2159,11 +2192,10 @@ func _update_flight_hud() -> void:
 	if walking_interior:
 		_reticle.visible = false
 	else:
-		# From the chair the aiming marks are on the holo screen
-		var marks := _bridge.reticle if ship.chair_frame else _reticle
-		var active_cam := _bridge.nose_camera if ship.chair_frame else ship.chase_cam
-		_reticle.visible = not ship.chair_frame
-		marks.set_flight_data(
+		# From the chair the reticle overlays the live bridge window view
+		var active_cam := _windows.outside_camera() if ship.chair_frame else ship.chase_cam
+		_reticle.visible = true
+		_reticle.set_flight_data(
 			active_cam,
 			ship.linear_velocity,
 			ship.mouse_aim_enabled or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
@@ -2219,20 +2251,20 @@ func _update_scanner(inv_ship: Basis) -> void:
 		if _is_far_wp(wp) and not active:
 			continue
 		var at := _waypoint_world(i)
-		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), ShibuyaLcarsUI.format_dist(at.length())]
-		var col := ShibuyaLcarsUI.COL_EMERALD if dock else ShibuyaLcarsUI.COL_CYAN_LIGHT
-		add.call(at, "pad" if dock else "nav", ShibuyaLcarsUI.COL_YELLOW if active else col, active, tag)
+		var tag := "%s  %s" % [_dock_nav_name()[1] if dock else String(wp["short"]), SpaceUI.format_dist(at.length())]
+		var col := SpaceUI.COL_GREEN if dock else SpaceUI.COL_CYAN_HI
+		add.call(at, "pad" if dock else "nav", SpaceUI.COL_AMBER_HI if active else col, active, tag)
 	if ship.region == StationFlightVolume.Region.SPACE and _has_station:
-		add.call(_station_rel(), "station", ShibuyaLcarsUI.COL_PEACH)
+		add.call(_station_rel(), "station", SpaceUI.COL_CORAL)
 	for tr in _traffic_ships:
 		var node := tr["node"] as Node3D
 		if not _far and node != null and node.global_position.length() < HoloRadar.RANGE_M:
-			var t_col := ShibuyaLcarsUI.COL_WHITE
+			var t_col := SpaceUI.COL_TEXT
 			match String(tr.get("family", "coalition")):
 				"seabird":
-					t_col = ShibuyaLcarsUI.COL_PEACH
+					t_col = SpaceUI.COL_CORAL
 				"raptor":
-					t_col = ShibuyaLcarsUI.COL_EMERALD
+					t_col = SpaceUI.COL_GREEN
 			add.call(node.global_position, "ship", t_col)
 	_bridge.radar.set_contacts(list)
 

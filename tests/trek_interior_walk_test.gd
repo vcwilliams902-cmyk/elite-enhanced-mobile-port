@@ -103,7 +103,10 @@ func _run() -> void:
 		_check(ok, "level %d: flight 2 reaches level %d (y %.2f, z %.2f)" % [lv, lv + 1, _body.position.y - base, _body.position.z])
 
 	# 3. Doorways: floor on both sides, and straight through
-	var doors: Array = meta["sliding_doors"]
+	var doors: Array = (meta["sliding_doors"] as Array).duplicate()
+	for v4_path in ["res://data/deckplans/v4_ten_forward_meta.json", "res://data/deckplans/v4_bridge_meta.json"]:
+		if FileAccess.file_exists(v4_path):  # bespoke v4 rooms carry their own doors
+			doors.append_array((JSON.parse_string(FileAccess.get_file_as_string(v4_path)) as Dictionary).get("doors", []))
 	var blocked := 0
 	var no_floor := 0
 	for raw in doors:

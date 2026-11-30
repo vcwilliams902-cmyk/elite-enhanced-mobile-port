@@ -91,6 +91,7 @@ const CANOPY_FRESNEL_ALPHA_CLEAR := 0.28
 
 var _canopy_mat: ShaderMaterial = null
 var _canopy_clarity: float = 0.0
+var is_starter_ship: bool = false
 
 @onready var ship_visual_root: Node3D = $ShipVisualRoot
 @onready var ship_model: Node3D = $ShipVisualRoot/HeroShipModel
@@ -99,6 +100,41 @@ var _canopy_clarity: float = 0.0
 
 
 func _ready() -> void:
+	if ResourceLoader.exists(StarportPlazaHub.SHIP_GLB):
+		var starter_scene := load(StarportPlazaHub.SHIP_GLB) as PackedScene
+		if starter_scene != null:
+			is_starter_ship = true
+			if ship_model != null:
+				ship_model.queue_free()
+			ship_model = starter_scene.instantiate() as Node3D
+			ship_model.name = "StarterShipModel"
+			ship_visual_root.transform = Transform3D.IDENTITY
+			ship_visual_root.add_child(ship_model)
+			StarportPlazaHub._apply_v4_vertex_lit(ship_model, "StarterShip_Interior_Lit", 2.2, 0.16)
+			StarportPlazaHub.attach_alcubierre_rings(ship_model, 1.0)
+			for d in ship_model.find_children("DoorLeaf_*", "Node3D", true, false):
+				var dn := d as Node3D
+				dn.position.x += -1.05 if dn.name.ends_with("_L") else 1.05
+			# Make nose canopy crystal-clear from the pilot seat while keeping subtle glass sheen.
+			for g in ship_model.find_children("*Glass*", "MeshInstance3D", true, false):
+				var mi := g as MeshInstance3D
+				var gm := StandardMaterial3D.new()
+				gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				gm.albedo_color = Color(0.55, 0.82, 0.96, 0.14)
+				gm.roughness = 0.12
+				gm.metallic = 0.15
+				mi.material_override = gm
+			cockpit_cam.position = Vector3(0.0, 2.22, -7.15)
+			cockpit_cam.fov = 76.0
+			cockpit_cam.near = 0.12
+			chase_cam.position = Vector3(0.0, 6.8, 22.0)
+			var audio_s := ShipAudio.new()
+			audio_s.name = "ShipAudio"
+			add_child(audio_s)
+			update_cameras()
+			return
+
+	# Legacy hero_ship.glb fallback (5-deck octagonal TNG interior)
 	# Orient hero_ship.glb (+Y nose, -Z dorsal canopy) into Godot flight coords (-Z nose, +Y dorsal)
 	# and scale 1.75x so the exterior Corvette hull encloses the full 5-deck octagonal TNG interior!
 	ship_visual_root.transform.basis = Basis(
@@ -291,7 +327,7 @@ func undock(fly_out: bool = false) -> void:
 ## nose out toward the slot. On the old promenade pad it stood on its drive, nose at the station axis.
 func pad_basis() -> Basis:
 	var pad := dock_target.global_transform.basis.orthonormalized()
-	if at_berth():
+	if is_starter_ship or at_berth():
 		return pad
 	return Basis.looking_at(pad.y, pad.z).orthonormalized()
 
@@ -333,7 +369,7 @@ func near_pad() -> bool:
 
 
 func pad_tilt_deg() -> float:
-	if at_berth():
+	if is_starter_ship or at_berth():
 		var q := Quaternion(global_transform.basis.orthonormalized())
 		return rad_to_deg(q.angle_to(Quaternion(pad_basis())))
 	var up := dock_target.global_transform.basis.y.normalized()
@@ -1038,15 +1074,15 @@ func get_gear_label() -> String:
 
 func get_gear_color() -> Color:
 	if docked:
-		return ShibuyaLcarsUI.COL_EMERALD
+		return SpaceUI.COL_GREEN
 	match gear:
 		FlightGear.DOCKING:
-			return ShibuyaLcarsUI.COL_EMERALD
+			return SpaceUI.COL_GREEN
 		FlightGear.IMPULSE:
-			return ShibuyaLcarsUI.COL_PINK if boost_active else ShibuyaLcarsUI.COL_CYAN
+			return SpaceUI.COL_RED if boost_active else SpaceUI.COL_AMBER
 		FlightGear.SUPERCRUISE:
-			return ShibuyaLcarsUI.COL_YELLOW if supercruise_spool < 0.99 else ShibuyaLcarsUI.COL_CYAN_LIGHT
-	return ShibuyaLcarsUI.COL_CYAN
+			return SpaceUI.COL_AMBER_HI if supercruise_spool < 0.99 else SpaceUI.COL_CYAN
+	return SpaceUI.COL_AMBER
 
 
 func get_autopilot_label() -> String:

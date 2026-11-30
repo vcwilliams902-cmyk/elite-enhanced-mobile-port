@@ -47,10 +47,29 @@ PLAN = os.path.join(PROJECT, "data/deckplans/gemini_corvette_deckplan_trek.json"
 OUT_GLB = os.path.join(PROJECT, "assets/models/interiors/gemini_trek_5deck.glb")
 OUT_META = os.path.join(PROJECT, "data/deckplans/gemini_trek_interior_meta.json")
 SHUTTLE_GLB = "res://assets/models/ships/modular/hull_shuttle.glb"
-# Rooms built bespoke by their own v4 builders (deck number, room id). This builder leaves their floor, ceiling,
-# hull walls and furniture out; partitions and doors to the rest of the deck stay here.
-# (3, 41) = Ten-Forward, tools/build_v4_lounge_blender.py (2026-11-30).
-V4_ROOMS: set[tuple[int, int]] = {(3, 41)}
+# Rooms built bespoke by their own v4 builders (deck number, room id). Everything inside or on the edge of such a
+# room is theirs: floors, ceilings, every wall run on or inside its outline (partitions and lift surrounds too),
+# doors, lift trim and furniture. No kit piece is left in or around them (2026-11-30: the user retired the kit).
+# (3, 41) = Ten-Forward, tools/build_v4_lounge_blender.py; (1, 3) = Main Bridge, tools/build_v4_bridge_blender.py.
+V4_ROOMS: set[tuple[int, int]] = {(3, 41), (1, 3)}
+
+
+def _v4_test(polys: list[list[tuple[float, float]]]):
+    """in_v4(point) for one deck: inside a v4 room's outline, or within 6 cm of its edge."""
+    def in_v4(p: tuple[float, float]) -> bool:
+        for poly in polys:
+            n_ = len(poly)
+            inside = False
+            for i in range(n_):
+                (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % n_]
+                if (y0 > p[1]) != (y1 > p[1]) and p[0] < x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0):
+                    inside = not inside
+                if point_seg(p, (x0, y0), (x1, y1))[0] < 0.06:
+                    return True
+            if inside:
+                return True
+        return False
+    return in_v4
 
 
 def parse_args() -> argparse.Namespace:
@@ -323,6 +342,7 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
         kit.group(f"Deck{L}", tier_for(dn))
         regions = {int(k): [[bl(p) for p in lp] for lp in v] for k, v in dk["region_outlines_m"].items()}
         rooms = {int(r["id"]): r for r in dk["rooms"]}
+        in_v4 = _v4_test([regions[rid_][0] for (d_, rid_) in V4_ROOMS if d_ == dn and rid_ in regions])
         meta["deck_titles"][str(L)] = f"DECK {dn:02d}: {dk['title']}"
         meta["deck_hull_y"].append(round(float(dk["z_range_m"][0]), 3))
         # Lit panes on the outside of the hull matching this deck's windows (x, height above this floor, z).
@@ -378,7 +398,7 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             return inside
 
         for rid, loops in regions.items():
-            if rid == 0 or (dn, rid) in V4_ROOMS:
+            if rid == 0 or (dn, rid) in V4_ROOMS or in_v4(centroid(loops[0])):
                 continue
             room = rooms.get(rid)
             fix = room["fixture"] if room else "corridor"
@@ -483,6 +503,8 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             Lr = math.hypot(b[0] - a[0], b[1] - a[1])
             if Lr < 0.15:
                 continue
+            if in_v4(((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)):
+                continue  # a v4 room builds this wall (and its door) itself
             ra, rb = rooms.get(l), rooms.get(r)
             fixes = {x["fixture"] for x in (ra, rb) if x}
             # Stair wells are open on their fore face (the landing) toward the mid spoke.
@@ -536,6 +558,8 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             for sgn in (-1, 1):
                 x0_, x1_ = sorted((sgn * lift_x[0], sgn * lift_x[1]))
                 c = bl(((x0_ + x1_) * 0.5, (lift_z[0] + lift_z[1]) * 0.5))
+                if in_v4(c):
+                    continue
                 kit.glow("white", (c[0], c[1], zc - 0.04), (1.2, 2.0, 0.03))
                 with kit.at(c[0], -lift_z[1] + 0.35, z0 + 2.9):
                     kit.decal("num%d" % dn, (0, 0, 0), 0.40, 0.40)
@@ -636,8 +660,11 @@ def build(plan: dict[str, Any], out_glb: str, out_meta: str, fast: bool) -> dict
             room, poly = bridge_room
             # Chair sits fore of the lifts, facing the nose (+Y Blender = -Z Godot).
             chair = (0.0, -lift_z[0] + 2.3)
-            kit.prop_bridge_command(z0, chair_xy=chair, aft_banks=[(-2.2, chair[1] - 1.4, 0.0, "systems_14", "keysA"),
-                                                                    (2.2, chair[1] - 1.4, 0.0, "nav", "keysB")])
+            if (dn, int(room["id"])) in V4_ROOMS:
+                meta.setdefault("v4_rooms", []).append({"deck": dn, "level": L, "room": int(room["id"]), "name": room["name"]})
+            else:
+                kit.prop_bridge_command(z0, chair_xy=chair, aft_banks=[(-2.2, chair[1] - 1.4, 0.0, "systems_14", "keysA"),
+                                                                        (2.2, chair[1] - 1.4, 0.0, "nav", "keysB")])
             cx_b, cy_b = chair
             meta["bridge_anchor"] = {
                 "bridge_deck": L,

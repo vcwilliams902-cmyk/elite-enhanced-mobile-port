@@ -34,6 +34,9 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import v4_room_common as R  # noqa: E402  (door leaves; this room's own geometry stays here)
+
 PROJECT = "/home/vivianc/Documents/Projects/Elite Enhanced Mobile Port"
 OUT_GLB = os.path.join(PROJECT, "assets/models/interiors/v4_ten_forward.glb")
 OUT_META = os.path.join(PROJECT, "data/deckplans/v4_ten_forward_meta.json")
@@ -226,6 +229,11 @@ def make_materials():
     glow_mat("cove", (1.0, 0.76, 0.46), 3.0)
     glow_mat("amber", (1.0, 0.50, 0.14), 1.3)
     glow_mat("shelf", (1.0, 0.66, 0.30), 1.2)
+    for k in ("lacquer", "walnut", "brass", "plaster"):   # runtime-lit copies: door leaves, the wall's far face
+        m = MATS[k].copy()
+        m.name = "V4_Dyn_" + k
+        MATS["dyn_" + k] = m
+    R.MATS.update(MATS)
     glow_mat("green", (0.30, 0.70, 0.36), 1.1)
     g = bpy.data.materials.new("TNG_Glass")     # ShipWindows finds window panes by this name
     g.use_nodes = True
@@ -485,15 +493,51 @@ def build_shell():
             strip(a, b, 0.02, 0.08, Z0 + GLASS_TOP + 0.06, CEIL - 0.06, "walnut", name=f"Kumiko{i}_{j}")
         strip(p, q, 0.02, 0.08, Z0 + 3.04, Z0 + 3.065, "walnut", name=f"KumikoH{i}")
 
-    # Aft wall lining in front of the kit partition, with the doorway (the kit's portal and sliding door) open.
-    y = 33.22
-    for x0, x1 in ((-14.0, -1.0), (1.0, 14.0)):
-        prism([(x0, 33.0), (x1, 33.0), (x1, y), (x0, y)], Z0, CEIL, "walnut_slats", name="AftWall", grid=1.1)
-        col([(x0, 33.0), (x1, 33.0), (x1, y), (x0, y)], Z0 - 0.3, CEIL)
-    prism([(-1.0, 33.0), (1.0, 33.0), (1.0, y), (-1.0, y)], Z0 + 2.62, CEIL, "walnut_slats", name="AftWallHead")
-    for sx in (-1, 1):   # walnut door casing
-        prism(rrect(sx * 1.06, y + 0.03, 0.14, 0.12, 0.02), Z0, Z0 + 2.68, "walnut", name="Casing")
-    prism(rrect(0.0, y + 0.03, 2.26, 0.12, 0.02), Z0 + 2.62, Z0 + 2.74, "walnut", name="CasingHead")
+    # The whole aft wall is this room's (no kit partition behind it since 2026-11-30): walnut slats on the lounge
+    # face, cream plaster on the corridor / sickbay face (V4_Dyn_: lit at runtime, the bake never sees those rooms),
+    # a 1.8 m doorway with brass-and-walnut casings both sides, and the door's own leaves.
+    ya, yb, yc = AFT_BACK, AFT_BACK + 0.02, 33.22
+    dw = DOOR_W / 2 + 0.1
+    for x0, x1 in ((-14.0, -dw), (dw, 14.0)):
+        prism([(x0, yb), (x1, yb), (x1, yc), (x0, yc)], Z0, CEIL, "walnut_slats", name="AftWall", grid=1.1)
+        dyn([(x0, ya), (x1, ya), (x1, yb), (x0, yb)], Z0, CEIL, "dyn_plaster", "AftWallBack")
+        col([(x0, ya), (x1, ya), (x1, yc), (x0, yc)], Z0 - 0.3, CEIL)
+    prism([(-dw, yb), (dw, yb), (dw, yc), (-dw, yc)], Z0 + 2.55, CEIL, "walnut_slats", name="AftWallHead")
+    dyn([(-dw, ya), (dw, ya), (dw, yb), (-dw, yb)], Z0 + 2.55, CEIL, "dyn_plaster", "AftWallHeadBack")
+    col([(-dw, ya), (dw, ya), (dw, yc), (-dw, yc)], Z0 + 2.55, CEIL)
+    for sx in (-1, 1):
+        prism(rrect(sx * (dw + 0.06), yc + 0.03, 0.14, 0.12, 0.02), Z0, Z0 + 2.62, "walnut", name="Casing")
+        prism(rrect(sx * (dw - 0.01), yc + 0.012, 0.04, 0.05, 0.0), Z0, Z0 + 2.56, "brass", name="CasingBrass")
+        dyn(rrect(sx * (dw + 0.06), ya - 0.04, 0.14, 0.08, 0.02), Z0, Z0 + 2.62, "dyn_walnut", "CasingBack")
+    prism(rrect(0.0, yc + 0.03, 2 * dw + 0.26, 0.12, 0.02), Z0 + 2.55, Z0 + 2.68, "walnut", name="CasingHead")
+    dyn(rrect(0.0, ya - 0.04, 2 * dw + 0.26, 0.08, 0.02), Z0 + 2.55, Z0 + 2.68, "dyn_walnut", "CasingHeadBack")
+    # a lit paper lantern-strip over the door, lounge side
+    o = prism(rrect(0.0, yc + 0.05, 1.3, 0.04, 0.0), Z0 + 2.74, Z0 + 2.9, None, "glow", "VIS_DoorLantern")
+    o.data.materials.append(MATS["glow_paper"])
+    DOOR_LEAVES.extend(R.door_leaves("TenForward", 0.0, DOOR_Y, Z0, DOOR_W, 2.45))
+    for name in DOOR_LEAVES:
+        ob = bpy.data.objects[name]
+        for k in ob[R.MATKEY].split("|"):
+            ob.data.materials.append(MATS[k])
+        R._smart_uv(ob)
+
+
+AFT_BACK = 32.83
+DOOR_W = 1.6
+DOOR_Y = (AFT_BACK + 33.22) / 2
+DOOR_LEAVES: list[str] = []
+
+
+def dyn(poly, z0, z1, mat_key, name):
+    """Static but runtime-lit (faces another room the bake does not contain)."""
+    o = prism(poly, z0, z1, None, "dyn", name)
+    o.data.materials.append(MATS[mat_key])
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    _box_uv(bm, 1.0 if "walnut" in mat_key else 2.0)
+    bm.to_mesh(o.data)
+    bm.free()
+    return o
 
 
 def col_mesh_from(ob):
@@ -809,7 +853,7 @@ def bake(lit_ob):
     # just not carpet-coloured); the export keeps the real textures.
     hs_nodes = []
     for key, m in MATS.items():
-        if key.startswith("glow_") or key == "glass":
+        if key.startswith(("glow_", "dyn_")) or key == "glass":
             continue
         nt = m.node_tree
         tx = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
@@ -857,7 +901,7 @@ def export(lit, scale):
         o.select_set(False)
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.context.scene.objects:
-        if o.get(ROLE) in ("lit", "glow", "glass", "col"):
+        if o.get(ROLE) in ("lit", "glow", "glass", "col", "door", "dyn"):
             o.select_set(True)
     os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=OUT_GLB, export_format="GLB", use_selection=True, export_yup=True,
@@ -871,6 +915,9 @@ def export(lit, scale):
         "room": "CREW LOUNGE (TEN-FORWARD)", "deck": DECK, "level": LEVEL, "room_id": 41,
         "glb": "res://assets/models/interiors/v4_ten_forward.glb", "light_scale": round(scale, 4),
         "floor_y": Z0, "lounge_floor_y": MAIN, "tris": tris, "lights": RUNTIME_LIGHTS,
+        "doors": [{"label": "D03_TEN_FORWARD_V4", "deck": LEVEL, "room": "CREW LOUNGE (TEN-FORWARD)", "style": "standard",
+                   "visual": "v4", "pos": [0.0, Z0, round(-DOOR_Y, 3)], "rot_y": 0.0, "width": DOOR_W, "height": 2.45,
+                   "open_radius": 2.6, "leaves": DOOR_LEAVES}],
         "station": {"id": "lounge_bbs", "label": "TEN-FORWARD BAR\n[E] Coalition Contracts & Replicator",
                     "pos": [0.0, round(Z0 + 1.1, 3), -36.2], "radius": 2.4},
         "look": "okura", "built_by": "tools/build_v4_lounge_blender.py",
@@ -884,7 +931,7 @@ def export(lit, scale):
 def preview_materials(scale):
     """Game look: texture x baked light x light_scale, unlit (as shaders/v4_vertex_lit.gdshader)."""
     for key, m in MATS.items():
-        if key.startswith("glow_") or key == "glass":
+        if key.startswith(("glow_", "dyn_")) or key == "glass":
             continue
         nt = m.node_tree
         tx = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
@@ -911,6 +958,14 @@ def renders(scale):
         if o.get(ROLE) in ("glass", "col"):
             o.hide_render = True
     preview_materials(scale)
+    for k in ("dyn_lacquer", "dyn_walnut", "dyn_brass", "dyn_plaster"):   # runtime-lit in game: flat here
+        nt = MATS[k].node_tree
+        tx = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Strength"].default_value = 0.9
+        nt.links.new(tx.outputs["Color"], em.inputs["Color"])
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
     w = space_world(1.0)
     # stars + a planet so the windows read as windows
     nt = w.node_tree

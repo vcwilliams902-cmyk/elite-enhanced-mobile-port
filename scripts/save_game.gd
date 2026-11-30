@@ -48,6 +48,9 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"jobs_accepted": jobs,
 		"active_contracts": gs.active_contracts.duplicate(true),
 		"completed_contracts": gs.completed_contracts,
+		"trade_profit_total": gs.trade_profit_total,
+		"faction_rep": gs.faction_rep.duplicate(),
+		"market_bought_today": gs.market_bought_today.duplicate(),
 		"docked": flight.is_empty(),
 		"flight": flight,
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
@@ -104,6 +107,17 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 			if entry is Dictionary:
 				gs.active_contracts.append((entry as Dictionary).duplicate(true))
 	gs.completed_contracts = int(d.get("completed_contracts", 0))
+	gs.trade_profit_total = int(d.get("trade_profit_total", 0))
+	var fr: Variant = d.get("faction_rep", {})
+	if fr is Dictionary:
+		for fk: String in gs.faction_rep.keys():
+			if (fr as Dictionary).has(fk):
+				gs.faction_rep[fk] = clampi(int((fr as Dictionary)[fk]), -100, 100)
+	var mbt: Variant = d.get("market_bought_today", {})
+	gs.market_bought_today.clear()
+	if mbt is Dictionary:
+		for mk: String in (mbt as Dictionary).keys():
+			gs.market_bought_today[mk] = int((mbt as Dictionary)[mk])
 	var flight: Dictionary = d.get("flight", {})
 	if bool(d.get("docked", true)) or flight.is_empty():
 		# Docked: open on foot in the promenade at whichever station the ship docked at.

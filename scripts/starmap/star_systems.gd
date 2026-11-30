@@ -3,7 +3,7 @@ extends RefCounted
 
 ## What is in each star system the ship can reach, and which gates join them. Sol is SolarBodies. Other systems are
 ## built from the starmap: their star (size and colour from its spectral class, or known values), any companion
-## star, and their planets, from the catalog or invented by StarSystemGen. Everything uses Sol's 1:212 scale.
+## star, and their planets, from the catalog or invented by StarSystemGen. Everything uses Sol's 1:10 scale.
 
 const HOME := "Sol"
 
@@ -146,13 +146,18 @@ static func describe(star_name: String, stars: Array[Dictionary] = [], catalog: 
 			"lon_deg": float(h % 360), "tilt_deg": 5.0, "tex": "2k_sun.jpg", "kind": "star",
 			"color": ct * SUN_GLOW, "glint": ct.lightened(0.4)})
 		comp_idx += 1
-	var planets := StarSystemGen.planets_for(star, catalog.get(String(star["id"]), []))
+	var expanded := StarSystemGen.expand_system(star, catalog.get(String(star["id"]), []), star_label(star_name))
+	var exp_bodies: Array = expanded.get("bodies", [])
 	var station_host := ""
-	for p: Dictionary in planets:
-		var pb := planet_body(p, star, star_label(star_name))
+	var fallback_rock := ""
+	for pb: Dictionary in exp_bodies:
 		bodies.append(pb)
-		if station_host == "" and String(pb["kind"]) != "gas":
+		if station_host == "" and bool(pb.get("habitable", false)):
 			station_host = String(pb["name"])
+		elif fallback_rock == "" and String(pb.get("kind", "")) != "gas" and String(pb.get("kind", "")) != "comet":
+			fallback_rock = String(pb["name"])
+	if station_host == "":
+		station_host = fallback_rock
 	if station_host == "":
 		for b: Dictionary in bodies:
 			if not bool(b.get("star", false)):
@@ -162,6 +167,7 @@ static func describe(star_name: String, stars: Array[Dictionary] = [], catalog: 
 		"name": star_name, "label": system_label(star_name),
 		"star": main, "bodies": bodies,
 		"meta": meta, "station_host": station_host,
+		"signature": String(expanded.get("signature", "")),
 	}
 
 

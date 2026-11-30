@@ -87,7 +87,7 @@ const MATERIALS := {
 		"cost_per_cell": 1,
 	},
 	"lcars_amber": {
-		"label": "LCARS PANEL",
+		"label": "AVIONICS PANEL",
 		"color": Color(0.14, 0.15, 0.20),
 		"seam": Color(0.98, 0.64, 0.24),
 		"rivet": Color(0.55, 0.68, 1.0),
@@ -195,7 +195,7 @@ const PARTS := {
 		"size": Vector3i(2, 4, 1), "mat": "tng_beige", "mass": 4.0,
 	},
 	"lcars_console": {
-		"label": "LCARS CONSOLE", "category": "INTERIOR", "shape": "slope",
+		"label": "AVIONICS CONSOLE", "category": "INTERIOR", "shape": "slope",
 		"size": Vector3i(2, 2, 1), "mat": "lcars_amber", "mass": 1.5, "role": "console",
 	},
 	"window_2x2": {

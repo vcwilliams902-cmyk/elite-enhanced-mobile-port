@@ -274,13 +274,13 @@ static func _make_system_info(star: Dictionary, dist_sol: float, planets: Array,
 	var label := clean_label(name)
 	var h := absi(hash("sysmeta:" + name))
 	var econ := Economy.kind_of(name)
-	var tech := Economy.tech_level(name)
 
 	var faction := ""
 	var security := ""
 	var inhabited := false
 	var station_type := ""
 	var station_name := ""
+	var tech := 1
 
 	if ANCHOR_SYSTEMS.has(name):
 		var a: Dictionary = ANCHOR_SYSTEMS[name]
@@ -289,15 +289,18 @@ static func _make_system_info(star: Dictionary, dist_sol: float, planets: Array,
 		inhabited = bool(a["inhabited"])
 		station_type = String(a["station_type"])
 		station_name = String(a["station_name"])
+		tech = SystemLore.tech_level(name, faction, security)
 	else:
 		# Systems with planets or within 12 LY of Sol are inhabited; outer barren red dwarfs are often frontier.
 		inhabited = (not planets.is_empty()) or dist_sol < 11.5 or (h % 10) < 4
 		if not inhabited:
 			faction = "UNCLAIMED"
 			security = "ANARCHY"
+			tech = SystemLore.tech_level(name, faction, security)
 		else:
 			faction = _faction_for_pos(pos, dist_sol, h)
 			security = _security_for(faction, dist_sol, h)
+			tech = SystemLore.tech_level(name, faction, security)
 			station_type = _station_type_for(econ, faction, tech, h)
 			var suffixes: Array = STATION_SUFFIXES[station_type]
 			station_name = "%s %s" % [label, String(suffixes[(h / 7) % suffixes.size()])]

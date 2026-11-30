@@ -42,8 +42,12 @@ static func install(station: ONeillStation) -> PromenadeMahjong:
 	var a := deg_to_rad(LOUNGE_ANGLE_DEG)
 	var node := PromenadeMahjong.new()
 	node.name = "LoungeMahjong"
-	# seat 0 faces out from the bar, so the player sits looking in towards it
-	node.transform = Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * LOUNGE_R, DAIS_Y, cos(a) * LOUNGE_R))
+	if hub.get_node_or_null("StarportPlaza") != null:
+		# Inside Quark's BBS/Bar alcove on the Oval Starport Plaza
+		node.transform = Transform3D(Basis.IDENTITY, Vector3(7.2, 0.06, -14.4))
+	else:
+		# seat 0 faces out from the bar, so the player sits looking in towards it
+		node.transform = Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * LOUNGE_R, DAIS_Y, cos(a) * LOUNGE_R))
 	hub.add_child(node)
 	station.promenade_stations.append({
 		"id": STATION_ID,
