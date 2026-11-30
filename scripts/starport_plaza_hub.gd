@@ -285,16 +285,11 @@ static func build(
 	# Add the Boarding Ramp prompt at the stern + Pilot Chair inside the Bridge of the parked Starter Ship.
 	if parked_ship != null:
 		var ship_to_hull := anchor_xform * parked_ship.transform
-		stations.append({
-			"id": "board_starter",
-			"label": "[E] Board Starter Corvette",
-			"local_pos": ship_to_hull * Vector3(0.0, 0.55, 13.8),
-			"radius": 3.8,
-		})
+		# No "board" prompt at the ramp foot: you walk up the stern ramp yourself (2026-11-30).
 		var pilot_local := _vec3(ship_meta.get("pilot_seat", {}).get("pos", [0.0, 1.05, -7.45]))
 		stations.append({
 			"id": "ship_helm",
-			"label": "[E] Pilot Chair — Plot Course & Launch",
+			"label": "[E] Sit in the Pilot's Chair",
 			"local_pos": ship_to_hull * pilot_local,
 			"radius": 3.2,
 		})

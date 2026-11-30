@@ -54,6 +54,18 @@ func build(def: Dictionary = {}) -> void:
 		if b.has("tint"):
 			var c: Color = b["tint"]
 			mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+		if float(b.get("atmo_strength", 0.0)) > 0.0:
+			var ac: Color = b.get("atmo", Color(0.32, 0.64, 1.0))
+			mat.set_shader_parameter("atmo_color", Vector3(ac.r, ac.g, ac.b))
+			mat.set_shader_parameter("atmo_strength", float(b["atmo_strength"]))
+		if float(b.get("foliage_strength", 0.0)) > 0.0:
+			var fc: Color = b.get("foliage_color", Color(0.11, 0.26, 0.11))
+			mat.set_shader_parameter("foliage_color", Vector3(fc.r, fc.g, fc.b))
+			mat.set_shader_parameter("foliage_strength", float(b["foliage_strength"]))
+		if b.has("uv_offset"):
+			mat.set_shader_parameter("uv_offset", float(b["uv_offset"]))
+		if b.has("uv_flip_y"):
+			mat.set_shader_parameter("uv_flip_y", float(b["uv_flip_y"]))
 		_add_body(b, SolarBodies.radius_m(b), sphere, mat)
 	set_time_days(0.0)
 
@@ -201,7 +213,7 @@ func _add_body(b: Dictionary, r: float, sphere: Mesh, mat: Material, is_star: bo
 	if b.get("rings", false):
 		ring_mat = ShaderMaterial.new()
 		ring_mat.shader = RING_SHADER
-		ring_mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + "2k_saturn_ring_alpha.png"))
+		ring_mat.set_shader_parameter("tex", load(SolarBodies.TEX_DIR + String(b.get("ring_tex", "2k_saturn_ring_alpha.png"))))
 		if b.has("ring_tint"):
 			var rt: Color = b["ring_tint"]
 			ring_mat.set_shader_parameter("tint", Vector3(rt.r, rt.g, rt.b))

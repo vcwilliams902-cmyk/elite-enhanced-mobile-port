@@ -306,6 +306,10 @@ func _open_terminal(station_id: String) -> void:
 	if station_id == "board_starter" and _has_starter_ship():
 		_board_starter_ship(5.5)
 		return
+	if station_id == "ship_helm" and _has_starter_ship():
+		# Sit straight down: the host glides the camera into the seat, no terminal, no fade.
+		transition_requested.emit("sit", 0)
+		return
 	if station_id == "ship":
 		if _has_starter_ship():
 			_board_starter_ship(-2.8)

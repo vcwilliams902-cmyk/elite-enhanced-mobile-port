@@ -93,6 +93,19 @@ var _canopy_mat: ShaderMaterial = null
 var _canopy_clarity: float = 0.0
 var is_starter_ship: bool = false
 
+## Camera rig, per hull. The legacy numbers are for the 126 m hero; the Starter Corvette is 26 m long.
+var cockpit_base_pos: Vector3 = BASE_COCKPIT_POS
+## Orbit camera (the outside view, V): drag with the middle mouse button or Alt + mouse, wheel to zoom.
+## Angles are in the ship's own frame, so the camera turns with the ship. Yaw 0 is straight behind.
+var orbit_target: Vector3 = Vector3.ZERO
+var orbit_yaw: float = 0.0
+var orbit_pitch: float = -0.32  # negative = above the ship looking down
+var orbit_dist: float = 125.0
+var orbit_dist_min: float = 50.0
+var orbit_dist_max: float = 420.0
+var _orbit_idle: float = 99.0  # seconds since the player last moved the orbit camera
+const ORBIT_RECENTER_AFTER_S := 4.0
+
 @onready var ship_visual_root: Node3D = $ShipVisualRoot
 @onready var ship_model: Node3D = $ShipVisualRoot/HeroShipModel
 @onready var chase_cam: Camera3D = $ChaseCamera
@@ -124,10 +137,16 @@ func _ready() -> void:
 				gm.roughness = 0.12
 				gm.metallic = 0.15
 				mi.material_override = gm
-			cockpit_cam.position = Vector3(0.0, 2.22, -7.15)
+			cockpit_base_pos = Vector3(0.0, 2.22, -7.15)
+			cockpit_cam.position = cockpit_base_pos
 			cockpit_cam.fov = 76.0
 			cockpit_cam.near = 0.12
-			chase_cam.position = Vector3(0.0, 6.8, 22.0)
+			orbit_target = Vector3(0.0, 2.2, 0.5)
+			orbit_dist = 34.0
+			orbit_dist_min = 12.0
+			orbit_dist_max = 180.0
+			chase_cam.near = 0.2
+			_apply_orbit(0.0)
 			var audio_s := ShipAudio.new()
 			audio_s.name = "ShipAudio"
 			add_child(audio_s)
@@ -226,6 +245,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not pilot_active:
 		return
 
+	if not use_cockpit_cam and event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			var k := 0.9 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.9
+			orbit_dist = clampf(orbit_dist * k, orbit_dist_min, orbit_dist_max)
+			_orbit_idle = 0.0
+			return
+	if event is InputEventMouseMotion and not use_cockpit_cam \
+			and (Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) or Input.is_key_pressed(KEY_ALT)):
+		var rel := (event as InputEventMouseMotion).relative
+		orbit_yaw = wrapf(orbit_yaw - rel.x * 0.006, -PI, PI)
+		orbit_pitch = clampf(orbit_pitch - rel.y * 0.005, -1.45, 1.2)
+		_orbit_idle = 0.0
+		return
 	if event is InputEventMouseMotion:
 		var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		if mouse_aim_enabled or rmb:
@@ -1007,9 +1040,12 @@ func _update_camera_inertia(delta: float) -> void:
 	_cam_lag_roll = lerpf(_cam_lag_roll, clampf(-angular_vel_local.y * 0.045, -0.09, 0.09), clampf(delta * 6.0, 0.0, 1.0))
 
 	if cockpit_cam != null:
-		cockpit_cam.position = BASE_COCKPIT_POS + _cam_lag_offset * 0.45
+		cockpit_cam.position = cockpit_base_pos + _cam_lag_offset * (0.12 if is_starter_ship else 0.45)
 		cockpit_cam.rotation.z = _cam_lag_roll * 0.7
 	if chase_cam != null:
+		_apply_orbit(delta)
+		if is_starter_ship:
+			return
 		# Near the ground the chase position is under the deck (the ship stands on its drive), so ease round to
 		# a camera over the plaza that sees the ship and the pad.
 		var want_landing := 0.0
@@ -1017,13 +1053,30 @@ func _update_camera_inertia(delta: float) -> void:
 			want_landing = (1.0 - smoothstep(110.0, 310.0, pad_altitude())) * smoothstep(0.35, 0.8, cos(deg_to_rad(pad_tilt_deg())))
 		landing_view = move_toward(landing_view, want_landing, delta * 0.6) if _landing_view_ready else want_landing
 		_landing_view_ready = true
-		var chase := Transform3D(
-			Basis(Vector3.RIGHT, CHASE_PITCH) * Basis(Vector3.BACK, _cam_lag_roll),
-			BASE_CHASE_POS + Vector3(_cam_lag_offset.x * 3.8, _cam_lag_offset.y * 3.0, _cam_lag_offset.z * 4.8))
+		var chase := chase_cam.transform
 		if landing_view > 0.001:
 			var pad_cam := Transform3D(Basis.looking_at(LANDING_LOOK - LANDING_CAM_POS, Vector3.FORWARD), LANDING_CAM_POS)
 			chase = chase.interpolate_with(pad_cam, smoothstep(0.0, 1.0, landing_view))
 		chase_cam.transform = chase
+
+
+## Place the orbit camera round orbit_target in ship space. When the player leaves it alone for a few seconds
+## while the ship is moving, it swings back behind the ship. Sitting on the pad it never dips under the deck.
+func _apply_orbit(delta: float) -> void:
+	_orbit_idle += delta
+	if _orbit_idle > ORBIT_RECENTER_AFTER_S and not docked and linear_velocity.length() > 25.0:
+		var k := clampf(delta * 0.9, 0.0, 1.0)
+		orbit_yaw = lerp_angle(orbit_yaw, 0.0, k)
+		orbit_pitch = lerpf(orbit_pitch, -0.32, k)
+	var pitch := orbit_pitch
+	if docked or undock_t >= 0.0:
+		pitch = minf(pitch, -0.06)
+	var arm := Basis(Vector3.UP, orbit_yaw) * Basis(Vector3.RIGHT, pitch)
+	var lag_k := orbit_dist / 34.0 * (0.35 if is_starter_ship else 1.0)
+	var lag := Vector3(_cam_lag_offset.x * 3.8, _cam_lag_offset.y * 3.0, _cam_lag_offset.z * 4.8) * lag_k
+	var pos := orbit_target + arm * Vector3(0.0, 0.0, orbit_dist) + lag
+	var look := Basis.looking_at(orbit_target - pos, arm.y)
+	chase_cam.transform = Transform3D(look * Basis(Vector3.BACK, _cam_lag_roll), pos)
 
 
 func camera_lag() -> Vector3:

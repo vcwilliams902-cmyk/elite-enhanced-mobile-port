@@ -317,6 +317,15 @@ func _exit_to_promenade() -> void:
 func _begin_transition(target: String, arg: int = 0) -> void:
 	if _zone_busy:
 		return
+	# Starter Corvette on the plaza pad: the parked ship is walked in the promenade zone, so the chair and the
+	# ramp are in the same world as the flight. No fades here, only camera moves.
+	if ship.is_starter_ship and ship.docked:
+		if target in ["launch", "hangar", "sit"] and _zone_kind == Zone.PROMENADE:
+			_sit_in_starter_ship()
+			return
+		if target == "promenade" and _zone_kind == Zone.FLIGHT:
+			_stand_up_in_starter_ship()
+			return
 	if _zone_kind == Zone.SHIP and target in ["launch", "flight", "hangar"] and _on_bridge():
 		_sit_down()
 		return
@@ -354,6 +363,86 @@ func _perform_transition(target: String, arg: int) -> void:
 				_take_helm_on_pad()
 		"flight":
 			_take_helm()
+
+
+## From walking the parked Starter Corvette's cockpit into the pilot's seat, in one camera move, no fade.
+## The walk camera glides to the cockpit camera's pose (measured in the parked ship's frame, so the turning drum
+## cannot pull it off), then the parked ship is swapped for the flying one, which stands exactly where it was.
+const SEAT_GLIDE_S := 0.85
+var _seat_glide_cam: Camera3D = null
+
+
+func _sit_in_starter_ship() -> void:
+	var parked := habitat.parked_ship if habitat != null else null
+	if parked == null:
+		_perform_transition("launch", 0)
+		return
+	_zone_busy = true
+	promenade.call("set_active", false)
+	walk_player.set_physics_process(false)
+	walk_player.velocity = Vector3.ZERO
+	walk_collider.disabled = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var from_cam := walk_player.cam
+	_seat_glide_cam = Camera3D.new()
+	_seat_glide_cam.name = "SeatGlideCam"
+	_seat_glide_cam.fov = from_cam.fov
+	_seat_glide_cam.near = from_cam.near
+	_seat_glide_cam.far = from_cam.far
+	add_child(_seat_glide_cam)
+	_seat_glide_cam.global_transform = from_cam.global_transform
+	_seat_glide_cam.make_current()
+	walk_player.visible = false
+	var start_local := parked.global_transform.affine_inverse() * from_cam.global_transform
+	var end_local := Transform3D(Basis.IDENTITY, ship.cockpit_base_pos)
+	var end_fov := ship.cockpit_cam.fov
+	var start_fov := from_cam.fov
+	var tw := create_tween()
+	tw.tween_method(func(t: float) -> void:
+		if _seat_glide_cam == null or not is_instance_valid(parked):
+			return
+		var e := smoothstep(0.0, 1.0, t)
+		_seat_glide_cam.global_transform = parked.global_transform * start_local.interpolate_with(end_local, e)
+		_seat_glide_cam.fov = lerpf(start_fov, end_fov, e)
+	, 0.0, 1.0, SEAT_GLIDE_S)
+	tw.tween_callback(_finish_starter_sit)
+
+
+func _finish_starter_sit() -> void:
+	GameState.ship_location_mode = "DOCKED_STATION"
+	ship.use_cockpit_cam = true
+	_take_helm()
+	ship.pilot_active = true
+	ship.cockpit_cam.position = ship.cockpit_base_pos
+	ship.update_cameras()
+	if _seat_glide_cam != null:
+		_seat_glide_cam.queue_free()
+		_seat_glide_cam = null
+	_zone_busy = false
+	_take_helm_on_pad()
+
+
+## Out of the pilot's seat on the pad: back on foot just aft of the chair, facing the nose. No fade.
+func _stand_up_in_starter_ship() -> void:
+	_zone_busy = true
+	_perform_transition("promenade", 1)
+	var parked := habitat.parked_ship if habitat != null else null
+	if parked != null:
+		var pb := parked.global_transform
+		walk_player.global_position = pb * Vector3(0.0, 1.18, -5.6)
+		walk_player.velocity = Vector3.ZERO
+		walk_player.yaw = _walker_yaw_facing(-pb.basis.z)
+		walk_player.pitch = 0.0
+	_zone_busy = false
+
+
+## The walk player's yaw that faces `dir` under cylinder gravity (see PlayerController._apply_orientation).
+func _walker_yaw_facing(dir: Vector3) -> float:
+	var up := walk_player._get_up_dir()
+	var ref := Vector3.FORWARD
+	var f := (dir - up * dir.dot(up)).normalized()
+	var r := (ref - up * ref.dot(up)).normalized()
+	return atan2(up.dot(r.cross(f)), r.dot(f))
 
 
 ## At the helm at once, in the chair. Used behind a fade.

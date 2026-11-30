@@ -18,46 +18,45 @@ const FILL_CHANCE_OTHER := 0.1
 ## One knob for the whole galaxy: 0 = catalog only, 1 = as above, 2 = twice as lively.
 static var fill_scale: float = 1.0
 
-## Visual archetypes: every generated planet and moon carries one of these tags.
-## `tex` currently maps to existing Sol 2K textures + tint as a safe fallback; once bespoke
-## 2K textures are baked for each archetype, swap `tex` here in one place.
+## Visual archetypes: every generated planet and moon carries one of these tags,
+## mapped to its bespoke 2048x1024 spherical texture in assets/textures/planets/proc/.
 const ARCHETYPE_VISUALS := {
 	# --- Class M (Habitable) ---
-	"m_continental": {"kind": "rock", "habitable": true, "tex": "2k_earth_daymap.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.55, 0.78, 1.0)},
-	"m_archipelago": {"kind": "rock", "habitable": true, "tex": "2k_earth_daymap.jpg", "tint": Color(0.86, 1.02, 1.08), "glint": Color(0.45, 0.88, 1.0)},
-	"m_ocean": {"kind": "rock", "habitable": true, "tex": "2k_neptune.jpg", "tint": Color(0.76, 0.92, 1.08), "glint": Color(0.42, 0.76, 1.0)},
-	"m_arid": {"kind": "rock", "habitable": true, "tex": "2k_earth_daymap.jpg", "tint": Color(1.08, 0.94, 0.78), "glint": Color(0.86, 0.78, 0.62)},
-	"m_tundra": {"kind": "rock", "habitable": true, "tex": "2k_earth_daymap.jpg", "tint": Color(0.92, 0.98, 1.06), "glint": Color(0.76, 0.88, 1.0)},
+	"m_continental": {"kind": "rock", "habitable": true, "tex": "proc/2k_m_continental.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.55, 0.78, 1.0), "atmo": Color(0.32, 0.64, 1.0), "atmo_strength": 0.62},
+	"m_archipelago": {"kind": "rock", "habitable": true, "tex": "proc/2k_m_archipelago.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.45, 0.88, 1.0), "atmo": Color(0.28, 0.74, 1.0), "atmo_strength": 0.64},
+	"m_ocean": {"kind": "rock", "habitable": true, "tex": "proc/2k_m_ocean.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.42, 0.76, 1.0), "atmo": Color(0.26, 0.62, 1.0), "atmo_strength": 0.68},
+	"m_arid": {"kind": "rock", "habitable": true, "tex": "proc/2k_m_arid.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.86, 0.78, 0.62), "atmo": Color(0.56, 0.68, 0.92), "atmo_strength": 0.44},
+	"m_tundra": {"kind": "rock", "habitable": true, "tex": "proc/2k_m_tundra.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.76, 0.88, 1.0), "atmo": Color(0.48, 0.76, 1.0), "atmo_strength": 0.56},
 
 	# --- Rocky / Terrestrial ---
-	"rock_scorched": {"kind": "rock", "habitable": false, "tex": "2k_mercury.jpg", "tint": Color(0.92, 0.86, 0.80), "glint": Color(0.86, 0.80, 0.72)},
-	"rock_lava": {"kind": "rock", "habitable": false, "tex": "2k_venus_surface.jpg", "tint": Color(1.12, 0.56, 0.34), "glint": Color(1.0, 0.48, 0.24)},
-	"rock_hothouse": {"kind": "rock", "habitable": false, "tex": "2k_venus_atmosphere.jpg", "tint": Color(1.02, 0.96, 0.82), "glint": Color(1.0, 0.96, 0.82)},
-	"rock_desert": {"kind": "rock", "habitable": false, "tex": "2k_mars.jpg", "tint": Color(1.0, 0.96, 0.92), "glint": Color(1.0, 0.58, 0.38)},
-	"rock_ice": {"kind": "rock", "habitable": false, "tex": "2k_mercury.jpg", "tint": Color(0.90, 0.96, 1.08), "glint": Color(0.84, 0.92, 1.0)},
+	"rock_scorched": {"kind": "rock", "habitable": false, "tex": "proc/2k_rock_scorched.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.86, 0.80, 0.72), "atmo": Color(0.0, 0.0, 0.0), "atmo_strength": 0.0},
+	"rock_lava": {"kind": "rock", "habitable": false, "tex": "proc/2k_rock_lava.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.48, 0.24), "atmo": Color(0.95, 0.36, 0.14), "atmo_strength": 0.34},
+	"rock_hothouse": {"kind": "rock", "habitable": false, "tex": "proc/2k_rock_hothouse.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.96, 0.82), "atmo": Color(0.98, 0.82, 0.48), "atmo_strength": 0.65},
+	"rock_desert": {"kind": "rock", "habitable": false, "tex": "proc/2k_rock_desert.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.58, 0.38), "atmo": Color(0.86, 0.50, 0.30), "atmo_strength": 0.26},
+	"rock_ice": {"kind": "rock", "habitable": false, "tex": "proc/2k_rock_ice.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.84, 0.92, 1.0), "atmo": Color(0.55, 0.72, 0.95), "atmo_strength": 0.16},
 
 	# --- Gas & Ice Giants ---
-	"gas_banded": {"kind": "gas", "habitable": false, "tex": "2k_jupiter.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.88, 0.70)},
-	"gas_golden": {"kind": "gas", "habitable": false, "tex": "2k_saturn.jpg", "tint": Color(1.02, 0.96, 0.86), "glint": Color(0.98, 0.86, 0.62)},
-	"gas_storm": {"kind": "gas", "habitable": false, "tex": "2k_jupiter.jpg", "tint": Color(1.08, 0.78, 0.72), "glint": Color(1.0, 0.70, 0.58)},
-	"gas_hot": {"kind": "gas", "habitable": false, "tex": "2k_jupiter.jpg", "tint": Color(0.84, 0.66, 0.78), "glint": Color(0.96, 0.62, 0.52)},
-	"ice_azure": {"kind": "gas", "habitable": false, "tex": "2k_neptune.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.45, 0.62, 1.0)},
-	"ice_cyan": {"kind": "gas", "habitable": false, "tex": "2k_uranus.jpg", "tint": Color(0.96, 1.04, 1.04), "glint": Color(0.62, 0.92, 0.95)},
+	"gas_banded": {"kind": "gas", "habitable": false, "tex": "proc/2k_gas_banded.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.88, 0.70), "atmo": Color(0.88, 0.74, 0.56), "atmo_strength": 0.42},
+	"gas_golden": {"kind": "gas", "habitable": false, "tex": "proc/2k_gas_golden.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.98, 0.86, 0.62), "atmo": Color(0.94, 0.84, 0.62), "atmo_strength": 0.44},
+	"gas_storm": {"kind": "gas", "habitable": false, "tex": "proc/2k_gas_storm.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.70, 0.58), "atmo": Color(0.92, 0.48, 0.36), "atmo_strength": 0.45},
+	"gas_hot": {"kind": "gas", "habitable": false, "tex": "proc/2k_gas_hot.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.96, 0.62, 0.52), "atmo": Color(0.96, 0.44, 0.28), "atmo_strength": 0.52},
+	"ice_azure": {"kind": "gas", "habitable": false, "tex": "proc/2k_ice_azure.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.45, 0.62, 1.0), "atmo": Color(0.32, 0.58, 1.0), "atmo_strength": 0.55},
+	"ice_cyan": {"kind": "gas", "habitable": false, "tex": "proc/2k_ice_cyan.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.62, 0.92, 0.95), "atmo": Color(0.52, 0.88, 0.94), "atmo_strength": 0.52},
 
 	# --- Moons ---
-	"moon_cratered": {"kind": "moon", "habitable": false, "tex": "2k_mercury.jpg", "tint": Color(0.84, 0.83, 0.82), "glint": Color(0.86, 0.86, 0.88)},
-	"moon_ice_cracked": {"kind": "moon", "habitable": false, "tex": "2k_mercury.jpg", "tint": Color(0.92, 0.97, 1.08), "glint": Color(0.88, 0.95, 1.0)},
-	"moon_volcanic": {"kind": "moon", "habitable": false, "tex": "2k_venus_surface.jpg", "tint": Color(1.06, 0.88, 0.38), "glint": Color(1.0, 0.88, 0.42)},
-	"moon_haze": {"kind": "moon", "habitable": false, "tex": "2k_venus_atmosphere.jpg", "tint": Color(1.04, 0.78, 0.40), "glint": Color(1.0, 0.78, 0.44)},
+	"moon_cratered": {"kind": "moon", "habitable": false, "tex": "proc/2k_moon_cratered.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.86, 0.86, 0.88), "atmo": Color(0.0, 0.0, 0.0), "atmo_strength": 0.0},
+	"moon_ice_cracked": {"kind": "moon", "habitable": false, "tex": "proc/2k_moon_ice_cracked.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(0.88, 0.95, 1.0), "atmo": Color(0.64, 0.84, 1.0), "atmo_strength": 0.14},
+	"moon_volcanic": {"kind": "moon", "habitable": false, "tex": "proc/2k_moon_volcanic.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.88, 0.42), "atmo": Color(0.96, 0.78, 0.26), "atmo_strength": 0.20},
+	"moon_haze": {"kind": "moon", "habitable": false, "tex": "proc/2k_moon_haze.jpg", "tint": Color(1.0, 1.0, 1.0), "glint": Color(1.0, 0.78, 0.44), "atmo": Color(0.94, 0.68, 0.28), "atmo_strength": 0.66},
 }
 
-## Ring visual styles (used to parameterize rings now and drive custom radial ring strips later).
+## Ring visual styles mapped to their bespoke 1024x64 RGBA radial ring strips.
 const RING_STYLES := {
-	"saturn_icy": {"inner": [1.24, 1.34], "outer": [2.15, 2.45], "tint": Color(0.96, 0.92, 0.82), "alpha": [0.85, 1.0]},
-	"ice_narrow": {"inner": [1.36, 1.48], "outer": [1.84, 2.04], "tint": Color(0.82, 0.92, 1.0), "alpha": [0.65, 0.85]},
-	"dust_gossamer": {"inner": [1.28, 1.38], "outer": [1.98, 2.24], "tint": Color(0.80, 0.68, 0.54), "alpha": [0.36, 0.52]},
-	"dark_carbon": {"inner": [1.32, 1.44], "outer": [1.92, 2.18], "tint": Color(0.56, 0.54, 0.58), "alpha": [0.55, 0.74]},
-	"amber_broad": {"inner": [1.22, 1.32], "outer": [2.25, 2.58], "tint": Color(0.94, 0.74, 0.52), "alpha": [0.78, 0.95]},
+	"saturn_icy": {"tex": "proc/ring_saturn_icy.png", "inner": [1.24, 1.34], "outer": [2.15, 2.45], "tint": Color(1.0, 1.0, 1.0), "alpha": [0.88, 1.0]},
+	"ice_narrow": {"tex": "proc/ring_ice_narrow.png", "inner": [1.36, 1.48], "outer": [1.84, 2.04], "tint": Color(1.0, 1.0, 1.0), "alpha": [0.72, 0.92]},
+	"dust_gossamer": {"tex": "proc/ring_dust_gossamer.png", "inner": [1.28, 1.38], "outer": [1.98, 2.24], "tint": Color(1.0, 1.0, 1.0), "alpha": [0.44, 0.62]},
+	"dark_carbon": {"tex": "proc/ring_dark_carbon.png", "inner": [1.32, 1.44], "outer": [1.92, 2.18], "tint": Color(1.0, 1.0, 1.0), "alpha": [0.64, 0.84]},
+	"amber_broad": {"tex": "proc/ring_amber_broad.png", "inner": [1.22, 1.32], "outer": [2.25, 2.58], "tint": Color(1.0, 1.0, 1.0), "alpha": [0.82, 0.98]},
 }
 
 ## Curated memorable signatures for anchor hub systems near Sol.
@@ -86,6 +85,35 @@ const PROCEDURAL_SIGNATURES := [
 const PLANET_LETTERS := ["b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"]
 const ROMAN := ["I", "II", "III", "IV", "V", "VI"]
 const CLASS_M_TYPES := ["m_continental", "m_archipelago", "m_ocean", "m_arid", "m_tundra"]
+
+## Number of unique baked 2K seed variants per archetype category (generated by tools/generate_planet_textures.py).
+const CLASS_M_VARIANTS := 3
+const OTHER_VARIANTS := 2
+
+## Astrobiology plant pigment colors by host star spectral class (Sol/G = Earth green;
+## K = golden-amber/ochre; A = deep rust-crimson; M0-M3 = dark indigo-violet; M4-M9 = steel blue-teal).
+static func spectral_foliage(spect: String) -> Dictionary:
+	var s := spect.strip_edges().to_upper()
+	var letter := s.substr(0, 1) if s != "" else "G"
+	var sub := int(s.substr(1, 1)) if s.length() > 1 and s.substr(1, 1).is_valid_int() else 2
+	match letter:
+		"A", "B", "O":
+			# Sirius A (A1) / Altair: deep rust-brown / crimson foliage absorbing excess blue/UV
+			return {"color": Color(0.38, 0.16, 0.10), "strength": 0.94}
+		"F":
+			# Procyon (F5): bright emerald-teal photosynthesis
+			return {"color": Color(0.12, 0.34, 0.26), "strength": 0.70}
+		"K":
+			# Alpha Centauri B (K1) / Epsilon Eridani (K2): golden-ochre -> warm burnt orange
+			var col := Color(0.56, 0.40, 0.10).lerp(Color(0.64, 0.32, 0.08), clampf(float(sub) / 6.0, 0.0, 1.0))
+			return {"color": col, "strength": 0.92}
+		"M":
+			# Red dwarfs: Lalande 21185/Proxima (dark indigo-violet) -> Barnard/Wolf 359 (dark slate-blue/teal)
+			var col := Color(0.14, 0.14, 0.24) if sub <= 3 else Color(0.14, 0.24, 0.32)
+			return {"color": col, "strength": 0.95}
+		_:
+			# G-type (Sol, Alpha Centauri A, Tau Ceti): native chlorophyll green
+			return {"color": Color(0.11, 0.26, 0.11), "strength": 0.0}
 
 
 static func planets_for(star: Dictionary, catalog_planets: Array) -> Array[Dictionary]:
@@ -212,10 +240,38 @@ static func expand_system(star: Dictionary, catalog_planets: Array, star_shown: 
 			else:
 				bodies.append(_make_comet(star_shown, hz_au, m_star, rng))
 
+	# 5. Apply host-star spectral foliage palette to all habitable worlds & exomoons,
+	#    and assign each body a unique deterministic seed, texture variant, and UV orientation.
+	var foliage := spectral_foliage(String(star.get("spect", "G2V")))
+	for b: Dictionary in bodies:
+		_apply_unique_seed_and_foliage(b, star_name, foliage)
+
 	return {
 		"signature": signature,
 		"bodies": bodies,
 	}
+
+
+static func _apply_unique_seed_and_foliage(b: Dictionary, star_name: String, foliage: Dictionary) -> void:
+	var arch := String(b.get("archetype", ""))
+	if arch == "" or arch == "comet_ice":
+		return
+	var pseed := absi(hash("planet|%s|%s" % [star_name, String(b.get("name", ""))]))
+	b["planet_seed"] = pseed
+	var prng := RandomNumberGenerator.new()
+	prng.seed = pseed
+	var n_vars := CLASS_M_VARIANTS if arch.begins_with("m_") else OTHER_VARIANTS
+	var v_idx := prng.randi() % n_vars
+	b["tex_variant"] = v_idx
+	if v_idx > 0:
+		var cand := "proc/2k_%s_%d.jpg" % [arch, v_idx]
+		if ResourceLoader.exists(SolarBodies.TEX_DIR + cand):
+			b["tex"] = cand
+	b["uv_offset"] = prng.randf()
+	b["uv_flip_y"] = 1.0 if prng.randf() < 0.5 else 0.0
+	if bool(b.get("habitable", false)):
+		b["foliage_color"] = foliage["color"]
+		b["foliage_strength"] = float(foliage["strength"])
 
 
 static func _pick_signature(star_name: String, spect_letter: String, rng: RandomNumberGenerator) -> String:
@@ -486,6 +542,8 @@ static func _build_body(bname: String, orbit_au: float, rade: float, period_d: f
 		"archetype": archetype,
 		"habitable": bool(vis["habitable"]),
 		"glint": vis["glint"],
+		"atmo": vis.get("atmo", Color(0.0, 0.0, 0.0)),
+		"atmo_strength": float(vis.get("atmo_strength", 0.0)),
 		"generated": generated,
 	}
 
@@ -507,6 +565,8 @@ static func _build_moon(mname: String, parent_name: String, orbit_km: float, rad
 		"archetype": archetype,
 		"habitable": is_hab,
 		"glint": vis["glint"],
+		"atmo": vis.get("atmo", Color(0.0, 0.0, 0.0)),
+		"atmo_strength": float(vis.get("atmo_strength", 0.0)),
 		"generated": true,
 	}
 
@@ -532,6 +592,7 @@ static func _attach_rings(body: Dictionary, style_name: String, rng: RandomNumbe
 	var alpha_rng: Array = st["alpha"]
 	body["rings"] = true
 	body["ring_style"] = style_name
+	body["ring_tex"] = String(st.get("tex", "2k_saturn_ring_alpha.png"))
 	body["ring_inner_r"] = rng.randf_range(float(inner_rng[0]), float(inner_rng[1]))
 	body["ring_outer_r"] = rng.randf_range(float(outer_rng[0]), float(outer_rng[1]))
 	body["ring_tint"] = st["tint"]
