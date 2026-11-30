@@ -92,6 +92,11 @@ const CANOPY_FRESNEL_ALPHA_CLEAR := 0.28
 var _canopy_mat: ShaderMaterial = null
 var _canopy_clarity: float = 0.0
 var is_starter_ship: bool = false
+## Starter Corvette's stern ramp + pressure shutter: sealed whenever the ship is off its pad (StarterSternRamp).
+var stern_ramp: StarterSternRamp = null
+## Starter Corvette's cockpit holograms: 3D scanner + NAV / SHIP panels over the console (fed by SpacePlayground).
+var cockpit_holo: StarterCockpitHolo = null
+var _ramp_synced := false
 
 ## Camera rig, per hull. The legacy numbers are for the 126 m hero; the Starter Corvette is 26 m long.
 var cockpit_base_pos: Vector3 = BASE_COCKPIT_POS
@@ -137,6 +142,10 @@ func _ready() -> void:
 				gm.roughness = 0.12
 				gm.metallic = 0.15
 				mi.material_override = gm
+			stern_ramp = StarterSternRamp.new()
+			stern_ramp.setup(ship_model, false)
+			cockpit_holo = StarterCockpitHolo.new()
+			ship_model.add_child(cockpit_holo)
 			cockpit_base_pos = Vector3(0.0, 2.22, -7.15)
 			cockpit_cam.position = cockpit_base_pos
 			cockpit_cam.fov = 76.0
@@ -410,6 +419,11 @@ func pad_tilt_deg() -> float:
 
 
 func _process(delta: float) -> void:
+	if stern_ramp != null:
+		# Sealed from the moment the clamps let go until the ship is back down on a pad
+		var want_sealed := not docked or undock_t >= 0.0
+		stern_ramp.set_sealed(want_sealed, not _ramp_synced)
+		_ramp_synced = true
 	var holo := ship_refs.get("holo_starmap", null) as Node3D
 	if holo != null and is_instance_valid(holo):
 		holo.rotate_y(delta * 0.45)
@@ -806,7 +820,8 @@ func _step_undock(delta: float) -> void:
 	undock_t += delta
 	var up := dock_target.global_transform.basis.y.normalized()
 	global_transform.basis = global_transform.basis.orthonormalized().slerp(pad_basis(), clampf(delta * 4.0, 0.0, 1.0)).orthonormalized()
-	if undock_t < UNDOCK_SPOOL_S or (gangway != null and not gangway.is_clear()):
+	if undock_t < UNDOCK_SPOOL_S or (gangway != null and not gangway.is_clear()) \
+			or (stern_ramp != null and not stern_ramp.is_sealed()):
 		undock_t = minf(undock_t, UNDOCK_SPOOL_S)
 		linear_velocity = linear_velocity.move_toward(Vector3.ZERO, UNDOCK_ACCEL * delta)
 		return

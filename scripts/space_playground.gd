@@ -1944,7 +1944,7 @@ func _target_gate_to(dest_star: String) -> bool:
 	return false
 
 
-func _open_galaxy_map() -> void:
+func _open_galaxy_map(open_system_directly: bool = false) -> void:
 	if _galaxy_map_open:
 		return
 	_galaxy_map_open = true
@@ -1957,9 +1957,12 @@ func _open_galaxy_map() -> void:
 		_galaxy_map.overlay_mode = true
 		_galaxy_map.closed.connect(_close_galaxy_map)
 		_galaxy_map.route_targeted.connect(_on_galaxy_route_targeted)
+		_galaxy_map.body_targeted.connect(_on_system_body_targeted)
 		_galaxy_map_layer.add_child(_galaxy_map)
 	_galaxy_map.visible = true
 	_galaxy_map.refresh_from_state()
+	if open_system_directly:
+		_galaxy_map.open_system_map(GameState.current_system)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Sfx.ui("select")
 
@@ -1978,16 +1981,36 @@ func _on_galaxy_route_targeted(next_hop: String) -> void:
 		_show_toast("ROUTE LOCKED: GATE %s — PRESS [O] TO CRUISE" % StarSystems.system_label(next_hop).to_upper(), 4.0, "select")
 
 
+func _on_system_body_targeted(target_kind: String, target_name: String) -> void:
+	var needle := target_name.to_lower()
+	var matched := -1
+	for i in waypoints.size():
+		var wp: Dictionary = waypoints[i]
+		if target_kind == "station":
+			if bool(wp.get("is_dock", false)) or i < _station_wp_count:
+				matched = i
+				break
+		elif wp.has("body") and String(wp["body"]).to_lower() == needle:
+			matched = i
+			break
+		elif String(wp.get("name", "")).to_lower().contains(needle) or String(wp.get("short", "")).to_lower() == needle:
+			matched = i
+			break
+	if matched >= 0:
+		active_wp_idx = matched
+		_show_toast("NAV TARGET LOCKED: %s — PRESS [O] TO CRUISE" % String(waypoints[matched]["name"]).to_upper(), 4.0, "select")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _galaxy_map_open:
-		if event.keycode == KEY_ESCAPE or event.keycode == KEY_M:
+		if event.keycode == KEY_ESCAPE:
 			_close_galaxy_map()
 			get_viewport().set_input_as_handled()
 		return
-	if event.keycode == KEY_M and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
-		_open_galaxy_map()
+	if (event.keycode == KEY_M or event.keycode == KEY_K) and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
+		_open_galaxy_map(event.keycode == KEY_K)
 		get_viewport().set_input_as_handled()
 		return
 	if _zone_kind != Zone.FLIGHT:
@@ -2273,7 +2296,15 @@ func _update_flight_hud() -> void:
 	)
 
 	if ship.chair_frame:
-		_update_scanner(inv_ship)
+		_update_scanner(inv_ship, _bridge.radar)
+	var holo := ship.cockpit_holo
+	if holo != null:
+		# Starter Corvette: holograms on while flying from the seat in the cockpit view; the flat radar steps aside
+		holo.want_on = _zone_kind == Zone.FLIGHT and not walking_interior and ship.use_cockpit_cam and ship.pilot_active
+		_radar.visible = _zone_kind == Zone.FLIGHT and not walking_interior and not holo.want_on
+		if holo.power > 0.0:
+			_update_scanner(inv_ship, holo.radar)
+			_update_cockpit_pages(holo, target_name, target_dist, closing_ms)
 
 	_landing_hud.update_from(ship)
 
@@ -2328,8 +2359,8 @@ func _update_flight_hud() -> void:
 		_prompt_card.visible = false
 
 
-## Contacts for the bridge's scanner, in the pilot's axes.
-func _update_scanner(inv_ship: Basis) -> void:
+## Contacts for a 3D scanner (the bridge's, or the Starter Corvette's cockpit one), in the pilot's axes.
+func _update_scanner(inv_ship: Basis, scanner: HoloRadar) -> void:
 	var list: Array[Dictionary] = []
 	var add := func(world: Vector3, kind: String, col: Color, active: bool = false, label: String = "") -> void:
 		list.append({"rel": BridgeStation.to_chair(inv_ship * world), "kind": kind, "color": col, "active": active, "label": label})
@@ -2355,7 +2386,52 @@ func _update_scanner(inv_ship: Basis) -> void:
 				"raptor":
 					t_col = SpaceUI.COL_GREEN
 			add.call(node.global_position, "ship", t_col)
-	_bridge.radar.set_contacts(list)
+	scanner.set_contacts(list)
+
+
+## Readouts for the Starter Corvette's two cockpit holo panels.
+func _update_cockpit_pages(holo: StarterCockpitHolo, target_name: String, target_dist: float, closing_ms: float) -> void:
+	var nav := holo.nav_page
+	var close_col := SpaceUI.COL_GREEN if closing_ms > 1.0 else (SpaceUI.COL_CORAL if closing_ms < -1.0 else SpaceUI.COL_TEXT)
+	var rows: Array = [
+		{"big": target_name.to_upper(), "col": SpaceUI.COL_AMBER_HI},
+		{"k": "RANGE", "v": SpaceUI.format_dist(target_dist)},
+		{"k": "CLOSING", "v": SpaceUI.format_speed(closing_ms, true), "col": close_col},
+	]
+	if target_dist > HeroShip.CRUISE_LONG_M:
+		var eta := roundi(_cruise_eta())
+		rows.append({"k": "ETA", "v": "%d:%02d" % [eta / 60, eta % 60]})
+	rows.append({"gap": true})
+	rows.append({"k": "GEAR", "v": ship.get_gear_label(), "col": ship.get_gear_color()})
+	rows.append({"k": "AUTOPILOT", "v": ship.get_autopilot_label()})
+	var hop := GameState.next_route_hop()
+	if hop != "":
+		rows.append({"k": "ROUTE", "v": "NEXT %s" % StarSystems.system_label(hop).to_upper(), "col": SpaceUI.COL_CYAN_HI})
+	nav.rows = rows
+	nav.footer = "N TARGET  B PLANETS  M GALAXY  K SYSTEM"
+
+	var sp := holo.ship_page
+	var hull := GameState.hull_ratio()
+	var ramp_txt := "OPEN"
+	var ramp_col := SpaceUI.COL_CYAN_HI
+	if ship.stern_ramp != null:
+		if ship.stern_ramp.is_sealed():
+			ramp_txt = "SEALED"
+			ramp_col = SpaceUI.COL_GREEN
+		elif not ship.stern_ramp.is_open():
+			ramp_txt = "CYCLING"
+			ramp_col = SpaceUI.COL_AMBER_HI
+	sp.rows = [
+		{"k": "HULL", "bar": hull, "v": "%d%%" % roundi(hull * 100.0), "col": SpaceUI.COL_GREEN if hull > 0.5 else SpaceUI.COL_RED},
+		{"k": "SHIELDS", "bar": GameState.shield_ratio(), "v": "%d%%" % roundi(GameState.shield_ratio() * 100.0), "col": SpaceUI.COL_CYAN},
+		{"k": "BOOST", "bar": ship.boost_capacitor, "v": "%d%%" % roundi(ship.boost_capacitor * 100.0), "col": SpaceUI.COL_AMBER_HI},
+		{"k": "FSD SPOOL", "bar": ship.supercruise_spool, "v": "%d%%" % roundi(ship.supercruise_spool * 100.0), "col": SpaceUI.COL_CYAN_HI},
+		{"gap": true},
+		{"k": "STERN RAMP", "v": ramp_txt, "col": ramp_col},
+		{"k": "ASSIST", "v": "FA ON" if ship.flight_assist else "FA OFF", "col": SpaceUI.COL_TEXT if ship.flight_assist else SpaceUI.COL_CORAL},
+		{"k": "CARGO", "v": "%d / %d T" % [GameState.total_cargo(), GameState.cargo_cap]},
+	]
+	sp.footer = "%s CR" % SpaceUI.format_int(GameState.credits)
 
 
 func _show_prompt(key: String, text: String) -> void:

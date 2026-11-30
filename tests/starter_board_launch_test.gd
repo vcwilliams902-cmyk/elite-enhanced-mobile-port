@@ -73,6 +73,19 @@ func _run() -> void:
 	await _wait(80)
 	_check("seated again", int(pg._zone_kind) == 0 and ship.pilot_active)
 
+	# Cockpit holograms: 3D scanner and NAV / SHIP panels come up in the seat, the flat radar steps aside
+	await _wait(60)
+	var holo = ship.cockpit_holo
+	_check("cockpit holograms up while seated", holo != null and holo.power > 0.99 and holo.radar.visible, "power %.2f" % (holo.power if holo else -1.0))
+	_check("flat 2D radar hidden behind the holo scanner", not pg._radar.visible)
+	var shown := 0
+	if holo != null:
+		for c in holo.radar._contacts:
+			if (c["root"] as Node3D).visible:
+				shown += 1
+	_check("scanner shows contacts", shown > 0, "%d" % shown)
+	_check("holo panels have readouts", holo != null and holo.nav_page.rows.size() > 3 and holo.ship_page.rows.size() > 3)
+
 	# Orbit camera
 	_tap(KEY_V)
 	await _wait(10)
@@ -80,6 +93,7 @@ func _run() -> void:
 	_check("orbit camera is close to the ship", ship.chase_cam.current and d > 25.0 and d < 45.0, "%.1f m" % d)
 	var up_off: float = (ship.chase_cam.global_position - ship.global_position).dot(ship.global_transform.basis.y)
 	_check("orbit camera above the deck while docked", up_off > 1.0, "%.1f m" % up_off)
+	_check("holograms off in the outside view", holo == null or not holo.want_on)
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_WHEEL_UP
 	mb.pressed = true
@@ -87,19 +101,37 @@ func _run() -> void:
 	await _wait(3)
 	_check("wheel zooms in", ship.orbit_dist < 34.0, "%.1f" % ship.orbit_dist)
 
+	# Stern ramp: down and open on the pad, cut out of the merged interior mesh onto its hinge
+	var ramp = ship.stern_ramp
+	_check("stern ramp is its own mesh", ramp != null and ramp._ramp_mesh.mesh != null and ramp._ramp_mesh.mesh.get_surface_count() > 0)
+	_check("stern ramp open while docked", ramp != null and ramp.is_open())
+
 	# Lift off and auto-launch out of the station
 	_tap(KEY_L)
 	var left := false
 	var max_alt := 0.0
+	var alt_at_seal := -1.0
+	var alt0: float = ship.pad_altitude()
+	var pos0: Vector3 = ship.global_position
+	var moved := 0.0
+	var sealed_before_rise := true
 	for i in 60 * 150:
 		await physics_frame
 		if ship.dock_target != null:
 			max_alt = maxf(max_alt, ship.pad_altitude())
+		moved = maxf(moved, ship.global_position.distance_to(pos0))
+		if ramp != null:
+			if alt_at_seal < 0.0 and ramp.is_sealed():
+				alt_at_seal = moved
+			if moved > 1.0 and not ramp.is_sealed():
+				sealed_before_rise = false
 		if int(ship.region) == 0 and not ship.docked and ship.undock_t < 0.0:
 			left = true
 			break
-	_check("lifted off the pad", max_alt > 10.0, "%.0f m" % max_alt)
+	_check("lifted off the pad", max_alt - alt0 > 10.0, "%.0f m" % (max_alt - alt0))
 	_check("flew out of the station to open space", left, "region %d" % int(ship.region))
+	_check("stern ramp sealed before the ship rose off the pad", sealed_before_rise and alt_at_seal >= 0.0 and alt_at_seal < 1.0, "moved %.2f m when sealed" % alt_at_seal)
+	_check("stern shutter collider on in flight", ramp != null and not ramp._door_shape.disabled)
 	_check("no fade at any point", fades_seen == 0, "%d" % fades_seen)
 	print("RESULT: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
