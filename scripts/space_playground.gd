@@ -33,7 +33,7 @@ const STATION_DRAW_M := 20000000.0   # past this the station is far too small to
 const STATION_REACH_M := 20000.0     # its furthest part from its centre
 const STATION_AVOID_R_M := 8000.0     # kept clear all along its axis
 const DOCK_STOP_M := 24000.0         # cruising back to the station from far off ends this far from the slot
-const DUST_MAX_SPEED := 8000.0
+const DUST_MAX_VISUAL_SPEED := 360.0  # stays well below DUST_HALF*fps so dust never aliases backwards
 ## While the ship is in another system the station is parked this far off, out of every distance check.
 const AWAY_STATION := Vector3(0.0, 0.0, 1.0e12)
 const JUMP_FADE_IN_S := 0.6
@@ -1000,7 +1000,7 @@ func _earth_group_scale(station_dist: float) -> float:
 	var e := _station_host_body()
 	if e.is_empty():
 		return SolarSystem.render_scale(station_dist + STATION_REACH_M)
-	return SolarSystem.render_scale(maxf(SolarSystem.visible_extent(e["dist"], e["r"], bool(e.get("star", false))), station_dist + STATION_REACH_M))
+	return SolarSystem.render_scale(maxf(SolarSystem.visible_extent(e["dist"], e["r"], bool(e.get("rings", false))), station_dist + STATION_REACH_M))
 
 
 ## Move the ship, and hand its place over between the sector and the Sol frame.
@@ -1067,7 +1067,7 @@ func _hold_off_gates() -> void:
 func _cruise_obstacles() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for e: Dictionary in _solar.bodies:
-		out.append({"pos": e["rel"], "r": float(e["r"]) * (SolarBodies.WARN_R if e["star"] else 1.15)})
+		out.append({"pos": e["rel"], "r": float(e["r"]) * (SolarBodies.WARN_R if e["star"] else 1.08)})
 	if not _has_station:
 		return out
 	var axis := Basis(Vector3.BACK, _sector_angle) * Vector3.BACK
@@ -1085,7 +1085,7 @@ func _update_cruise_target() -> void:
 	ship.cruise_obstacles = _cruise_obstacles()
 	if wp.has("body"):
 		var b := _solar.body(wp["body"])
-		ship.cruise_stop_m = SolarNav.stop_distance(b["r"], b["star"])
+		ship.cruise_stop_m = SolarNav.stop_distance(b["r"], b["star"], bool(b.get("rings", false)))
 		return
 	if wp.has("gate"):
 		ship.cruise_stop_m = JumpGates.STOP_M
@@ -1966,15 +1966,18 @@ func _physics_process(delta: float) -> void:
 	ship.station_clearance_m = _compute_station_clearance(station_ext.to_station(ship.global_position))
 	_update_cruise_target()
 
-	# 3. Wrap space dust relative to ship velocity
+	# 3. Wrap space dust relative to ship velocity (capped below Nyquist limit to prevent backwards aliasing)
 	if _dust_mmi != null and _dust_mmi.multimesh != null:
 		var mm := _dust_mmi.multimesh
-		var dust_vel := ship.linear_velocity.limit_length(DUST_MAX_SPEED)
-		var spd := dust_vel.length()
-		var streak := 1.0 + clampf(spd / 160.0, 0.0, 28.0)
-		var dir := ship.linear_velocity.normalized() if spd > 1.0 else -ship.global_transform.basis.z
+		var true_spd := ship.linear_velocity.length()
+		var dir := ship.linear_velocity / true_spd if true_spd > 0.5 else -ship.global_transform.basis.z
+		# Compress supercruise advection logarithmically so particles always stream past from ahead, never backwards
+		var vis_spd := true_spd if true_spd <= 180.0 else minf(DUST_MAX_VISUAL_SPEED, 180.0 + 48.0 * log(1.0 + (true_spd - 180.0) / 180.0))
+		var dust_vel := dir * vis_spd
+		var streak := 0.25 if true_spd <= 0.5 else (1.0 + clampf(log(1.0 + true_spd / 80.0) * 6.5, 0.0, 34.0))
 		var dust_up := Vector3.RIGHT if absf(dir.dot(Vector3.UP)) > 0.95 else Vector3.UP
-		var dust_basis := Basis.looking_at(dir, dust_up).scaled(Vector3(1.0, 1.0, streak))
+		# scaled_local stretches along local Z (velocity direction), not world Z
+		var dust_basis := Basis.looking_at(dir, dust_up).scaled_local(Vector3(1.0, 1.0, streak))
 		for i in DUST_COUNT:
 			var p := _dust_positions[i] - dust_vel * delta
 			p.x = fposmod(p.x + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF

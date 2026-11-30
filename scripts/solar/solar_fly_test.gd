@@ -60,7 +60,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_camera() -> void:
 	_cam = Camera3D.new()
 	_cam.name = "FlyCam"
-	_cam.far = 250000.0
+	_cam.far = 800000.0
 	_cam.near = 0.5
 	add_child(_cam)
 	_cam.make_current()
@@ -119,6 +119,6 @@ func _jump_in() -> void:
 func _update_hud() -> void:
 	var dist := _pos.length()
 	var state := SunRules.state_name(SunRules.heat_state(dist, _system.sun_radius))
-	_label.text = "SOL SYSTEM 1:212\nSun: %s (%.1f radii)  %s   Hull: %d%%\nNearest surface: %s\nOrbits: %s days/s\n\nWASD/QE fly, Shift faster, mouse look, 0-9 go to a body, J jump in, T speed, Esc release" % [
+	_label.text = "SOL SYSTEM 1:10\nSun: %s (%.1f radii)  %s   Hull: %d%%\nNearest surface: %s\nOrbits: %s days/s\n\nWASD/QE fly, Shift faster, mouse look, 0-9 go to a body, J jump in, T speed, Esc release" % [
 		ShibuyaLcarsUI.format_dist(dist), dist / _system.sun_radius, state, int(_hull),
 		ShibuyaLcarsUI.format_dist(_gap()), str(TIME_SCALES[_time_idx])]

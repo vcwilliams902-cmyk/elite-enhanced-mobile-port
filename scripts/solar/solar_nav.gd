@@ -24,14 +24,18 @@ static func station_cap(clearance_m: float) -> float:
 	return near + CRUISE_RATE * maxf(0.0, clearance_m - 4200.0)
 
 
-## Where the cruise autopilot stops, from a body's centre: near enough to fill the view, outside rings and
-## the Sun's heat. Small moons, dwarf planets, and comets pull in closer so they still fill the screen.
-static func stop_distance(radius_m: float, is_sun: bool) -> float:
+## Where the cruise autopilot stops, from a body's centre.
+## Uses a sub-linear log-radius curve so bigger worlds genuinely fill more of the sky on arrival:
+## comets ~24 deg, small moons ~30-35 deg, major moons ~43-47 deg, rocky worlds ~55-65 deg,
+## ice giants ~95 deg, and Jupiter / Saturn / the Sun ~115-116 deg (filling the whole viewport).
+static func stop_distance(radius_m: float, is_sun: bool, _has_rings: bool = false) -> float:
 	if is_sun:
 		return radius_m * SolarBodies.ARRIVAL_SUN_RADII
 	if radius_m < 12000.0:
-		return maxf(radius_m * 4.0, 5500.0)
-	return maxf(radius_m * 3.0, radius_m + 40000.0)
+		return maxf(radius_m * 4.5, 6000.0)
+	var t := clampf((log(radius_m) - log(25000.0)) / (log(7000000.0) - log(25000.0)), 0.0, 1.0)
+	var mult := 1.18 + 2.62 * pow(1.0 - t, 1.6)
+	return maxf(radius_m * mult, radius_m + 20000.0)
 
 
 ## Rough supercruise time to go `remaining_m`, starting `gap_m` from the nearest surface.

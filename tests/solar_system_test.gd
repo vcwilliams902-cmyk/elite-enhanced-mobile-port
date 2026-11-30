@@ -12,12 +12,12 @@ func _initialize() -> void:
 	# Heat bands
 	_check("inside burn radius burns", SunRules.heat_state(0.5 * sun_r, sun_r) == SunRules.Heat.BURNING)
 	_check("at surface burns", SunRules.heat_state(1.0 * sun_r, sun_r) == SunRules.Heat.BURNING)
-	_check("between burn and warn is hot", SunRules.heat_state(2.0 * sun_r, sun_r) == SunRules.Heat.WARNING)
-	_check("beyond warn is safe", SunRules.heat_state(3.5 * sun_r, sun_r) == SunRules.Heat.SAFE)
-	_check("burn damage only inside burn radius", SunRules.burn_dps(1.1 * sun_r, sun_r) > 0.0 and SunRules.burn_dps(2.0 * sun_r, sun_r) == 0.0)
-	_check("heat fraction 0 when safe", is_equal_approx(SunRules.heat_fraction(4.0 * sun_r, sun_r), 0.0))
+	_check("between burn and warn is hot", SunRules.heat_state(1.10 * sun_r, sun_r) == SunRules.Heat.WARNING)
+	_check("beyond warn is safe", SunRules.heat_state(1.18 * sun_r, sun_r) == SunRules.Heat.SAFE)
+	_check("burn damage only inside burn radius", SunRules.burn_dps(1.03 * sun_r, sun_r) > 0.0 and SunRules.burn_dps(1.10 * sun_r, sun_r) == 0.0)
+	_check("heat fraction 0 when safe", is_equal_approx(SunRules.heat_fraction(1.18 * sun_r, sun_r), 0.0))
 	_check("heat fraction 1 when burning", is_equal_approx(SunRules.heat_fraction(0.5 * sun_r, sun_r), 1.0))
-	var mid := SunRules.heat_fraction(2.1 * sun_r, sun_r)
+	var mid := SunRules.heat_fraction(1.10 * sun_r, sun_r)
 	_check("heat fraction rises smoothly", mid > 0.0 and mid < 1.0, "%.3f" % mid)
 
 	# Jump arrival must be safe and on the star's side, not inside it.
@@ -52,13 +52,20 @@ func _initialize() -> void:
 	_check("dwarf planets populated (>= 3)", dwarfs >= 3, str(dwarfs))
 	_check("well-known comets populated (>= 3)", comets >= 3, str(comets))
 	var au_km := SolarBodies.AU_M / 1000.0
-	_check("1 AU is about 704,400 km", absf(au_km - 704432.0) < 100.0, "%.0f km" % au_km)
+	_check("1 AU is about 14,959,787 km", absf(au_km - 14959787.0) < 1000.0, "%.0f km" % au_km)
 	_check("Sun and orbits share Earth's scale", absf(sun_r / SolarBodies.EARTH_R_M - 695700.0 / 6371.0) < 0.01)
 	var sun_deg := rad_to_deg(2.0 * asin(sun_r / SolarBodies.AU_M))
 	_check("Sun looks its real size from Earth", absf(sun_deg - 0.533) < 0.005, "%.3f deg" % sun_deg)
 	var earth := SolarBodies.position(SolarBodies.find("Earth"), 0.0)
 	var moon := SolarBodies.position(SolarBodies.find("Moon"), 0.0)
-	_check("Moon is 1,810 km from Earth", absf(moon.minus(earth).length() / 1000.0 - 1810.0) < 2.0, "%.1f km" % (moon.minus(earth).length() / 1000.0))
+	_check("Moon is 4,140 km from Earth", absf(moon.minus(earth).length() / 1000.0 - 4140.0) < 20.0, "%.1f km" % (moon.minus(earth).length() / 1000.0))
+	var saturn_def := SolarBodies.find("Saturn")
+	var saturn_pos := SolarBodies.position(saturn_def, 0.0)
+	var saturn_normal := Basis(Vector3.BACK, deg_to_rad(float(saturn_def["tilt_deg"]))) * Vector3.UP
+	for m_name: String in ["Enceladus", "Rhea", "Titan"]:
+		var m_pos := SolarBodies.position(SolarBodies.find(m_name), 0.0)
+		var off_plane := absf(m_pos.minus(saturn_pos).dot(saturn_normal)) / m_pos.minus(saturn_pos).length()
+		_check("%s orbits in Saturn's ring plane" % m_name, off_plane < 1e-5, "%.6f" % off_plane)
 	var neptune := SolarBodies.position(SolarBodies.find("Neptune"), 0.0)
 	var near_neptune := neptune.plus(Vector3(1.0, 0.0, 0.0))
 	_check("a metre is still a metre at Neptune", absf(near_neptune.minus(neptune).x - 1.0) < 0.01, "%.4f" % near_neptune.minus(neptune).x)
@@ -154,7 +161,7 @@ func _fly(from: Vec3D, target: String) -> Dictionary:
 		for b: Dictionary in bodies:
 			var rel := (b["pos"] as Vec3D).minus(ship)
 			gap = minf(gap, rel.length() - float(b["r"]))
-			obstacles.append({"pos": rel, "r": float(b["r"]) * (SolarBodies.WARN_R if b["name"] == "Sun" else 1.15)})
+			obstacles.append({"pos": rel, "r": float(b["r"]) * (SolarBodies.WARN_R if b["name"] == "Sun" else 1.08)})
 		min_gap = minf(min_gap, gap)
 		var to := goal.minus(ship)
 		var remaining := to.length() - stop

@@ -6,8 +6,8 @@ extends Node3D
 ## by the same amount, which looks exactly the same. Close up the copy and the real body are one and the same.
 
 ## Anything nearer than this is drawn where it is. Everything else ends up between here and SHELL_M.
-const REAL_M := 320000.0  # all of Earth and the station, while the ship is near the station
-const SHELL_M := 420000.0       # inside the cameras' far plane (450 km)
+const REAL_M := 620000.0  # all of Earth and the station stay 1:1 while the ship is near the station
+const SHELL_M := 760000.0       # inside the cameras' far plane (800 km)
 const GLINT_ANGLE := 0.017      # rad, how wide a glint looks
 const GLINT_FULL_DEG := 0.12    # a disc smaller than this shows a full glint
 const GLINT_NONE_DEG := 0.60    # a disc larger than this shows none
@@ -105,13 +105,30 @@ func locate(ship_pos: Vec3D, to_world: Basis) -> void:
 ## Draw everything as seen from the ship (call locate first). `earth_extent`: the furthest point of anything that
 ## shares Earth's drawing scale (the station). Returns that scale.
 func draw_view(to_world: Basis, earth_extent: float = 0.0) -> float:
-	var earth_scale := 1.0
-	for e: Dictionary in bodies:
-		var dist: float = e["dist"]
-		var r: float = e["r"]
-		var extent := visible_extent(dist, r, bool(e["rings"]), float(e.get("ring_outer_r", SolarBodies.RING_OUTER_R)))
+	var body_extents: Array[float] = []
+	var extent_by_name: Dictionary = {}
+	body_extents.resize(bodies.size())
+	for i in bodies.size():
+		var e: Dictionary = bodies[i]
+		var extent := visible_extent(e["dist"], e["r"], bool(e["rings"]), float(e.get("ring_outer_r", SolarBodies.RING_OUTER_R)))
 		if e["name"] == "Earth":
 			extent = maxf(extent, earth_extent)
+		body_extents[i] = extent
+		extent_by_name[e["name"]] = extent
+
+	var earth_scale := 1.0
+	for i in bodies.size():
+		var e: Dictionary = bodies[i]
+		var dist: float = e["dist"]
+		var r: float = e["r"]
+		var extent := body_extents[i]
+		var parent_name := String((e["def"] as Dictionary).get("parent", ""))
+		if parent_name != "":
+			var p_ext := float(extent_by_name.get(parent_name, 0.0))
+			if p_ext > REAL_M:
+				# Share the parent's compressed scale smoothly with no REAL_M cutoff so moons
+				# inside or near a giant's ring system always depth-sort cleanly against it.
+				extent = maxf(extent, p_ext)
 		var s := render_scale(extent)
 		if e["name"] == "Earth":
 			earth_scale = s

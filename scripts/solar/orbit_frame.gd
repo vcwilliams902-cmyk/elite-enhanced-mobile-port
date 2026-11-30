@@ -15,16 +15,16 @@ const STATION_RADIUS_M := 5697.0
 const STATION_HALF_LENGTH_M := 18400.0
 ## Clearance the station must keep above the Earth's surface.
 const MIN_CLEARANCE_M := 30000.0
-## 105 km above a 130 km-diameter Earth makes Earth 45 degrees wide while keeping the 37 km station in true orbital scale.
-const ALTITUDE_M := 105000.0
-## One lap at this altitude, from real surface gravity on a 65 km radius Earth: about 37 minutes.
-const ORBIT_PERIOD_S := 2163.0
+## 160 km above a 1,274 km-diameter Earth puts the station in dramatic Low Earth Orbit (~106 degrees wide, filling the view).
+const ALTITUDE_M := 160000.0
+## One lap at this altitude, from real surface gravity on a 637.1 km radius Earth: about 37 minutes.
+const ORBIT_PERIOD_S := 2241.0
 const OMEGA := TAU / ORBIT_PERIOD_S
 ## Planets are frozen at this many days after J2000, so Earth stays put while the station goes round it.
 const FROZEN_DAY := 0.0
-## Where the Sun is in the sector at orbit time 0. It stays 40 degrees off the orbit plane, so the fore end of the
-## station is always lit, and Earth (22 degrees from middle to edge) never hides the Sun from it.
-const SUN_DIR_0 := Vector3(-0.40558, 0.642788, 0.649642)
+## Where the Sun is in the sector at orbit time 0. It stays 62 degrees off the orbit plane, so the fore end of the
+## station is always lit, Earth (53 degrees from middle to edge) never hides the Sun from it, and Earth shows a dramatic terminator.
+const SUN_DIR_0 := Vector3(-0.25053, 0.39704, 0.88295)
 
 ## The ship rides with the station inside the first distance, and not at all outside the second.
 const LOCK_FULL_M := 40000.0

@@ -23,15 +23,17 @@ func _initialize() -> void:
 			dark += 1
 	_check("the station is in sunlight all the way round", dark == 0, "%d s dark" % dark)
 	var earth_deg := rad_to_deg(2.0 * asin(SolarBodies.EARTH_R_M / earth.length()))
-	_check("Earth fits in view from the station", earth_deg > 35.0 and earth_deg < 50.0, "%.1f deg" % earth_deg)
+	_check("Earth fills the view from the station in LEO", earth_deg > 95.0 and earth_deg < 125.0, "%.1f deg" % earth_deg)
 	var kepler := TAU * sqrt(pow(earth.length(), 3.0) / (9.81 * SolarBodies.EARTH_R_M * SolarBodies.EARTH_R_M))
 	_check("the lap time suits the height", absf(kepler - OrbitFrame.ORBIT_PERIOD_S) < 2.0, "%.0f s" % kepler)
 
 	_check("the ship rides with the station near it", is_equal_approx(OrbitFrame.frame_lock(0.0), 1.0))
 	_check("and not at all before the Sol frame takes over", is_equal_approx(OrbitFrame.frame_lock(OrbitFrame.NEAR_M), 0.0))
-	# Where the station is drawn at its true place: everything in the sector frame's range
+	# Where the station is drawn, Earth stays 1:1 inside REAL_M and well inside the far shell.
 	var ext := maxf(SolarSystem.visible_extent(OrbitFrame.FAR_M + earth.length(), SolarBodies.EARTH_R_M, false), OrbitFrame.FAR_M + 20000.0)
-	_check("nothing is drawn shrunk while the sector leads", SolarSystem.render_scale(ext) == 1.0)
+	_check("Earth stays 1:1 while the sector leads", SolarSystem.render_scale(ext) == 1.0, "%.1f km" % (ext / 1000.0))
+	_check("Earth fits inside the far shell while the sector leads", ext * SolarSystem.render_scale(ext) <= SolarSystem.SHELL_M)
+	_check("Earth dwarfs the station in diameter", SolarBodies.EARTH_R_M * 2.0 > OrbitFrame.STATION_HALF_LENGTH_M * 2.0 * 10.0)
 
 	# Earth lies below the station, on the surface plus the altitude.
 	_check("Earth centre is below the station", earth.y < 0.0)
