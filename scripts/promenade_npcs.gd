@@ -1,7 +1,7 @@
 class_name PromenadeNPCs
 extends Node3D
 
-## Spawns and animates 18 procedural ModularNPC characters across Promenade Bay
+## Spawns and animates 18 procedural ModularNPC (NPC Kit ps2) characters across Promenade Bay
 ## (shop attendants, conversing Coalition/DCT pairs, skybridge lookout, and strolling loops).
 
 const DECK_Y := 0.28
@@ -197,6 +197,7 @@ func _spawn_walker(
 	npc.archetype = arch
 	npc.species_origin = species
 	npc.initial_anim = "Walk"
+	npc.walk_speed = speed  # step rate matches the pace
 	npc.seed_id = npc_seed
 	npc.position = pts[idx]
 	npc.rotation.y = rot_y

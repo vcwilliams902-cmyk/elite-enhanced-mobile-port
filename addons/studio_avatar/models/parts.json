@@ -1,0 +1,4203 @@
+{
+ "parts": {
+  "Head_M_Base": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "M",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 354
+  },
+  "Head_F_Base": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 354
+  },
+  "Head_M_Round": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "M",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 354
+  },
+  "Head_F_Round": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 354
+  },
+  "Head_M_PointedEar": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "M",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 354
+  },
+  "Head_F_PointedEar": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 354
+  },
+  "Hair_Slicked": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 390
+  },
+  "Hair_Spiky": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 420
+  },
+  "Hair_Curtains": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 324
+  },
+  "Hair_Swept": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 384
+  },
+  "Hair_Bowl": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 370
+  },
+  "Hair_Bob": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 396
+  },
+  "Hair_Long": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 560
+  },
+  "Hair_Ponytail": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Accent"
+   ],
+   "tris": 406
+  },
+  "Hair_Bun": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Accent"
+   ],
+   "tris": 356
+  },
+  "Hair_TwinTails": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Accent"
+   ],
+   "tris": 496
+  },
+  "Hair_SideBraid": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Accent"
+   ],
+   "tris": 514
+  },
+  "Hair_Buzz": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 180
+  },
+  "Hair_Afro": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 760
+  },
+  "Hair_Shaggy": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 484
+  },
+  "Hair_BraidCrown": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 656
+  },
+  "Hair_MessyBun": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Accent"
+   ],
+   "tris": 532
+  },
+  "Hair_Receding": {
+   "pack": "avatar_core",
+   "slot": "hair",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 322
+  },
+  "Head_M_Base_Earless": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "M",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 334,
+   "hidden": true
+  },
+  "Head_F_Base_Earless": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 334,
+   "hidden": true
+  },
+  "Head_M_Round_Earless": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "M",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 334,
+   "hidden": true
+  },
+  "Head_F_Round_Earless": {
+   "pack": "avatar_core",
+   "slot": "head",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Face"
+   ],
+   "tris": 334,
+   "hidden": true
+  },
+  "Horns_Swept": {
+   "pack": "avatar_core",
+   "slot": "horns",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 116
+  },
+  "Horns_Crescent": {
+   "pack": "avatar_core",
+   "slot": "horns",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 116
+  },
+  "Horns_Ram": {
+   "pack": "avatar_core",
+   "slot": "horns",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 276
+  },
+  "Horns_Nubs": {
+   "pack": "avatar_core",
+   "slot": "horns",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 68
+  },
+  "Horns_Antlers": {
+   "pack": "avatar_core",
+   "slot": "horns",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 188
+  },
+  "Horns_Unicorn": {
+   "pack": "avatar_core",
+   "slot": "horns",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 58
+  },
+  "Tusks_Small": {
+   "pack": "avatar_core",
+   "slot": "tusks",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 68
+  },
+  "Tusks_Large": {
+   "pack": "avatar_core",
+   "slot": "tusks",
+   "body": "U",
+   "materials": [
+    "Mat_Horn"
+   ],
+   "tris": 68
+  },
+  "Beard_Full": {
+   "pack": "avatar_core",
+   "slot": "beard",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 500
+  },
+  "Beard_Short": {
+   "pack": "avatar_core",
+   "slot": "beard",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 332
+  },
+  "Beard_Braided": {
+   "pack": "avatar_core",
+   "slot": "beard",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Metal"
+   ],
+   "tris": 640
+  },
+  "Beard_Forked": {
+   "pack": "avatar_core",
+   "slot": "beard",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Metal"
+   ],
+   "tris": 740
+  },
+  "Beard_Chops": {
+   "pack": "avatar_core",
+   "slot": "beard",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 272
+  },
+  "Ears_Cat": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Markings"
+   ],
+   "tris": 92
+  },
+  "Ears_Wolf": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Markings"
+   ],
+   "tris": 92
+  },
+  "Ears_Fox": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Markings"
+   ],
+   "tris": 92
+  },
+  "Ears_Rabbit": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Markings"
+   ],
+   "tris": 124
+  },
+  "Ears_Bear": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Markings"
+   ],
+   "tris": 92
+  },
+  "Ears_Floppy": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 124
+  },
+  "Ears_Fin": {
+   "pack": "avatar_core",
+   "slot": "ears",
+   "body": "U",
+   "materials": [
+    "Mat_Skin"
+   ],
+   "tris": 92
+  },
+  "Tail_Cat": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 110
+  },
+  "Tail_Wolf": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Hair"
+   ],
+   "tris": 78
+  },
+  "Tail_Fox": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Hair",
+    "Mat_Markings"
+   ],
+   "tris": 94
+  },
+  "Tail_Devil": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Skin"
+   ],
+   "tris": 108
+  },
+  "Tail_Lizard": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings"
+   ],
+   "tris": 94
+  },
+  "Tail_Shark": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings"
+   ],
+   "tris": 118
+  },
+  "Tail_Rabbit": {
+   "pack": "avatar_core",
+   "slot": "tail",
+   "body": "U",
+   "materials": [
+    "Mat_Markings"
+   ],
+   "tris": 20
+  },
+  "Muzzle_Cat": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings",
+    "Mat_Nose"
+   ],
+   "tris": 262
+  },
+  "Muzzle_Canine": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings",
+    "Mat_Nose"
+   ],
+   "tris": 262
+  },
+  "Muzzle_Fox": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings",
+    "Mat_Nose"
+   ],
+   "tris": 262
+  },
+  "Muzzle_Bear": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings",
+    "Mat_Nose"
+   ],
+   "tris": 262
+  },
+  "Muzzle_Rabbit": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings",
+    "Mat_Nose"
+   ],
+   "tris": 262
+  },
+  "Muzzle_Shark": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Markings",
+    "Mat_Nose"
+   ],
+   "tris": 282
+  },
+  "Muzzle_Reptile": {
+   "pack": "avatar_core",
+   "slot": "muzzle",
+   "body": "U",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Nose"
+   ],
+   "tris": 282
+  },
+  "Hat_Sunhat": {
+   "pack": "pack_scifi_retro",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Secondary",
+    "Mat_Accent"
+   ],
+   "tris": 208
+  },
+  "Hat_Beret": {
+   "pack": "pack_scifi_retro",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Accent"
+   ],
+   "tris": 128
+  },
+  "Hat_BaseballCap": {
+   "pack": "pack_scifi_retro",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent"
+   ],
+   "tris": 148
+  },
+  "Hat_Helmet_JSR": {
+   "pack": "pack_scifi_retro",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Visor"
+   ],
+   "tris": 288
+  },
+  "Torso_M_PowerSuit": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 724
+  },
+  "Torso_M_TrenchCoat": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 782,
+   "long_back": true
+  },
+  "Torso_M_Windbreaker": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 710
+  },
+  "Torso_M_Hoodie": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 734
+  },
+  "Torso_F_PowerBlazer": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 678
+  },
+  "Torso_F_BoleroDress": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 702,
+   "long_back": true
+  },
+  "Torso_F_ModDress": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 702
+  },
+  "Torso_F_StreetCrop": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 702
+  },
+  "Torso_M_Coalition_Duty": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Coalition_Primary",
+    "Mat_Coalition_Gold",
+    "Mat_Skin"
+   ],
+   "tris": 730
+  },
+  "Torso_F_Coalition_Duty": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Coalition_Primary",
+    "Mat_Coalition_Gold",
+    "Mat_Skin"
+   ],
+   "tris": 698
+  },
+  "Torso_M_Coalition_Jumpsuit": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Coalition_Primary",
+    "Mat_Coalition_Gold",
+    "Mat_Skin"
+   ],
+   "tris": 730
+  },
+  "Torso_F_Coalition_Dress": {
+   "pack": "pack_scifi_retro",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Coalition_Primary",
+    "Mat_Coalition_Gold",
+    "Mat_Skin"
+   ],
+   "tris": 746
+  },
+  "Legs_M_PleatedSlacks": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Coalition_Navy"
+   ],
+   "tris": 230
+  },
+  "Legs_M_BaggyStreet": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_M_Shorts": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin"
+   ],
+   "tris": 326
+  },
+  "Legs_F_PencilSkirt": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 414,
+   "long_back": true
+  },
+  "Legs_F_SlenderLegs": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 294
+  },
+  "Legs_F_FittedTrousers": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Coalition_Navy"
+   ],
+   "tris": 230
+  },
+  "Legs_F_BellBottoms": {
+   "pack": "pack_scifi_retro",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Shoes_ChunkySneakers": {
+   "pack": "pack_scifi_retro",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 184
+  },
+  "Shoes_DressLoafers": {
+   "pack": "pack_scifi_retro",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Shoes"
+   ],
+   "tris": 184
+  },
+  "Shoes_Flats": {
+   "pack": "pack_scifi_retro",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Shoes"
+   ],
+   "tris": 184
+  },
+  "Shoes_CoalitionBoots": {
+   "pack": "pack_scifi_retro",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Coalition_Black"
+   ],
+   "tris": 292
+  },
+  "Acc_Glasses_80s": {
+   "pack": "pack_scifi_retro",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Coalition_Black"
+   ],
+   "tris": 164
+  },
+  "Acc_Visor_JSR": {
+   "pack": "pack_scifi_retro",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Visor"
+   ],
+   "tris": 68
+  },
+  "Acc_Headphones": {
+   "pack": "pack_scifi_retro",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Accent"
+   ],
+   "tris": 140
+  },
+  "Acc_Briefcase": {
+   "pack": "pack_scifi_retro",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Accent",
+    "Mat_Coalition_Black"
+   ],
+   "tris": 52
+  },
+  "Acc_Handbag": {
+   "pack": "pack_scifi_retro",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Accent",
+    "Mat_Coalition_Black"
+   ],
+   "tris": 60
+  },
+  "Acc_PADD": {
+   "pack": "pack_scifi_retro",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Coalition_Black",
+    "Mat_Visor"
+   ],
+   "tris": 24
+  },
+  "Torso_M_Tee": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Skin"
+   ],
+   "tris": 718
+  },
+  "Torso_F_Tee": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Skin"
+   ],
+   "tris": 694
+  },
+  "Torso_M_ButtonUp": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 874
+  },
+  "Torso_M_Bomber": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 710
+  },
+  "Torso_M_PufferVest": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 782
+  },
+  "Torso_M_Sweater": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 686
+  },
+  "Torso_F_Cardigan": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 714
+  },
+  "Torso_F_Sundress": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 654
+  },
+  "Torso_F_TrackJacket": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 678
+  },
+  "Torso_F_Sweater": {
+   "pack": "pack_contemporary",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Skin"
+   ],
+   "tris": 726
+  },
+  "Legs_M_Jeans": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_M_Chinos": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 262
+  },
+  "Legs_M_Joggers": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 294
+  },
+  "Legs_M_KneeShorts": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin"
+   ],
+   "tris": 294
+  },
+  "Legs_F_SlimJeans": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_F_Joggers": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 294
+  },
+  "Legs_F_BareLegs": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 294
+  },
+  "Legs_F_ALineSkirt": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 414,
+   "long_back": true
+  },
+  "Legs_F_MiniSkirt": {
+   "pack": "pack_contemporary",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 390
+  },
+  "Shoes_CanvasSneakers": {
+   "pack": "pack_contemporary",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 184
+  },
+  "Shoes_AnkleBoots": {
+   "pack": "pack_contemporary",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 260
+  },
+  "Shoes_Slides": {
+   "pack": "pack_contemporary",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole",
+    "Mat_Skin"
+   ],
+   "tris": 216
+  },
+  "Hat_Beanie": {
+   "pack": "pack_contemporary",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary"
+   ],
+   "tris": 144
+  },
+  "Hat_Bucket": {
+   "pack": "pack_contemporary",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Secondary"
+   ],
+   "tris": 208
+  },
+  "Acc_RoundGlasses": {
+   "pack": "pack_contemporary",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Coalition_Black"
+   ],
+   "tris": 236
+  },
+  "Acc_Backpack": {
+   "pack": "pack_contemporary",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent"
+   ],
+   "tris": 140
+  },
+  "Acc_CrossbodyBag": {
+   "pack": "pack_contemporary",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Accent",
+    "Mat_Leather"
+   ],
+   "tris": 92
+  },
+  "Acc_Scarf": {
+   "pack": "pack_contemporary",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary"
+   ],
+   "tris": 160
+  },
+  "Torso_M_PeasantTunic": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Leather",
+    "Mat_Skin"
+   ],
+   "tris": 842
+  },
+  "Torso_F_PeasantTunic": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Leather",
+    "Mat_Skin"
+   ],
+   "tris": 810
+  },
+  "Torso_M_Doublet": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 834
+  },
+  "Torso_M_MageRobe": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 758,
+   "long_back": true
+  },
+  "Torso_F_MageRobe": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 726,
+   "long_back": true
+  },
+  "Torso_M_Gambeson": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 806
+  },
+  "Torso_M_Cuirass": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Primary",
+    "Mat_Leather",
+    "Mat_Skin"
+   ],
+   "tris": 1090
+  },
+  "Torso_F_Cuirass": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Primary",
+    "Mat_Leather",
+    "Mat_Skin"
+   ],
+   "tris": 1058
+  },
+  "Torso_F_TavernBodice": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Leather",
+    "Mat_Skin"
+   ],
+   "tris": 774,
+   "long_back": true
+  },
+  "Torso_F_NobleGown": {
+   "pack": "pack_medieval",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 678,
+   "long_back": true
+  },
+  "Legs_M_Hose": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 262
+  },
+  "Legs_F_Hose": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 262
+  },
+  "Legs_M_RoughTrousers": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Leather"
+   ],
+   "tris": 422
+  },
+  "Legs_M_Greaves": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Metal"
+   ],
+   "tris": 326
+  },
+  "Legs_F_Greaves": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Metal"
+   ],
+   "tris": 326
+  },
+  "Legs_M_RobeUnder": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 198
+  },
+  "Legs_F_RobeUnder": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 198
+  },
+  "Legs_F_LongSkirt": {
+   "pack": "pack_medieval",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 414,
+   "long_back": true
+  },
+  "Shoes_Turnshoes": {
+   "pack": "pack_medieval",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Leather"
+   ],
+   "tris": 184
+  },
+  "Shoes_RidingBoots": {
+   "pack": "pack_medieval",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Sole"
+   ],
+   "tris": 324
+  },
+  "Shoes_Sabatons": {
+   "pack": "pack_medieval",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Metal"
+   ],
+   "tris": 292
+  },
+  "Hat_Hood": {
+   "pack": "pack_medieval",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary"
+   ],
+   "tris": 300
+  },
+  "Hat_Wizard": {
+   "pack": "pack_medieval",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent"
+   ],
+   "tris": 274
+  },
+  "Hat_OpenHelm": {
+   "pack": "pack_medieval",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 422
+  },
+  "Hat_Circlet": {
+   "pack": "pack_medieval",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Accent"
+   ],
+   "tris": 60
+  },
+  "Hat_Crown": {
+   "pack": "pack_medieval",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Accent"
+   ],
+   "tris": 80
+  },
+  "Acc_Mantle": {
+   "pack": "pack_medieval",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Metal"
+   ],
+   "tris": 316
+  },
+  "Acc_BeltSatchel": {
+   "pack": "pack_medieval",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal"
+   ],
+   "tris": 44
+  },
+  "Acc_Sword": {
+   "pack": "pack_medieval",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Leather",
+    "Mat_Accent"
+   ],
+   "tris": 66
+  },
+  "Acc_Staff": {
+   "pack": "pack_medieval",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Accent"
+   ],
+   "tris": 120
+  },
+  "Acc_Shield": {
+   "pack": "pack_medieval",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Metal"
+   ],
+   "tris": 158
+  },
+  "Torso_M_Police": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Metal",
+    "Mat_Skin"
+   ],
+   "tris": 792
+  },
+  "Torso_M_Fatigues": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 858
+  },
+  "Torso_M_Scrubs": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Skin"
+   ],
+   "tris": 750
+  },
+  "Torso_M_Chef": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 910
+  },
+  "Torso_M_SchoolBlazer": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 748
+  },
+  "Torso_M_Pilot": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 758
+  },
+  "Torso_M_Firefighter": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 814
+  },
+  "Torso_M_Jersey": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 726
+  },
+  "Torso_M_Coveralls": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 734
+  },
+  "Torso_F_Police": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Metal",
+    "Mat_Skin"
+   ],
+   "tris": 760
+  },
+  "Torso_F_Fatigues": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 826
+  },
+  "Torso_F_Scrubs": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Skin"
+   ],
+   "tris": 750
+  },
+  "Torso_F_Chef": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 878
+  },
+  "Torso_F_SchoolBlazer": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 806
+  },
+  "Torso_F_Pilot": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 726
+  },
+  "Torso_F_Firefighter": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 782
+  },
+  "Torso_F_Jersey": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 726
+  },
+  "Torso_F_Coveralls": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 702
+  },
+  "Torso_M_Butler": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 854
+  },
+  "Torso_F_Maid": {
+   "pack": "pack_uniforms",
+   "slot": "torso",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Secondary",
+    "Mat_Skin"
+   ],
+   "tris": 858
+  },
+  "Legs_M_UniformTrousers": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_M_Cargo": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 326
+  },
+  "Legs_M_Scrubs": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_M_Turnout": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent"
+   ],
+   "tris": 294
+  },
+  "Legs_M_Coveralls": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Primary"
+   ],
+   "tris": 326
+  },
+  "Legs_M_SportShorts": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "M",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 358
+  },
+  "Legs_F_UniformTrousers": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_F_Cargo": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 326
+  },
+  "Legs_F_Scrubs": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants"
+   ],
+   "tris": 230
+  },
+  "Legs_F_Turnout": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent"
+   ],
+   "tris": 294
+  },
+  "Legs_F_Coveralls": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Primary"
+   ],
+   "tris": 326
+  },
+  "Legs_F_SportShorts": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Accent",
+    "Mat_Skin"
+   ],
+   "tris": 358
+  },
+  "Legs_F_Stockings": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Under"
+   ],
+   "tris": 294
+  },
+  "Legs_F_PleatedSkirt": {
+   "pack": "pack_uniforms",
+   "slot": "legs",
+   "body": "F",
+   "materials": [
+    "Mat_Pants",
+    "Mat_Skin",
+    "Mat_Under"
+   ],
+   "tris": 414
+  },
+  "Shoes_CombatBoots": {
+   "pack": "pack_uniforms",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 292
+  },
+  "Shoes_Oxfords": {
+   "pack": "pack_uniforms",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 184
+  },
+  "Shoes_Clogs": {
+   "pack": "pack_uniforms",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 184
+  },
+  "Shoes_RubberBoots": {
+   "pack": "pack_uniforms",
+   "slot": "shoes",
+   "body": "U",
+   "materials": [
+    "Mat_Shoes",
+    "Mat_Sole"
+   ],
+   "tris": 324
+  },
+  "Hat_PeakedCap": {
+   "pack": "pack_uniforms",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent",
+    "Mat_Under",
+    "Mat_Metal"
+   ],
+   "tris": 212
+  },
+  "Hat_ServiceBeret": {
+   "pack": "pack_uniforms",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent",
+    "Mat_Metal"
+   ],
+   "tris": 132
+  },
+  "Hat_ChefToque": {
+   "pack": "pack_uniforms",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Secondary"
+   ],
+   "tris": 176
+  },
+  "Hat_FireHelmet": {
+   "pack": "pack_uniforms",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Primary",
+    "Mat_Accent"
+   ],
+   "tris": 268
+  },
+  "Hat_HardHat": {
+   "pack": "pack_uniforms",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Accent"
+   ],
+   "tris": 284
+  },
+  "Hat_MaidHeadband": {
+   "pack": "pack_uniforms",
+   "slot": "hat",
+   "body": "U",
+   "materials": [
+    "Mat_Secondary"
+   ],
+   "tris": 286
+  },
+  "Acc_Stethoscope": {
+   "pack": "pack_uniforms",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Under",
+    "Mat_Metal"
+   ],
+   "tris": 184
+  },
+  "Acc_Lanyard": {
+   "pack": "pack_uniforms",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Accent",
+    "Mat_Secondary"
+   ],
+   "tris": 68
+  },
+  "Acc_ShoulderRadio": {
+   "pack": "pack_uniforms",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Under",
+    "Mat_Metal"
+   ],
+   "tris": 26
+  },
+  "Acc_Clipboard": {
+   "pack": "pack_uniforms",
+   "slot": "acc",
+   "body": "U",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Secondary",
+    "Mat_Metal"
+   ],
+   "tris": 36
+  },
+  "Shoulders_M_Plate": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "M",
+   "materials": [
+    "Mat_Metal"
+   ],
+   "tris": 864,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_M_Leather": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "M",
+   "materials": [
+    "Mat_Leather"
+   ],
+   "tris": 864,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_M_FurMantle": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "M",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Metal"
+   ],
+   "tris": 380,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_M_Epaulettes": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "M",
+   "materials": [
+    "Mat_Accent"
+   ],
+   "tris": 192,
+   "tags": [
+    "fantasy",
+    "only:Police",
+    "only:Pilot",
+    "only:Fatigues",
+    "only:Butler",
+    "only:SchoolBlazer"
+   ]
+  },
+  "Wrists_M_Bracers": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "M",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal"
+   ],
+   "tris": 320,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Wrists_M_Gauntlets": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "M",
+   "materials": [
+    "Mat_Metal"
+   ],
+   "tris": 192,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Wrists_M_Wraps": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "M",
+   "materials": [
+    "Mat_Gear"
+   ],
+   "tris": 416,
+   "tags": [
+    "any"
+   ]
+  },
+  "Wrists_M_Watch": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "M",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 76,
+   "tags": [
+    "modern"
+   ]
+  },
+  "Belt_M_Pouches": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "M",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal"
+   ],
+   "tris": 204,
+   "tags": [
+    "any"
+   ]
+  },
+  "Belt_M_Tools": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "M",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal",
+    "Mat_Leather",
+    "Mat_Accent"
+   ],
+   "tris": 200,
+   "tags": [
+    "modern"
+   ]
+  },
+  "Belt_M_Sash": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "M",
+   "materials": [
+    "Mat_Gear"
+   ],
+   "tris": 156,
+   "tags": [
+    "any"
+   ]
+  },
+  "Belt_M_Duty": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "M",
+   "materials": [
+    "Mat_Under",
+    "Mat_Metal"
+   ],
+   "tris": 192,
+   "tags": [
+    "only:Police",
+    "only:Fatigues"
+   ]
+  },
+  "Belt_M_Scabbard": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "M",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 204,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Back_M_Quiver": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "M",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Leather",
+    "Mat_Gear",
+    "Mat_Secondary"
+   ],
+   "tris": 216,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Back_M_Cloak": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "M",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Secondary",
+    "Mat_Metal"
+   ],
+   "tris": 456,
+   "tags": [
+    "fantasy"
+   ],
+   "long_back": true
+  },
+  "Back_M_Greatsword": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "M",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 116,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Back_M_AirTank": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "M",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Under"
+   ],
+   "tris": 196,
+   "tags": [
+    "only:Firefighter",
+    "only:Coveralls"
+   ]
+  },
+  "Back_M_Bedroll": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "M",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Leather"
+   ],
+   "tris": 180,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shins_M_Greaves": {
+   "pack": "pack_gear",
+   "slot": "shins",
+   "body": "M",
+   "materials": [
+    "Mat_Metal"
+   ],
+   "tris": 296,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shins_M_KneePads": {
+   "pack": "pack_gear",
+   "slot": "shins",
+   "body": "M",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Under"
+   ],
+   "tris": 168,
+   "tags": [
+    "modern"
+   ]
+  },
+  "Shins_M_Wraps": {
+   "pack": "pack_gear",
+   "slot": "shins",
+   "body": "M",
+   "materials": [
+    "Mat_Gear"
+   ],
+   "tris": 320,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_F_Plate": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "F",
+   "materials": [
+    "Mat_Metal"
+   ],
+   "tris": 864,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_F_Leather": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "F",
+   "materials": [
+    "Mat_Leather"
+   ],
+   "tris": 864,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_F_FurMantle": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "F",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Metal"
+   ],
+   "tris": 380,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shoulders_F_Epaulettes": {
+   "pack": "pack_gear",
+   "slot": "shoulders",
+   "body": "F",
+   "materials": [
+    "Mat_Accent"
+   ],
+   "tris": 192,
+   "tags": [
+    "fantasy",
+    "only:Police",
+    "only:Pilot",
+    "only:Fatigues",
+    "only:Butler",
+    "only:SchoolBlazer"
+   ]
+  },
+  "Wrists_F_Bracers": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "F",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal"
+   ],
+   "tris": 320,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Wrists_F_Gauntlets": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "F",
+   "materials": [
+    "Mat_Metal"
+   ],
+   "tris": 192,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Wrists_F_Wraps": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "F",
+   "materials": [
+    "Mat_Gear"
+   ],
+   "tris": 416,
+   "tags": [
+    "any"
+   ]
+  },
+  "Wrists_F_Watch": {
+   "pack": "pack_gear",
+   "slot": "wrists",
+   "body": "F",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 76,
+   "tags": [
+    "modern"
+   ]
+  },
+  "Belt_F_Pouches": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "F",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal"
+   ],
+   "tris": 204,
+   "tags": [
+    "any"
+   ]
+  },
+  "Belt_F_Tools": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "F",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal",
+    "Mat_Leather",
+    "Mat_Accent"
+   ],
+   "tris": 200,
+   "tags": [
+    "modern"
+   ]
+  },
+  "Belt_F_Sash": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "F",
+   "materials": [
+    "Mat_Gear"
+   ],
+   "tris": 156,
+   "tags": [
+    "any"
+   ]
+  },
+  "Belt_F_Duty": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "F",
+   "materials": [
+    "Mat_Under",
+    "Mat_Metal"
+   ],
+   "tris": 192,
+   "tags": [
+    "only:Police",
+    "only:Fatigues"
+   ]
+  },
+  "Belt_F_Scabbard": {
+   "pack": "pack_gear",
+   "slot": "belt",
+   "body": "F",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 204,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Back_F_Quiver": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "F",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Leather",
+    "Mat_Gear",
+    "Mat_Secondary"
+   ],
+   "tris": 216,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Back_F_Cloak": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "F",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Secondary",
+    "Mat_Metal"
+   ],
+   "tris": 456,
+   "tags": [
+    "fantasy"
+   ],
+   "long_back": true
+  },
+  "Back_F_Greatsword": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "F",
+   "materials": [
+    "Mat_Leather",
+    "Mat_Metal",
+    "Mat_Leather"
+   ],
+   "tris": 116,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Back_F_AirTank": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "F",
+   "materials": [
+    "Mat_Metal",
+    "Mat_Under"
+   ],
+   "tris": 196,
+   "tags": [
+    "only:Firefighter",
+    "only:Coveralls"
+   ]
+  },
+  "Back_F_Bedroll": {
+   "pack": "pack_gear",
+   "slot": "back",
+   "body": "F",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Leather"
+   ],
+   "tris": 180,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shins_F_Greaves": {
+   "pack": "pack_gear",
+   "slot": "shins",
+   "body": "F",
+   "materials": [
+    "Mat_Metal"
+   ],
+   "tris": 296,
+   "tags": [
+    "fantasy"
+   ]
+  },
+  "Shins_F_KneePads": {
+   "pack": "pack_gear",
+   "slot": "shins",
+   "body": "F",
+   "materials": [
+    "Mat_Gear",
+    "Mat_Under"
+   ],
+   "tris": 168,
+   "tags": [
+    "modern"
+   ]
+  },
+  "Shins_F_Wraps": {
+   "pack": "pack_gear",
+   "slot": "shins",
+   "body": "F",
+   "materials": [
+    "Mat_Gear"
+   ],
+   "tris": 320,
+   "tags": [
+    "fantasy"
+   ]
+  }
+ },
+ "clip_pairs": {
+  "Torso_M_PowerSuit": [
+   "Legs_M_PleatedSlacks"
+  ],
+  "Torso_M_TrenchCoat": [
+   "Legs_M_PleatedSlacks"
+  ],
+  "Torso_M_Windbreaker": [
+   "Legs_M_BaggyStreet",
+   "Legs_M_Shorts"
+  ],
+  "Torso_M_Hoodie": [
+   "Legs_M_BaggyStreet",
+   "Legs_M_Shorts"
+  ],
+  "Torso_F_PowerBlazer": [
+   "Legs_F_PencilSkirt",
+   "Legs_F_FittedTrousers"
+  ],
+  "Torso_F_BoleroDress": [
+   "Legs_F_SlenderLegs"
+  ],
+  "Torso_F_ModDress": [
+   "Legs_F_SlenderLegs"
+  ],
+  "Torso_F_StreetCrop": [
+   "Legs_F_BellBottoms",
+   "Legs_F_FittedTrousers"
+  ],
+  "Torso_M_Coalition_Duty": [
+   "Legs_M_PleatedSlacks"
+  ],
+  "Torso_F_Coalition_Duty": [
+   "Legs_F_FittedTrousers"
+  ],
+  "Torso_M_Coalition_Jumpsuit": [
+   "Legs_M_PleatedSlacks"
+  ],
+  "Torso_F_Coalition_Dress": [
+   "Legs_F_SlenderLegs"
+  ],
+  "Torso_M_Tee": [
+   "Legs_M_Jeans",
+   "Legs_M_Chinos",
+   "Legs_M_Joggers",
+   "Legs_M_KneeShorts"
+  ],
+  "Torso_M_ButtonUp": [
+   "Legs_M_Chinos",
+   "Legs_M_Jeans"
+  ],
+  "Torso_M_Bomber": [
+   "Legs_M_Jeans",
+   "Legs_M_Joggers"
+  ],
+  "Torso_M_PufferVest": [
+   "Legs_M_Jeans",
+   "Legs_M_Chinos"
+  ],
+  "Torso_M_Sweater": [
+   "Legs_M_Chinos",
+   "Legs_M_KneeShorts"
+  ],
+  "Torso_F_Tee": [
+   "Legs_F_SlimJeans",
+   "Legs_F_Joggers",
+   "Legs_F_ALineSkirt",
+   "Legs_F_MiniSkirt"
+  ],
+  "Torso_F_Cardigan": [
+   "Legs_F_ALineSkirt",
+   "Legs_F_SlimJeans"
+  ],
+  "Torso_F_TrackJacket": [
+   "Legs_F_Joggers",
+   "Legs_F_SlimJeans"
+  ],
+  "Torso_F_Sweater": [
+   "Legs_F_MiniSkirt",
+   "Legs_F_SlimJeans"
+  ],
+  "Torso_F_Sundress": [
+   "Legs_F_BareLegs"
+  ],
+  "Torso_M_PeasantTunic": [
+   "Legs_M_Hose",
+   "Legs_M_RoughTrousers"
+  ],
+  "Torso_F_PeasantTunic": [
+   "Legs_F_Hose"
+  ],
+  "Torso_M_Doublet": [
+   "Legs_M_Hose"
+  ],
+  "Torso_M_MageRobe": [
+   "Legs_M_RobeUnder"
+  ],
+  "Torso_F_MageRobe": [
+   "Legs_F_RobeUnder"
+  ],
+  "Torso_M_Gambeson": [
+   "Legs_M_RoughTrousers",
+   "Legs_M_Greaves"
+  ],
+  "Torso_M_Cuirass": [
+   "Legs_M_Greaves",
+   "Legs_M_Hose"
+  ],
+  "Torso_F_Cuirass": [
+   "Legs_F_Greaves",
+   "Legs_F_Hose"
+  ],
+  "Torso_F_TavernBodice": [
+   "Legs_F_RobeUnder"
+  ],
+  "Torso_F_NobleGown": [
+   "Legs_F_RobeUnder"
+  ],
+  "Torso_M_Police": [
+   "Legs_M_UniformTrousers",
+   "Legs_M_Cargo"
+  ],
+  "Torso_M_Fatigues": [
+   "Legs_M_Cargo"
+  ],
+  "Torso_M_Scrubs": [
+   "Legs_M_Scrubs"
+  ],
+  "Torso_M_Chef": [
+   "Legs_M_UniformTrousers",
+   "Legs_M_Scrubs"
+  ],
+  "Torso_M_SchoolBlazer": [
+   "Legs_M_UniformTrousers"
+  ],
+  "Torso_M_Pilot": [
+   "Legs_M_UniformTrousers",
+   "Legs_M_Cargo"
+  ],
+  "Torso_M_Firefighter": [
+   "Legs_M_Turnout"
+  ],
+  "Torso_M_Jersey": [
+   "Legs_M_SportShorts"
+  ],
+  "Torso_M_Coveralls": [
+   "Legs_M_Coveralls"
+  ],
+  "Torso_F_Police": [
+   "Legs_F_UniformTrousers",
+   "Legs_F_Cargo"
+  ],
+  "Torso_F_Fatigues": [
+   "Legs_F_Cargo"
+  ],
+  "Torso_F_Scrubs": [
+   "Legs_F_Scrubs"
+  ],
+  "Torso_F_Chef": [
+   "Legs_F_UniformTrousers",
+   "Legs_F_Scrubs"
+  ],
+  "Torso_F_SchoolBlazer": [
+   "Legs_F_UniformTrousers",
+   "Legs_F_PleatedSkirt"
+  ],
+  "Torso_F_Pilot": [
+   "Legs_F_UniformTrousers",
+   "Legs_F_Cargo"
+  ],
+  "Torso_F_Firefighter": [
+   "Legs_F_Turnout"
+  ],
+  "Torso_F_Jersey": [
+   "Legs_F_SportShorts"
+  ],
+  "Torso_F_Coveralls": [
+   "Legs_F_Coveralls"
+  ],
+  "Torso_M_Butler": [
+   "Legs_M_UniformTrousers"
+  ],
+  "Torso_F_Maid": [
+   "Legs_F_Stockings"
+  ]
+ },
+ "hat_safe_hair": [
+  "Hair_Bob",
+  "Hair_Long",
+  "Hair_Curtains",
+  "Hair_Bowl",
+  "Hair_Buzz",
+  "Hair_Receding",
+  "Hair_Shaggy"
+ ],
+ "hat_blockers": [
+  "Horns_Swept",
+  "Horns_Crescent",
+  "Horns_Ram",
+  "Horns_Nubs",
+  "Horns_Antlers",
+  "Horns_Unicorn",
+  "Ears_Cat",
+  "Ears_Wolf",
+  "Ears_Fox",
+  "Ears_Rabbit",
+  "Ears_Bear"
+ ],
+ "long_tails": [
+  "Tail_Cat",
+  "Tail_Wolf",
+  "Tail_Fox",
+  "Tail_Devil",
+  "Tail_Lizard",
+  "Tail_Shark"
+ ],
+ "earless_heads": {
+  "Head_M_Base": "Head_M_Base_Earless",
+  "Head_F_Base": "Head_F_Base_Earless",
+  "Head_M_PointedEar": "Head_M_Base_Earless",
+  "Head_F_PointedEar": "Head_F_Base_Earless",
+  "Head_M_Round": "Head_M_Round_Earless",
+  "Head_F_Round": "Head_F_Round_Earless"
+ },
+ "default_palette": {
+  "skin": [
+   0.949,
+   0.8118,
+   0.7098
+  ],
+  "hair": [
+   0.24,
+   0.36,
+   0.68
+  ],
+  "primary": [
+   0.1,
+   0.5,
+   0.6
+  ],
+  "secondary": [
+   0.93,
+   0.92,
+   0.89
+  ],
+  "pants": [
+   0.2,
+   0.25,
+   0.42
+  ],
+  "shoes": [
+   0.75,
+   0.2,
+   0.17
+  ],
+  "sole": [
+   0.94,
+   0.94,
+   0.92
+  ],
+  "accent": [
+   0.92,
+   0.4,
+   0.14
+  ],
+  "under": [
+   0.06,
+   0.06,
+   0.08
+  ],
+  "metal": [
+   0.7,
+   0.72,
+   0.78
+  ],
+  "leather": [
+   0.42,
+   0.26,
+   0.16
+  ],
+  "horn": [
+   0.86,
+   0.8,
+   0.68
+  ],
+  "markings": [
+   0.96,
+   0.93,
+   0.89
+  ],
+  "nose": [
+   0.14,
+   0.11,
+   0.13
+  ],
+  "gear": [
+   0.36,
+   0.3,
+   0.22
+  ],
+  "coalition_primary": [
+   0.86,
+   0.14,
+   0.16
+  ],
+  "coalition_navy": [
+   0.09,
+   0.15,
+   0.34
+  ],
+  "coalition_black": [
+   0.07,
+   0.08,
+   0.11
+  ],
+  "coalition_gold": [
+   0.95,
+   0.78,
+   0.18
+  ],
+  "visor": [
+   0.12,
+   0.85,
+   0.95
+  ]
+ },
+ "palette_hints": {
+  "Torso_M_Police": {
+   "primary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.62,
+     0.74,
+     0.88
+    ]
+   ],
+   "secondary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "pants": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "metal": [
+    [
+     0.8,
+     0.66,
+     0.36
+    ],
+    [
+     0.7,
+     0.72,
+     0.78
+    ]
+   ]
+  },
+  "Torso_M_Fatigues": {
+   "primary": [
+    [
+     0.33,
+     0.36,
+     0.22
+    ],
+    [
+     0.62,
+     0.54,
+     0.38
+    ],
+    [
+     0.4,
+     0.38,
+     0.3
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ]
+   ],
+   "secondary": [
+    [
+     0.2,
+     0.2,
+     0.16
+    ]
+   ],
+   "match": {
+    "pants": "primary"
+   },
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.42,
+     0.3,
+     0.2
+    ]
+   ]
+  },
+  "Torso_M_Scrubs": {
+   "primary": [
+    [
+     0.2,
+     0.52,
+     0.58
+    ],
+    [
+     0.24,
+     0.4,
+     0.66
+    ],
+    [
+     0.3,
+     0.56,
+     0.4
+    ],
+    [
+     0.46,
+     0.16,
+     0.26
+    ],
+    [
+     0.4,
+     0.3,
+     0.58
+    ]
+   ],
+   "match": {
+    "pants": "primary"
+   },
+   "shoes": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.3,
+     0.5,
+     0.7
+    ]
+   ]
+  },
+  "Torso_M_Chef": {
+   "primary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "secondary": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "pants": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.24,
+     0.24,
+     0.26
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_M_SchoolBlazer": {
+   "primary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.4,
+     0.1,
+     0.14
+    ],
+    [
+     0.16,
+     0.3,
+     0.2
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "secondary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "accent": [
+    [
+     0.66,
+     0.12,
+     0.14
+    ],
+    [
+     0.16,
+     0.3,
+     0.62
+    ],
+    [
+     0.7,
+     0.58,
+     0.2
+    ]
+   ],
+   "pants": [
+    [
+     0.36,
+     0.36,
+     0.4
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.3,
+     0.2,
+     0.14
+    ]
+   ]
+  },
+  "Torso_M_Pilot": {
+   "primary": [
+    [
+     0.42,
+     0.26,
+     0.16
+    ],
+    [
+     0.28,
+     0.2,
+     0.14
+    ],
+    [
+     0.2,
+     0.24,
+     0.2
+    ]
+   ],
+   "secondary": [
+    [
+     0.9,
+     0.84,
+     0.7
+    ]
+   ],
+   "pants": [
+    [
+     0.56,
+     0.5,
+     0.38
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.33,
+     0.36,
+     0.22
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.3,
+     0.2,
+     0.14
+    ]
+   ]
+  },
+  "Torso_M_Firefighter": {
+   "primary": [
+    [
+     0.66,
+     0.56,
+     0.36
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.8,
+     0.66,
+     0.2
+    ]
+   ],
+   "accent": [
+    [
+     0.9,
+     0.9,
+     0.4
+    ],
+    [
+     0.82,
+     0.84,
+     0.86
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_M_Jersey": {
+   "secondary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "match": {
+    "pants": "primary"
+   }
+  },
+  "Torso_M_Coveralls": {
+   "primary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.84,
+     0.4,
+     0.12
+    ],
+    [
+     0.46,
+     0.48,
+     0.5
+    ],
+    [
+     0.33,
+     0.36,
+     0.22
+    ]
+   ],
+   "secondary": [
+    [
+     0.7,
+     0.72,
+     0.74
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_F_Police": {
+   "primary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.62,
+     0.74,
+     0.88
+    ]
+   ],
+   "secondary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "pants": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "metal": [
+    [
+     0.8,
+     0.66,
+     0.36
+    ],
+    [
+     0.7,
+     0.72,
+     0.78
+    ]
+   ]
+  },
+  "Torso_F_Fatigues": {
+   "primary": [
+    [
+     0.33,
+     0.36,
+     0.22
+    ],
+    [
+     0.62,
+     0.54,
+     0.38
+    ],
+    [
+     0.4,
+     0.38,
+     0.3
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ]
+   ],
+   "secondary": [
+    [
+     0.2,
+     0.2,
+     0.16
+    ]
+   ],
+   "match": {
+    "pants": "primary"
+   },
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.42,
+     0.3,
+     0.2
+    ]
+   ]
+  },
+  "Torso_F_Scrubs": {
+   "primary": [
+    [
+     0.2,
+     0.52,
+     0.58
+    ],
+    [
+     0.24,
+     0.4,
+     0.66
+    ],
+    [
+     0.3,
+     0.56,
+     0.4
+    ],
+    [
+     0.46,
+     0.16,
+     0.26
+    ],
+    [
+     0.4,
+     0.3,
+     0.58
+    ]
+   ],
+   "match": {
+    "pants": "primary"
+   },
+   "shoes": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.3,
+     0.5,
+     0.7
+    ]
+   ]
+  },
+  "Torso_F_Chef": {
+   "primary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "secondary": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "pants": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.24,
+     0.24,
+     0.26
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_F_SchoolBlazer": {
+   "primary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.4,
+     0.1,
+     0.14
+    ],
+    [
+     0.16,
+     0.3,
+     0.2
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "secondary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "accent": [
+    [
+     0.66,
+     0.12,
+     0.14
+    ],
+    [
+     0.16,
+     0.3,
+     0.62
+    ],
+    [
+     0.7,
+     0.58,
+     0.2
+    ]
+   ],
+   "pants": [
+    [
+     0.36,
+     0.36,
+     0.4
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.3,
+     0.2,
+     0.14
+    ]
+   ]
+  },
+  "Torso_F_Pilot": {
+   "primary": [
+    [
+     0.42,
+     0.26,
+     0.16
+    ],
+    [
+     0.28,
+     0.2,
+     0.14
+    ],
+    [
+     0.2,
+     0.24,
+     0.2
+    ]
+   ],
+   "secondary": [
+    [
+     0.9,
+     0.84,
+     0.7
+    ]
+   ],
+   "pants": [
+    [
+     0.56,
+     0.5,
+     0.38
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.33,
+     0.36,
+     0.22
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.3,
+     0.2,
+     0.14
+    ]
+   ]
+  },
+  "Torso_F_Firefighter": {
+   "primary": [
+    [
+     0.66,
+     0.56,
+     0.36
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.8,
+     0.66,
+     0.2
+    ]
+   ],
+   "accent": [
+    [
+     0.9,
+     0.9,
+     0.4
+    ],
+    [
+     0.82,
+     0.84,
+     0.86
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_F_Jersey": {
+   "secondary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ],
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "match": {
+    "pants": "primary"
+   }
+  },
+  "Torso_F_Coveralls": {
+   "primary": [
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.84,
+     0.4,
+     0.12
+    ],
+    [
+     0.46,
+     0.48,
+     0.5
+    ],
+    [
+     0.33,
+     0.36,
+     0.22
+    ]
+   ],
+   "secondary": [
+    [
+     0.7,
+     0.72,
+     0.74
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_M_Butler": {
+   "primary": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.14,
+     0.14,
+     0.18
+    ]
+   ],
+   "secondary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ],
+    [
+     0.56,
+     0.56,
+     0.6
+    ]
+   ],
+   "accent": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.46,
+     0.1,
+     0.12
+    ]
+   ],
+   "pants": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  },
+  "Torso_F_Maid": {
+   "primary": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.12,
+     0.16,
+     0.28
+    ],
+    [
+     0.3,
+     0.12,
+     0.16
+    ]
+   ],
+   "secondary": [
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "pants": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ],
+    [
+     0.94,
+     0.94,
+     0.92
+    ]
+   ],
+   "shoes": [
+    [
+     0.1,
+     0.1,
+     0.12
+    ]
+   ]
+  }
+ },
+ "gear_slots": [
+  "shoulders",
+  "wrists",
+  "belt",
+  "back",
+  "shins"
+ ],
+ "gear_clashes": {
+  "Shoulders_M_Plate": [],
+  "Shoulders_M_Leather": [
+   "Torso_M_Cuirass",
+   "Torso_M_Doublet"
+  ],
+  "Shoulders_M_FurMantle": [],
+  "Shoulders_M_Epaulettes": [
+   "Torso_M_Cuirass"
+  ],
+  "Wrists_M_Bracers": [
+   "Torso_M_Bomber",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_MageRobe",
+   "Torso_M_Pilot"
+  ],
+  "Wrists_M_Gauntlets": [
+   "Torso_M_Butler",
+   "Torso_M_Coalition_Duty",
+   "Torso_M_Coalition_Jumpsuit",
+   "Torso_M_Doublet",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Police",
+   "Torso_M_PowerSuit",
+   "Torso_M_PufferVest",
+   "Torso_M_SchoolBlazer",
+   "Torso_M_Windbreaker"
+  ],
+  "Wrists_M_Wraps": [
+   "Torso_M_Bomber",
+   "Torso_M_Chef",
+   "Torso_M_Coveralls",
+   "Torso_M_Cuirass",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Hoodie",
+   "Torso_M_MageRobe",
+   "Torso_M_PeasantTunic",
+   "Torso_M_Pilot",
+   "Torso_M_Sweater",
+   "Torso_M_TrenchCoat"
+  ],
+  "Wrists_M_Watch": [
+   "Torso_M_Bomber",
+   "Torso_M_Butler",
+   "Torso_M_Chef",
+   "Torso_M_Coalition_Duty",
+   "Torso_M_Coalition_Jumpsuit",
+   "Torso_M_Coveralls",
+   "Torso_M_Cuirass",
+   "Torso_M_Doublet",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Hoodie",
+   "Torso_M_MageRobe",
+   "Torso_M_PeasantTunic",
+   "Torso_M_Pilot",
+   "Torso_M_Police",
+   "Torso_M_PowerSuit",
+   "Torso_M_PufferVest",
+   "Torso_M_SchoolBlazer",
+   "Torso_M_Sweater",
+   "Torso_M_TrenchCoat",
+   "Torso_M_Windbreaker"
+  ],
+  "Belt_M_Pouches": [
+   "Torso_M_Bomber",
+   "Torso_M_Cuirass",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Hoodie",
+   "Torso_M_Pilot",
+   "Torso_M_PufferVest"
+  ],
+  "Belt_M_Tools": [
+   "Torso_M_Bomber",
+   "Torso_M_Cuirass",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Hoodie",
+   "Torso_M_Pilot",
+   "Torso_M_PufferVest"
+  ],
+  "Belt_M_Sash": [
+   "Torso_M_Bomber",
+   "Torso_M_Cuirass",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Pilot",
+   "Torso_M_PufferVest"
+  ],
+  "Belt_M_Duty": [
+   "Torso_M_Bomber",
+   "Torso_M_Cuirass",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Hoodie",
+   "Torso_M_Pilot",
+   "Torso_M_PufferVest"
+  ],
+  "Belt_M_Scabbard": [
+   "Torso_M_Bomber",
+   "Torso_M_Cuirass",
+   "Torso_M_Fatigues",
+   "Torso_M_Firefighter",
+   "Torso_M_Gambeson",
+   "Torso_M_Hoodie",
+   "Torso_M_Pilot",
+   "Torso_M_PufferVest"
+  ],
+  "Back_M_Quiver": [],
+  "Back_M_Cloak": [
+   "Torso_M_Firefighter",
+   "Torso_M_Pilot"
+  ],
+  "Back_M_Greatsword": [],
+  "Back_M_AirTank": [
+   "Torso_M_Firefighter",
+   "Torso_M_Hoodie",
+   "Torso_M_Pilot",
+   "Torso_M_PufferVest"
+  ],
+  "Back_M_Bedroll": [],
+  "Shins_M_Greaves": [
+   "Legs_M_BaggyStreet",
+   "Legs_M_Scrubs",
+   "Legs_M_Turnout",
+   "Shoes_CoalitionBoots",
+   "Shoes_RidingBoots",
+   "Shoes_RubberBoots",
+   "Shoes_Sabatons"
+  ],
+  "Shins_M_KneePads": [
+   "Legs_M_BaggyStreet",
+   "Legs_M_Greaves",
+   "Legs_M_Scrubs",
+   "Legs_M_Turnout",
+   "Shoes_RidingBoots"
+  ],
+  "Shins_M_Wraps": [
+   "Legs_M_BaggyStreet",
+   "Legs_M_Cargo",
+   "Legs_M_Coveralls",
+   "Legs_M_Greaves",
+   "Legs_M_Jeans",
+   "Legs_M_Joggers",
+   "Legs_M_RoughTrousers",
+   "Legs_M_Scrubs",
+   "Legs_M_Turnout",
+   "Shoes_CoalitionBoots",
+   "Shoes_CombatBoots",
+   "Shoes_RidingBoots",
+   "Shoes_RubberBoots"
+  ],
+  "Shoulders_F_Plate": [
+   "Torso_F_Firefighter",
+   "Torso_F_Maid",
+   "Torso_F_StreetCrop",
+   "Torso_F_Sweater",
+   "Torso_F_TavernBodice"
+  ],
+  "Shoulders_F_Leather": [
+   "Torso_F_Cardigan",
+   "Torso_F_Chef",
+   "Torso_F_Coveralls",
+   "Torso_F_Fatigues",
+   "Torso_F_Firefighter",
+   "Torso_F_MageRobe",
+   "Torso_F_Maid",
+   "Torso_F_PeasantTunic",
+   "Torso_F_Pilot",
+   "Torso_F_PowerBlazer",
+   "Torso_F_StreetCrop",
+   "Torso_F_Sweater",
+   "Torso_F_TavernBodice",
+   "Torso_F_TrackJacket"
+  ],
+  "Shoulders_F_FurMantle": [],
+  "Shoulders_F_Epaulettes": [
+   "Torso_F_Cuirass"
+  ],
+  "Wrists_F_Bracers": [
+   "Torso_F_Firefighter",
+   "Torso_F_MageRobe",
+   "Torso_F_ModDress",
+   "Torso_F_NobleGown"
+  ],
+  "Wrists_F_Gauntlets": [
+   "Torso_F_MageRobe",
+   "Torso_F_NobleGown"
+  ],
+  "Wrists_F_Wraps": [
+   "Torso_F_Firefighter",
+   "Torso_F_Jersey",
+   "Torso_F_MageRobe",
+   "Torso_F_Maid",
+   "Torso_F_ModDress",
+   "Torso_F_NobleGown",
+   "Torso_F_StreetCrop",
+   "Torso_F_Sweater"
+  ],
+  "Wrists_F_Watch": [
+   "Torso_F_BoleroDress",
+   "Torso_F_Cardigan",
+   "Torso_F_Chef",
+   "Torso_F_Coalition_Dress",
+   "Torso_F_Coalition_Duty",
+   "Torso_F_Coveralls",
+   "Torso_F_Cuirass",
+   "Torso_F_Fatigues",
+   "Torso_F_Firefighter",
+   "Torso_F_MageRobe",
+   "Torso_F_ModDress",
+   "Torso_F_NobleGown",
+   "Torso_F_PeasantTunic",
+   "Torso_F_Pilot",
+   "Torso_F_Police",
+   "Torso_F_PowerBlazer",
+   "Torso_F_SchoolBlazer",
+   "Torso_F_StreetCrop",
+   "Torso_F_Sweater",
+   "Torso_F_TavernBodice",
+   "Torso_F_TrackJacket"
+  ],
+  "Belt_F_Pouches": [
+   "Torso_F_Firefighter",
+   "Torso_F_StreetCrop",
+   "Torso_F_Sweater"
+  ],
+  "Belt_F_Tools": [
+   "Torso_F_BoleroDress",
+   "Torso_F_Firefighter",
+   "Torso_F_Sweater"
+  ],
+  "Belt_F_Sash": [
+   "Torso_F_BoleroDress",
+   "Torso_F_Coalition_Dress",
+   "Torso_F_Firefighter",
+   "Torso_F_Maid",
+   "Torso_F_ModDress",
+   "Torso_F_Pilot",
+   "Torso_F_Sundress",
+   "Torso_F_Sweater"
+  ],
+  "Belt_F_Duty": [
+   "Torso_F_Firefighter",
+   "Torso_F_Sweater"
+  ],
+  "Belt_F_Scabbard": [
+   "Torso_F_Firefighter",
+   "Torso_F_Sweater"
+  ],
+  "Back_F_Quiver": [],
+  "Back_F_Cloak": [
+   "Torso_F_ModDress",
+   "Torso_F_NobleGown"
+  ],
+  "Back_F_Greatsword": [],
+  "Back_F_AirTank": [],
+  "Back_F_Bedroll": [],
+  "Shins_F_Greaves": [
+   "Legs_F_BellBottoms",
+   "Legs_F_Turnout",
+   "Shoes_AnkleBoots",
+   "Shoes_CoalitionBoots",
+   "Shoes_CombatBoots",
+   "Shoes_RidingBoots",
+   "Shoes_RubberBoots",
+   "Shoes_Sabatons"
+  ],
+  "Shins_F_KneePads": [
+   "Legs_F_Greaves",
+   "Legs_F_LongSkirt",
+   "Legs_F_Scrubs",
+   "Legs_F_Turnout",
+   "Shoes_RidingBoots"
+  ],
+  "Shins_F_Wraps": [
+   "Legs_F_ALineSkirt",
+   "Legs_F_BareLegs",
+   "Legs_F_BellBottoms",
+   "Legs_F_Cargo",
+   "Legs_F_Coveralls",
+   "Legs_F_FittedTrousers",
+   "Legs_F_Greaves",
+   "Legs_F_Joggers",
+   "Legs_F_LongSkirt",
+   "Legs_F_MiniSkirt",
+   "Legs_F_PencilSkirt",
+   "Legs_F_PleatedSkirt",
+   "Legs_F_Scrubs",
+   "Legs_F_SlenderLegs",
+   "Legs_F_SportShorts",
+   "Legs_F_Stockings",
+   "Legs_F_Turnout",
+   "Shoes_CoalitionBoots",
+   "Shoes_CombatBoots",
+   "Shoes_RidingBoots",
+   "Shoes_RubberBoots"
+  ]
+ }
+}
