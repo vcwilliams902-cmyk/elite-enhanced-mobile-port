@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 @export var walk_speed: float = 5.5
 @export var sprint_speed: float = 8.5
+@export var jump_enabled: bool = false
 @export var jump_velocity: float = 4.8
 @export var zero_g_accel: float = 12.0
 @export var zero_g_damping: float = 2.6
@@ -136,7 +137,7 @@ func _physics_process(delta: float) -> void:
 			wish = wish.normalized()
 		var v_up := velocity.dot(up_dir)
 		if is_on_floor():
-			if Input.is_key_pressed(KEY_SPACE):
+			if jump_enabled and Input.is_key_pressed(KEY_SPACE):
 				v_up = jump_velocity
 			else:
 				v_up = 0.0
