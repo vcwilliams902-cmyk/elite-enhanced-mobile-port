@@ -2,9 +2,9 @@
 
 **Genre:** Accessible Space Trading, Combat, Mining & Starship Captain Sim  
 **Aesthetic Target:** Alt-history 2001 Sega Dreamcast / 2003 PS2 *Freelancer* meets *Star Trek* (*TNG*) — *"that weird lost Dreamcast space opera that never existed"*, blending warm modern cabin architecture, Hiroshi Nagai skies, and Shibuya transit UI  
-**Tech Stack:** Godot 4.7 (GDScript, Mobile renderer, Jolt Physics) exporting to HTML5/PWA and native Android/desktop builds  
-**Primary Platforms:** Retroid Pocket 6 (1080p 16:9 / 640×448 internal render option, dual-stick + triggers) & Desktop Browsers (Mouse/Keyboard + Gamepad)  
-**Target Cartridge Size:** Compact self-contained export (embedded assets, offline-capable)
+**Tech Stack:** Godot 4.7 (GDScript, Forward+ renderer on Vulkan, Jolt Physics) exporting Windows x86_64 (tested under Steam Proton) and native Linux x86_64 builds  
+**Primary Platforms:** Steam on PC — Windows, Linux and Steam Deck via Proton (reference: Steam Deck 1280×800 @ 60 fps; Mouse/Keyboard + Gamepad). Mobile renderer, Retroid Pocket and HTML5/PWA targets dropped 2026-11-29  
+**Target Build Size:** Compact self-contained Steam depot (embedded assets, offline-capable)
 
 ## 1. High Concept & Core Fantasy
 
@@ -33,7 +33,7 @@ To keep the project finishable, cohesive, and distinct from both lonely modern s
 
 | Pillar | Specification | Implementation Notes |
 | :--- | :--- | :--- |
-| **Renderer** | 640×448 (4:3) or 854×480 (16:9) internal buffer upscaled cleanly | Godot Mobile renderer; toggleable subtle PS2 scanline/dither pass; nearest-neighbor or crisp bilinear filtering via viewport stretch (`canvas_items`, `expand`) |
+| **Renderer** | Native resolution by default; optional "Authentic" 640×480 (4:3) / 854×480 (16:9) internal buffer with integer upscale | Godot Forward+ on Vulkan, MSAA 4x; SDFGI/VoxelGI/SSR/SSIL/volumetric fog/TAA off by design; optional PS2 scanline/dither pass in `ps2_post.gdshader`; viewport stretch (`canvas_items`, `expand`). See the Art Direction doc |
 | **Ship Assets** | 400–500 tris per hull; 128×128 PNG textures (shared 512×512 atlas) | Modeled in Blockbench (or procedural hex-loft in `hero_ship_builder.gd`), imported into the Godot project |
 | **Station Assets** | O'Neill Cylinders, Von Braun Rings, Stanford Toruses | Outer habitat ring rotates (`spin_angle += speed * dt`); central docking hub remains stationary (`0.0` roll) for frustration-free entry |
 | **Audio** | Retro synth SFX + tracker/MOD space-docking theme | Godot audio bus, embedded in the project with zero external streaming |
@@ -46,7 +46,7 @@ To keep the project finishable, cohesive, and distinct from both lonely modern s
 - **Newtonian-Lite 6DoF Controller:**
   - Forward/reverse thrust plus vertical and lateral thruster impulses (`vel += accel * dt`), multiplied by subtle Flight Assist velocity damping (`vel *= 0.985` per fixed tick) so ships slide naturally into turns without losing control.
 - **Dual Input Profiles:**
-  - **Retroid Pocket 6 / Gamepad Mode:** Left Stick = Pitch & Roll (or Pitch & Yaw toggle); Right Stick = Yaw & Vertical Thrust; L2/R2 = Analog Reverse/Forward Throttle; L1/R1 = Lateral Strafe (or Stepped Throttle); Face Buttons = Primary Laser, Missile Lock/Fire, Target Ahead, Hail (D-Pad Up).
+  - **Gamepad Mode (Steam Deck / controller):** Left Stick = Pitch & Roll (or Pitch & Yaw toggle); Right Stick = Yaw & Vertical Thrust; L2/R2 = Analog Reverse/Forward Throttle; L1/R1 = Lateral Strafe (or Stepped Throttle); Face Buttons = Primary Laser, Missile Lock/Fire, Target Ahead, Hail (D-Pad Up).
   - **Desktop Mouse Mode (*Freelancer*-style):** Virtual flight cursor steers pitch/yaw smoothly with auto-bank; A/D rolls; W/S adjusts throttle; mouse aim slightly leads gimballed pulse lasers.
 - **Combat Systems:**
   - Directional or single-pool recharging **Energy Shields** + **Hull Integrity**.
