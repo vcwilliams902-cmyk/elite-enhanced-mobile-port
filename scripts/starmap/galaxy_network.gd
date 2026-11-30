@@ -397,7 +397,7 @@ static func station_type_name(type_id: String) -> String:
 ## Shortest jump-gate path between two systems (by total light-years, Dijkstra).
 ## Returns {"hops": Array[String] (including start and end), "total_ly": float, "total_fuel": int}
 ## or empty dict if unreachable.
-static func find_route(from_star: String, to_star: String, galaxy: Dictionary = {}) -> Dictionary:
+static func find_route(from_star: String, to_star: String, galaxy: Dictionary = {}, fastest: bool = false) -> Dictionary:
 	var g := galaxy if not galaxy.is_empty() else get_galaxy()
 	var systems: Dictionary = g["systems"]
 	var links: Dictionary = g["links"]
@@ -429,7 +429,9 @@ static func find_route(from_star: String, to_star: String, galaxy: Dictionary = 
 		var pu := systems[u]["pos"] as Vector3
 		for v in links.get(u, []):
 			var step_ly := pu.distance_to(systems[v]["pos"] as Vector3)
-			var alt := best_d + step_ly
+			# Fastest minimizes hop count (with slight LY tiebreaker); economical minimizes fuel/LY.
+			var cost := (100.0 + step_ly * 0.1) if fastest else (float(Economy.jump_fuel_pct(step_ly)) + step_ly * 0.05)
+			var alt := best_d + cost
 			if alt < float(dist.get(v, INF)):
 				dist[v] = alt
 				prev[v] = u
