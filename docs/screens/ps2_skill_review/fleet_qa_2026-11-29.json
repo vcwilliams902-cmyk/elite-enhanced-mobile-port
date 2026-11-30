@@ -1,0 +1,866 @@
+{
+ "hull_albatross": {
+  "pass": false,
+  "tris": 3432,
+  "objects": 2,
+  "fails": [
+   "8 part groups are detached from the main body:",
+   "   albatross_Bays#4, albatross_Bays#24, albatross_Bays#48, albatross_Bays#49 ... (size 5.687 m, centre (6.305, 1.409, 6.2)) is 366.0 mm from albatross_Cab#0",
+   "   albatross_Bays#6, albatross_Bays#26, albatross_Bays#54, albatross_Bays#55 ... (size 5.687 m, centre (6.305, 1.409, 10.0)) is 381.8 mm from albatross_Cab#0",
+   "   albatross_Bays#8, albatross_Bays#28, albatross_Bays#60, albatross_Bays#61 ... (size 5.687 m, centre (6.305, 1.409, 13.8)) is 397.6 mm from albatross_Cab#0",
+   "   albatross_Bays#10, albatross_Bays#30, albatross_Bays#66, albatross_Bays#67 ... (size 5.687 m, centre (6.305, 1.409, 17.6)) is 413.3 mm from albatross_Cab#0",
+   "   albatross_Bays#14, albatross_Bays#34, albatross_Bays#84, albatross_Bays#85 ... (size 5.687 m, centre (-6.305, 1.409, 6.2)) is 366.0 mm from albatross_Cab#0",
+   "   albatross_Bays#16, albatross_Bays#36, albatross_Bays#90, albatross_Bays#91 ... (size 5.687 m, centre (-6.305, 1.409, 10.0)) is 381.8 mm from albatross_Cab#0",
+   "   albatross_Bays#18, albatross_Bays#38, albatross_Bays#96, albatross_Bays#97 ... (size 5.687 m, centre (-6.305, 1.409, 13.8)) is 397.6 mm from albatross_Cab#0",
+   "   albatross_Bays#20, albatross_Bays#40, albatross_Bays#102, albatross_Bays#103 ... (size 5.687 m, centre (-6.305, 1.409, 17.6)) is 413.3 mm from albatross_Cab#0"
+  ],
+  "warns": [
+   "4 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): albatross_Bays#72~albatross_Bays#73 (2), albatross_Bays#108~albatross_Bays#109 (2)"
+  ],
+  "zpairs": [],
+  "groups": [
+   {
+    "members": [
+     "albatross_Bays#4",
+     "albatross_Bays#24",
+     "albatross_Bays#48",
+     "albatross_Bays#49",
+     "albatross_Bays#50",
+     "albatross_Bays#124"
+    ],
+    "dist": 0.3660464882850647,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.305,
+     1.409,
+     6.2
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#6",
+     "albatross_Bays#26",
+     "albatross_Bays#54",
+     "albatross_Bays#55",
+     "albatross_Bays#56",
+     "albatross_Bays#126"
+    ],
+    "dist": 0.381805956363678,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.305,
+     1.409,
+     10.0
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#8",
+     "albatross_Bays#28",
+     "albatross_Bays#60",
+     "albatross_Bays#61",
+     "albatross_Bays#62",
+     "albatross_Bays#128"
+    ],
+    "dist": 0.39757126569747925,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.305,
+     1.409,
+     13.8
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#10",
+     "albatross_Bays#30",
+     "albatross_Bays#66",
+     "albatross_Bays#67",
+     "albatross_Bays#68",
+     "albatross_Bays#130"
+    ],
+    "dist": 0.4133417308330536,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.305,
+     1.409,
+     17.6
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#14",
+     "albatross_Bays#34",
+     "albatross_Bays#84",
+     "albatross_Bays#85",
+     "albatross_Bays#86",
+     "albatross_Bays#134"
+    ],
+    "dist": 0.3660465180873871,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.305,
+     1.409,
+     6.2
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#16",
+     "albatross_Bays#36",
+     "albatross_Bays#90",
+     "albatross_Bays#91",
+     "albatross_Bays#92",
+     "albatross_Bays#136"
+    ],
+    "dist": 0.38180598616600037,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.305,
+     1.409,
+     10.0
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#18",
+     "albatross_Bays#38",
+     "albatross_Bays#96",
+     "albatross_Bays#97",
+     "albatross_Bays#98",
+     "albatross_Bays#138"
+    ],
+    "dist": 0.39757129549980164,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.305,
+     1.409,
+     13.8
+    ],
+    "size": 5.687
+   },
+   {
+    "members": [
+     "albatross_Bays#20",
+     "albatross_Bays#40",
+     "albatross_Bays#102",
+     "albatross_Bays#103",
+     "albatross_Bays#104",
+     "albatross_Bays#140"
+    ],
+    "dist": 0.413341760635376,
+    "near": "albatross_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.305,
+     1.409,
+     17.6
+    ],
+    "size": 5.687
+   }
+  ],
+  "secs": 0.0
+ },
+ "hull_apollo": {
+  "pass": true,
+  "tris": 1744,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_bird_of_prey": {
+  "pass": true,
+  "tris": 3348,
+  "objects": 3,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_caspian_explorer": {
+  "pass": true,
+  "tris": 4220,
+  "objects": 3,
+  "fails": [],
+  "warns": [
+   "23 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): Caspian_AftFlanks#12~Caspian_Saucer#5 (10), Caspian_AftFlanks#13~Caspian_Saucer#0 (2), Caspian_AftFlanks#15~Caspian_Saucer#0 (5), Caspian_AftFlanks#15~Caspian_Saucer#1 (1), Caspian_Saucer#0~Caspian_Saucer#6 (1), Caspian_Saucer#0~Caspian_Saucer#7 (2)",
+   "5 piece pairs only touch, no overlap (seam risk): Caspian_AftFlanks#0~Caspian_Saucer#5, Caspian_AftFlanks#2~Caspian_Saucer#5, Caspian_AftFlanks#13~Caspian_Saucer#1, Caspian_Saucer#3~Caspian_Saucer#20, Caspian_Saucer#3~Caspian_Saucer#21"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_challenger": {
+  "pass": true,
+  "tris": 2632,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "4 piece pairs only touch, no overlap (seam risk): Challenger_Fuselage#0~Challenger_Wings#14, Challenger_Fuselage#0~Challenger_Wings#17, Challenger_Wings#0~Challenger_Wings#23, Challenger_Wings#3~Challenger_Wings#24"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_columbia": {
+  "pass": true,
+  "tris": 1920,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "2 hidden part groups are buried inside the body (48 invisible tris, delete them): Columbia_Fuselage#7, Columbia_Fuselage#23 at (3.958, 0.713, 3.4); Columbia_Fuselage#12, Columbia_Fuselage#27 at (-3.958, 0.713, 3.4)",
+   "2 piece pairs only touch, no overlap (seam risk): Columbia_Sponsons#1~Columbia_Sponsons#23, Columbia_Sponsons#5~Columbia_Sponsons#22"
+  ],
+  "zpairs": [],
+  "groups": [
+   {
+    "members": [
+     "Columbia_Fuselage#7",
+     "Columbia_Fuselage#23"
+    ],
+    "dist": 0.02519189566373825,
+    "near": "Columbia_Fuselage#0",
+    "buried": true,
+    "tris": 24,
+    "centre": [
+     3.958,
+     0.713,
+     3.4
+    ],
+    "size": 0.881
+   },
+   {
+    "members": [
+     "Columbia_Fuselage#12",
+     "Columbia_Fuselage#27"
+    ],
+    "dist": 0.024535857141017914,
+    "near": "Columbia_Fuselage#0",
+    "buried": true,
+    "tris": 24,
+    "centre": [
+     -3.958,
+     0.713,
+     3.4
+    ],
+    "size": 0.881
+   }
+  ],
+  "secs": 0.0
+ },
+ "hull_condor": {
+  "pass": true,
+  "tris": 4772,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "1 piece pairs only touch, no overlap (seam risk): condor_Fuselage#22~condor_WingsAndChassis#1"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_corellian_trader": {
+  "pass": true,
+  "tris": 4286,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "18 piece pairs only touch, no overlap (seam risk): Pelican_CargoBays#0~Pelican_CargoBays#37, Pelican_CargoBays#1~Pelican_CargoBays#26, Pelican_CargoBays#2~Pelican_CargoBays#25, Pelican_CargoBays#4~Pelican_CargoBays#38, Pelican_CargoBays#5~Pelican_CargoBays#37, Pelican_CargoBays#6~Pelican_CargoBays#38"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_cormorant": {
+  "pass": true,
+  "tris": 5148,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_eagle": {
+  "pass": true,
+  "tris": 4136,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "1 piece pairs only touch, no overlap (seam risk): eagle_Fuselage#20~eagle_WingsAndChassis#2"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_falcon": {
+  "pass": true,
+  "tris": 3668,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "2 hidden part groups are buried inside the body (24 invisible tris, delete them): falcon_WingsAndChassis#58 at (5.0, 0.1, 4.0); falcon_WingsAndChassis#59 at (-5.0, 0.1, 4.0)",
+   "2 piece pairs only touch, no overlap (seam risk): falcon_WingsAndChassis#0~falcon_WingsAndChassis#34, falcon_WingsAndChassis#2~falcon_WingsAndChassis#39"
+  ],
+  "zpairs": [],
+  "groups": [
+   {
+    "members": [
+     "falcon_WingsAndChassis#58"
+    ],
+    "dist": 0.16933216154575348,
+    "near": "falcon_WingsAndChassis#0",
+    "buried": true,
+    "tris": 12,
+    "centre": [
+     5.0,
+     0.1,
+     4.0
+    ],
+    "size": 0.945
+   },
+   {
+    "members": [
+     "falcon_WingsAndChassis#59"
+    ],
+    "dist": 0.15133753418922424,
+    "near": "falcon_WingsAndChassis#2",
+    "buried": true,
+    "tris": 12,
+    "centre": [
+     -5.0,
+     0.1,
+     4.0
+    ],
+    "size": 0.945
+   }
+  ],
+  "secs": 0.0
+ },
+ "hull_freighter_prow": {
+  "pass": true,
+  "tris": 2396,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_gannet": {
+  "pass": true,
+  "tris": 2152,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "3 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): gannet_Bays#0~gannet_Bays#56 (1), gannet_Bays#1~gannet_Bays#55 (2)"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_gyrfalcon": {
+  "pass": true,
+  "tris": 4428,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_harrier": {
+  "pass": true,
+  "tris": 3396,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_horizon": {
+  "pass": true,
+  "tris": 4112,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "46 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): Horizon_Saucer#3~Horizon_Saucer#5 (46)"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_mercury": {
+  "pass": true,
+  "tris": 1736,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_merlin": {
+  "pass": true,
+  "tris": 2940,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "5 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): merlin_Fuselage#19~merlin_Fuselage#20 (1), merlin_Fuselage#24~merlin_Fuselage#25 (3), merlin_Fuselage#25~merlin_Fuselage#26 (1)",
+   "1 piece pairs only touch, no overlap (seam risk): merlin_Fuselage#20~merlin_Fuselage#21"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_osprey": {
+  "pass": true,
+  "tris": 4028,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_petrel": {
+  "pass": true,
+  "tris": 3224,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "26 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): petrel_Bays#13~petrel_Bays#14 (13), petrel_Bays#23~petrel_Bays#25 (13)"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_puffin": {
+  "pass": true,
+  "tris": 2252,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_shearwater": {
+  "pass": false,
+  "tris": 4032,
+  "objects": 2,
+  "fails": [
+   "10 part groups are detached from the main body:",
+   "   shearwater_Bays#2, shearwater_Bays#26, shearwater_Bays#54, shearwater_Bays#55 ... (size 5.958 m, centre (6.865, 1.514, 5.8)) is 468.0 mm from shearwater_Cab#0",
+   "   shearwater_Bays#4, shearwater_Bays#28, shearwater_Bays#60, shearwater_Bays#61 ... (size 5.958 m, centre (6.865, 1.514, 9.6)) is 476.0 mm from shearwater_Bays#63",
+   "   shearwater_Bays#6, shearwater_Bays#30, shearwater_Bays#66, shearwater_Bays#67 ... (size 5.958 m, centre (6.865, 1.514, 13.4)) is 476.0 mm from shearwater_Bays#69",
+   "   shearwater_Bays#8, shearwater_Bays#32, shearwater_Bays#72, shearwater_Bays#73 ... (size 5.958 m, centre (6.865, 1.514, 17.2)) is 476.0 mm from shearwater_Bays#75",
+   "   shearwater_Bays#10, shearwater_Bays#34, shearwater_Bays#78, shearwater_Bays#79 ... (size 5.958 m, centre (6.865, 1.514, 21.0)) is 476.0 mm from shearwater_Bays#81",
+   "   shearwater_Bays#14, shearwater_Bays#38, shearwater_Bays#97, shearwater_Bays#98 ... (size 5.958 m, centre (-6.865, 1.514, 5.8)) is 468.0 mm from shearwater_Cab#0",
+   "   shearwater_Bays#16, shearwater_Bays#40, shearwater_Bays#103, shearwater_Bays#104 ... (size 5.958 m, centre (-6.865, 1.514, 9.6)) is 476.0 mm from shearwater_Bays#106",
+   "   shearwater_Bays#18, shearwater_Bays#42, shearwater_Bays#109, shearwater_Bays#110 ... (size 5.958 m, centre (-6.865, 1.514, 13.4)) is 476.0 mm from shearwater_Bays#112",
+   "   shearwater_Bays#20, shearwater_Bays#44, shearwater_Bays#115, shearwater_Bays#116 ... (size 5.958 m, centre (-6.865, 1.514, 17.2)) is 476.0 mm from shearwater_Bays#118",
+   "   shearwater_Bays#22, shearwater_Bays#46, shearwater_Bays#121, shearwater_Bays#122 ... (size 5.958 m, centre (-6.865, 1.514, 21.0)) is 476.0 mm from shearwater_Bays#124"
+  ],
+  "warns": [
+   "2 piece pairs only touch, no overlap (seam risk): shearwater_Cab#20~shearwater_Cab#31, shearwater_Cab#22~shearwater_Cab#30"
+  ],
+  "zpairs": [],
+  "groups": [
+   {
+    "members": [
+     "shearwater_Bays#2",
+     "shearwater_Bays#26",
+     "shearwater_Bays#54",
+     "shearwater_Bays#55",
+     "shearwater_Bays#56",
+     "shearwater_Bays#144"
+    ],
+    "dist": 0.4679810404777527,
+    "near": "shearwater_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.865,
+     1.514,
+     5.8
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#4",
+     "shearwater_Bays#28",
+     "shearwater_Bays#60",
+     "shearwater_Bays#61",
+     "shearwater_Bays#62",
+     "shearwater_Bays#146"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#63",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.865,
+     1.514,
+     9.6
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#6",
+     "shearwater_Bays#30",
+     "shearwater_Bays#66",
+     "shearwater_Bays#67",
+     "shearwater_Bays#68",
+     "shearwater_Bays#148"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#69",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.865,
+     1.514,
+     13.4
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#8",
+     "shearwater_Bays#32",
+     "shearwater_Bays#72",
+     "shearwater_Bays#73",
+     "shearwater_Bays#74",
+     "shearwater_Bays#150"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#75",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.865,
+     1.514,
+     17.2
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#10",
+     "shearwater_Bays#34",
+     "shearwater_Bays#78",
+     "shearwater_Bays#79",
+     "shearwater_Bays#80",
+     "shearwater_Bays#152"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#81",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     6.865,
+     1.514,
+     21.0
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#14",
+     "shearwater_Bays#38",
+     "shearwater_Bays#97",
+     "shearwater_Bays#98",
+     "shearwater_Bays#99",
+     "shearwater_Bays#156"
+    ],
+    "dist": 0.4679810702800751,
+    "near": "shearwater_Cab#0",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.865,
+     1.514,
+     5.8
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#16",
+     "shearwater_Bays#40",
+     "shearwater_Bays#103",
+     "shearwater_Bays#104",
+     "shearwater_Bays#105",
+     "shearwater_Bays#158"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#106",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.865,
+     1.514,
+     9.6
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#18",
+     "shearwater_Bays#42",
+     "shearwater_Bays#109",
+     "shearwater_Bays#110",
+     "shearwater_Bays#111",
+     "shearwater_Bays#160"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#112",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.865,
+     1.514,
+     13.4
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#20",
+     "shearwater_Bays#44",
+     "shearwater_Bays#115",
+     "shearwater_Bays#116",
+     "shearwater_Bays#117",
+     "shearwater_Bays#162"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#118",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.865,
+     1.514,
+     17.2
+    ],
+    "size": 5.958
+   },
+   {
+    "members": [
+     "shearwater_Bays#22",
+     "shearwater_Bays#46",
+     "shearwater_Bays#121",
+     "shearwater_Bays#122",
+     "shearwater_Bays#123",
+     "shearwater_Bays#164"
+    ],
+    "dist": 0.4759998321533203,
+    "near": "shearwater_Bays#124",
+    "buried": false,
+    "tris": 72,
+    "centre": [
+     -6.865,
+     1.514,
+     21.0
+    ],
+    "size": 5.958
+   }
+  ],
+  "secs": 0.0
+ },
+ "hull_shuttle": {
+  "pass": true,
+  "tris": 1412,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_skua": {
+  "pass": true,
+  "tris": 2580,
+  "objects": 2,
+  "fails": [],
+  "warns": [],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_sparrowhawk": {
+  "pass": true,
+  "tris": 2940,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "2 hidden part groups are buried inside the body (24 invisible tris, delete them): sparrowhawk_WingsAndChassis#39 at (5.0, 0.1, 4.0); sparrowhawk_WingsAndChassis#40 at (-5.0, 0.1, 4.0)",
+   "1 piece pairs only touch, no overlap (seam risk): sparrowhawk_Fuselage#2~sparrowhawk_Fuselage#15"
+  ],
+  "zpairs": [],
+  "groups": [
+   {
+    "members": [
+     "sparrowhawk_WingsAndChassis#39"
+    ],
+    "dist": 0.12099051475524902,
+    "near": "sparrowhawk_WingsAndChassis#0",
+    "buried": true,
+    "tris": 12,
+    "centre": [
+     5.0,
+     0.1,
+     4.0
+    ],
+    "size": 0.945
+   },
+   {
+    "members": [
+     "sparrowhawk_WingsAndChassis#40"
+    ],
+    "dist": 0.10745835304260254,
+    "near": "sparrowhawk_WingsAndChassis#2",
+    "buried": true,
+    "tris": 12,
+    "centre": [
+     -5.0,
+     0.1,
+     4.0
+    ],
+    "size": 0.945
+   }
+  ],
+  "secs": 0.0
+ },
+ "hull_tern": {
+  "pass": true,
+  "tris": 2104,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "4 back-to-back face pairs (flush contact, no flicker with back-face culling, but a hairline seam; sink one part in): tern_Bays#9~tern_Bays#10 (2), tern_Bays#18~tern_Bays#19 (2)"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_voyager": {
+  "pass": true,
+  "tris": 3496,
+  "objects": 2,
+  "fails": [],
+  "warns": [
+   "2 piece pairs only touch, no overlap (seam risk): Voyager_Engineering#4~Voyager_Engineering#30, Voyager_Engineering#5~Voyager_Engineering#31"
+  ],
+  "zpairs": [],
+  "groups": [],
+  "secs": 0.0
+ },
+ "hull_wedge": {
+  "pass": true,
+  "tris": 2964,
+  "objects": 3,
+  "fails": [],
+  "warns": [
+   "4 hidden part groups are buried inside the body (96 invisible tris, delete them): HeroV4_Fuselage#10, HeroV4_Fuselage#26 at (4.676, 0.92, 5.58); HeroV4_Fuselage#11, HeroV4_Fuselage#27 at (4.446, 0.92, 7.02); HeroV4_Fuselage#16, HeroV4_Fuselage#32 at (-4.676, 0.92, 5.58); HeroV4_Fuselage#17, HeroV4_Fuselage#33 at (-4.446, 0.92, 7.02)",
+   "1 piece pairs only touch, no overlap (seam risk): HeroV4_Fuselage#0~HeroV4_Fuselage#34"
+  ],
+  "zpairs": [],
+  "groups": [
+   {
+    "members": [
+     "HeroV4_Fuselage#10",
+     "HeroV4_Fuselage#26"
+    ],
+    "dist": 0.061505772173404694,
+    "near": "HeroV4_Fuselage#0",
+    "buried": true,
+    "tris": 24,
+    "centre": [
+     4.676,
+     0.92,
+     5.58
+    ],
+    "size": 0.898
+   },
+   {
+    "members": [
+     "HeroV4_Fuselage#11",
+     "HeroV4_Fuselage#27"
+    ],
+    "dist": 0.04057224467396736,
+    "near": "HeroV4_Fuselage#0",
+    "buried": true,
+    "tris": 24,
+    "centre": [
+     4.446,
+     0.92,
+     7.02
+    ],
+    "size": 0.898
+   },
+   {
+    "members": [
+     "HeroV4_Fuselage#16",
+     "HeroV4_Fuselage#32"
+    ],
+    "dist": 0.062239814549684525,
+    "near": "HeroV4_Fuselage#0",
+    "buried": true,
+    "tris": 24,
+    "centre": [
+     -4.676,
+     0.92,
+     5.58
+    ],
+    "size": 0.898
+   },
+   {
+    "members": [
+     "HeroV4_Fuselage#17",
+     "HeroV4_Fuselage#33"
+    ],
+    "dist": 0.043865866959095,
+    "near": "HeroV4_Fuselage#0",
+    "buried": true,
+    "tris": 24,
+    "centre": [
+     -4.446,
+     0.92,
+     7.02
+    ],
+    "size": 0.898
+   }
+  ],
+  "secs": 0.0
+ }
+}

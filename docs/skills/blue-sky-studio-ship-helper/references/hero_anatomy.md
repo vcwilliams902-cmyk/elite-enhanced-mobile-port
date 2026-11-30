@@ -1,6 +1,6 @@
 # Hero v3 "Gemini" anatomy (the approved bar)
 
-Source: `tools/build_hero_ship_v3_blender.py`, `build_hero_ship_v3()`. Frame: +Y nose, +Z up, +X starboard, metres.
+Source: `tools/build_hero_ship_v4_blender.py`, `build_hero_ship_v4()` (Hero_Ship_v4 = v3 + wingtip fix). Frame: +Y nose, +Z up, +X starboard, metres.
 Overall: 22.8 m wide x 26.9 m long x ~5 m tall (with ring: 26.8 m). Hull (without ring) 2,964 tris.
 
 ## 1. Fuselage (smooth, auto-smooth 48 degrees)
@@ -30,7 +30,7 @@ The nose is about 10% of length in graphite.
 ## 2. Stepped delta wings (hard, auto-smooth 26 degrees)
 - Inner deck loft: root x 3.2 (y -7.8..9.2, z +/-0.85) -> x 7.6 (y -7.2..4.4, z +/-0.55).
 - Outer notched cheek: x 7.3 (y -6.4..2.8) -> x 10.6 (y -5.8..-1.1), thinner (z +/-0.22 at tip).
-- **Dark tip cap** (GRAPH loft): x 10.4 -> 11.4, y -6.0..-1.8.
+- **Dark tip cap** (GRAPH loft): x 10.1 -> 11.4, root y -6.3..-1.8 and ~4 cm proud of the wing on both faces (v3 had x 10.4 with faces in the wing's plane, which z-fought). Any cap that overlaps a panel must stand proud of it.
 - **Hardpoint door**: GRAPH 1.75x2.55x0.22 + GUN 1.35x2.10x0.08 on top, at (+/-5.8, 1.4, 0.62).
 - **RCS ring**: GRAPH r0.58 + CYAN r0.38 at the notch (+/-8.15, 2.35, 0.34).
 - **Headlight**: NAV 0.68x0.32x0.22 at the notch (+/-7.65, 3.85, 0.06), yawed 0.35 rad.

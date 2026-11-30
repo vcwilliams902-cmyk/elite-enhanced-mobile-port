@@ -47,7 +47,7 @@ def _add_chin_cab(bm: bmesh.types.BMesh, y_front: float, w: float, h: float) -> 
         ship_polish.kit_headlight(bm, M, Vector((sx * w * 0.31, y_front + 0.45, -h * 0.30)), sx, 0.5)
 
 
-def _add_cargo_box(bm: bmesh.types.BMesh, cx: float, cy: float, cz: float, sx_dir: float, w: float = 2.4, l: float = 2.8, h: float = 2.7, is_cyl: bool = False) -> None:
+def _add_cargo_box(bm: bmesh.types.BMesh, cx: float, cy: float, cz: float, sx_dir: float, w: float = 2.4, l: float = 2.8, h: float = 2.7, is_cyl: bool = False, arm_in: float = None) -> None:
     """Clamped industrial container bay or cylindrical ore silo with dark roll-cage frame & amber lock."""
     if is_cyl:
         v3.add_cyl(bm, Vector((cx, cy, cz)), w * 0.52, w * 0.52, l, 20, SEC, (math.pi * 0.5, 0.0, 0.0))
@@ -60,8 +60,13 @@ def _add_cargo_box(bm: bmesh.types.BMesh, cx: float, cy: float, cz: float, sx_di
             v3.add_box(bm, Vector((cx, cy + dy, cz)), Vector((w + 0.14, 0.26, h + 0.14)), GRAPH)
         v3.add_box(bm, Vector((cx + sx_dir * (w * 0.5 + 0.06), cy, cz + h * 0.28)), Vector((0.14, l * 0.72, 0.24)), AMBER)
         v3.add_box(bm, Vector((cx + sx_dir * (w * 0.5 + 0.06), cy, cz)), Vector((0.14, l * 0.78, 0.44)), ACC)
-    # Clamp arm back into spine
-    v3.add_box(bm, Vector((cx - sx_dir * (w * 0.45), cy, cz + h * 0.46)), Vector((w * 0.9, 0.48, 0.34)), GRAPH)
+    # Clamp arm back into spine. arm_in: |x| the arm must reach to sit inside the spine at its height
+    # (upper stacked bays sit where the spine is narrow, so the fixed-length arm stopped ~45 cm short).
+    if arm_in is None:
+        v3.add_box(bm, Vector((cx - sx_dir * (w * 0.45), cy, cz + h * 0.46)), Vector((w * 0.9, 0.48, 0.34)), GRAPH)
+    else:
+        span = abs(cx) - arm_in
+        v3.add_box(bm, Vector((sx_dir * (arm_in + span * 0.5), cy, cz + h * 0.46)), Vector((span, 0.48, 0.34)), GRAPH)
 
 
 def _build_seabird(part_id: str, y_aft: float, y_fwd: float, spine_rx: float, spine_h: float, pod_ys: list, pod_x: float, pod_w: float, pod_l: float, pod_h: float, is_cyl: bool = False, twin_hull: bool = False, armed: bool = False, stacked_bays: bool = False) -> dict:
@@ -119,7 +124,8 @@ def _build_seabird(part_id: str, y_aft: float, y_fwd: float, spine_rx: float, sp
         # Cargo container bays along each flank
         for cy in pod_ys:
             if stacked_bays:
-                _add_cargo_box(bm_bays, sx * pod_x, cy,  pod_h * 0.54, sx, pod_w, pod_l, pod_h * 0.86, is_cyl)
+                # Upper bay: arm reaches into the spine (2026-11-29 fix; QA found these 18 bays floating)
+                _add_cargo_box(bm_bays, sx * pod_x, cy,  pod_h * 0.54, sx, pod_w, pod_l, pod_h * 0.86, is_cyl, arm_in=spine_rx * 0.5)
                 _add_cargo_box(bm_bays, sx * pod_x, cy, -pod_h * 0.54, sx, pod_w, pod_l, pod_h * 0.86, is_cyl)
             else:
                 _add_cargo_box(bm_bays, sx * pod_x, cy, -0.1, sx, pod_w, pod_l, pod_h, is_cyl)

@@ -11,7 +11,7 @@ metadata:
 
 The target is **"a PS2 / Dreamcast space sim with modern sensibilities"**: clean low-poly silhouettes, detail painted
 and kit-bashed on, not sculpted. One ship is approved as the bar: the **Hero v3 Gemini corvette**
-(`hull_wedge`, built by `tools/build_hero_ship_v3_blender.py`). Every other ship should look like it came off the same
+(`hull_wedge`, now built as **Hero_Ship_v4** by `tools/build_hero_ship_v4_blender.py`: v3 with the wingtip-cap z-fight fixed; v3's builder is kept for reference). Every other ship should look like it came off the same
 production line.
 
 **The core lesson (learned the hard way):** a ship can have the right silhouette and still look rough. The hero
@@ -33,7 +33,7 @@ texture or "clean it up".
 - `references/review_checklist.md`: the pass/fail list to run before calling a ship done.
 - `references/polish_falcon_vs_hero.png`, `references/polish_fleet_overview.png`: what "done" looks like.
 
-In the 2kSpace repo the canonical copies live in `tools/` (`ship_polish.py`, `build_hero_ship_v3_blender.py`); the
+In the 2kSpace repo the canonical copies live in `tools/` (`ship_polish.py`, `build_hero_ship_v4_blender.py`); the
 fleet builders are `tools/build_fleet_{coalition,seabirds,raptors}_blender.py`.
 
 ## Coordinate frame and setup
@@ -46,7 +46,7 @@ fleet builders are `tools/build_fleet_{coalition,seabirds,raptors}_blender.py`.
   NAV=HS_Headlight_White, WIN=HS_Window_Warm`. Pass the kit a dict `M` mapping role name -> slot index.
 - At the top of every builder:
   ```python
-  import ship_primitives as v3        # in 2kSpace: import build_hero_ship_v3_blender as v3
+  import ship_primitives as v3        # in 2kSpace: import build_hero_ship_v4_blender as v3 (same helpers as v3)
   import ship_polish
   ship_polish.install(v3)             # swaps in chamfer finish, dark-metal texture, emission caps, add_nozzle
   ```
