@@ -2,7 +2,7 @@
  "name": "StarportPlaza",
  "oval_rx": 38.0,
  "oval_ry": 21.0,
- "light_scale": 2.1505,
+ "light_scale": 2.3596,
  "ship_pad": {
   "pos": [
    -24.5,
@@ -293,8 +293,8 @@
   }
  ],
  "tris": {
-  "lit": 21680,
-  "glow": 1508,
+  "lit": 21584,
+  "glow": 1526,
   "glass": 52
  },
  "lights": []

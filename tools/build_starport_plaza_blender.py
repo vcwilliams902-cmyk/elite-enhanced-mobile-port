@@ -322,15 +322,110 @@ def _add_prism(name, poly2d, z0, z1, mat_key, role="lit", subdiv_z=1, bevel=0.0)
             j = (i + 1) % n
             bm.faces.new((a[i], a[j], b[j], b[i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    if bevel > 0.0:
-        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES", clamp_overlap=True)
-    ob = C.to_object(bm, name, mat_key, role=role)
+    _chamfer(bm, bevel)
+    return _register(C.to_object(bm, name, mat_key, role=role), role)
+
+
+def _register(ob, role):
     if role == "lit":
         LIT_PARTS.append(ob)
     elif role == "glow":
         GLOW_PARTS.append(ob)
     elif role == "glass":
         GLASS_PARTS.append(ob)
+    return ob
+
+
+def _chamfer(bm, width, min_angle_deg=30.0):
+    """PS2 one-segment chamfer on real corners only (skips the flat lighting loops and facet seams of curves)."""
+    if width <= 0.0:
+        return
+    lim = math.radians(min_angle_deg)
+    edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > lim]
+    if edges:
+        bmesh.ops.bevel(bm, geom=edges, offset=width, segments=1, affect="EDGES", profile=0.5, clamp_overlap=True)
+
+
+def _add_annulus(name, rx_in, ry_in, rx_out, ry_out, z0, z1, mat_key, segs=32, cx=0.0, cy=0.0, role="lit", bevel=0.0, subdiv_z=1):
+    """Closed ring (curb, skirt, hazard band): a rectangular section swept all the way round, one manifold shell.
+    A full-circle arc ribbon would put both ends of one polygon on the same spot (open + non-manifold edges)."""
+    prof = [(0.0, z0), (1.0, z0)]
+    prof += [(1.0, z0 + (z1 - z0) * k / subdiv_z) for k in range(1, subdiv_z)]
+    prof += [(1.0, z1), (0.0, z1)]
+    prof += [(0.0, z1 - (z1 - z0) * k / subdiv_z) for k in range(1, subdiv_z)]
+    bm = bmesh.new()
+    rings = []
+    for i in range(segs):
+        a = 2.0 * math.pi * i / segs
+        ca, sa = math.cos(a), math.sin(a)
+        ring = []
+        for t, z in prof:
+            rx = rx_in + (rx_out - rx_in) * t
+            ry = ry_in + (ry_out - ry_in) * t
+            ring.append(bm.verts.new((cx + rx * ca, cy + ry * sa, z)))
+        rings.append(ring)
+    m = len(prof)
+    for i in range(segs):
+        a, b = rings[i], rings[(i + 1) % segs]
+        for k in range(m):
+            q = (k + 1) % m
+            bm.faces.new((a[k], a[q], b[q], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _chamfer(bm, bevel)
+    return _register(C.to_object(bm, name, mat_key, role=role), role)
+
+
+def _recess(ob, cx, cy, yaw, front_y, openings, depth=0.14, glow=None, glow_name=None):
+    """Sink rectangular openings into the local -Y face of a part, then seat a glow card in each.
+
+    Replaces "emissive quad floating 2-8 cm in front of a box" (z-fights or leaves a crack) with a real bezel:
+    the lip catches light, the card sits half way into the recess with its edges on the recess walls
+    (clear of both the lip and the floor planes, so neither can flicker against it). Keep depth >= 0.14 m:
+    the card then sits 7 cm from each plane, outside the QA coplanar tolerance for a 116 m asset (58 mm).
+    openings: (x0, x1, z0, z1) in the part's local x (along yaw) and world z.
+    front_y: local y of the front face (e.g. -depth_of_box / 2)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    ex = Vector((c, s, 0.0))
+    ey = Vector((-s, c, 0.0))
+    org = Vector((cx, cy, 0.0))
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for x0, x1, z0, z1 in openings:
+        for xx in (x0, x1):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=org + ex * xx, plane_no=ex)
+        for zz in (z0, z1):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, 0, zz)), plane_no=Vector((0, 0, 1)))
+    bm.faces.ensure_lookup_table()
+    cards = []
+    for x0, x1, z0, z1 in openings:
+        sel = []
+        for f in bm.faces:
+            if f.normal.dot(-ey) < 0.99:
+                continue
+            p = f.calc_center_median()
+            lx, ly = (p - org).dot(ex), (p - org).dot(ey)
+            if abs(ly - front_y) < 0.01 and x0 < lx < x1 and z0 < p.z < z1:
+                sel.append(f)
+        if not sel:
+            raise RuntimeError(f"_recess({ob.name}): no front faces inside opening {(x0, x1, z0, z1)}")
+        bmesh.ops.inset_region(bm, faces=sel, thickness=0.0, depth=-depth, use_even_offset=True)
+        if glow:
+            y = front_y + depth * 0.5
+            pts = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+            cards.append([org + ex * px + ey * y + Vector((0, 0, pz)) for px, pz in pts])
+    bm.to_mesh(me)
+    bm.free()
+    for k, quad in enumerate(cards):
+        bmq = bmesh.new()
+        f = bmq.faces.new([bmq.verts.new(p) for p in quad])
+        uv = bmq.loops.layers.uv.new("UVMap")
+        for lp, u in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            lp[uv].uv = u
+        nm = glow_name if len(cards) == 1 else f"{glow_name}_{k}"
+        q = C.to_object(bmq, nm, glow, role="glow")
+        q["v4uvfixed"] = True
+        GLOW_PARTS.append(q)
     return ob
 
 
@@ -349,18 +444,13 @@ def _add_loft(name, rings, mat_key, role="lit", cap_start=True, cap_end=True):
     if cap_end:
         bm.faces.new(vrings[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = C.to_object(bm, name, mat_key, role=role)
-    if role == "lit":
-        LIT_PARTS.append(ob)
-    elif role == "glow":
-        GLOW_PARTS.append(ob)
-    elif role == "glass":
-        GLASS_PARTS.append(ob)
-    return ob
+    return _register(C.to_object(bm, name, mat_key, role=role), role)
 
 
 def _add_arc_ribbon(name, rx_in, ry_in, rx_out, ry_out, a0, a1, z0, z1, mat_key, segs=24, cx=0.0, cy=0.0, role="lit", bevel=0.0, subdiv_z=1):
     """Curved wall/canal/walkway ribbon following an ellipse arc from a0 to a1."""
+    if abs(abs(a1 - a0) - 2.0 * math.pi) < 1e-6:
+        return _add_annulus(name, rx_in, ry_in, rx_out, ry_out, z0, z1, mat_key, segs=segs, cx=cx, cy=cy, role=role, bevel=bevel, subdiv_z=subdiv_z)
     outer = [(cx + rx_out * math.cos(a0 + (a1 - a0) * i / segs), cy + ry_out * math.sin(a0 + (a1 - a0) * i / segs)) for i in range(segs + 1)]
     inner = [(cx + rx_in * math.cos(a0 + (a1 - a0) * i / segs), cy + ry_in * math.sin(a0 + (a1 - a0) * i / segs)) for i in range(segs, -1, -1)]
     poly = outer + inner
@@ -434,6 +524,9 @@ def _add_box_local(name, cx, cy, z0, sx, sy, sz, yaw, mat_key, role="lit", bevel
     hx, hy = sx * 0.5, sy * 0.5
     pts = [(-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)]
     wpts = [(cx + x * c - y * s, cy + x * s + y * c) for x, y in pts]
+    if bevel <= 0.0 and role == "lit" and min(sx, sy, sz) >= 0.1:
+        # No raw boxes: every lit block gets the light-catching chamfer unless it's a thin trim strip.
+        bevel = min(0.025, 0.15 * min(sx, sy, sz))
     return _add_prism(name, wpts, z0, z0 + sz, mat_key, role=role, subdiv_z=subdiv_z, bevel=bevel)
 
 
@@ -524,9 +617,9 @@ def build_terrace_and_water():
     # Circular Landing Pad (West side, subdivided concentric rings for even daylight baking)
     _add_grid_disc("Pad_Surface", PAD_CX, PAD_CY, PAD_R, -0.02, 0.08, "pad_concrete", rings=6, segs=40)
     # Outer hazard warning ring around landing pad
-    _add_arc_ribbon("Pad_HazardRing", PAD_R - 0.75, PAD_R - 0.75, PAD_R + 0.25, PAD_R + 0.25, 0.0, 2.0 * math.pi, 0.04, 0.12, "hazard", segs=40, cx=PAD_CX, cy=PAD_CY)
+    _add_arc_ribbon("Pad_HazardRing", PAD_R - 0.75, PAD_R - 0.75, PAD_R + 0.25, PAD_R + 0.25, 0.0, 2.0 * math.pi, -0.03, 0.12, "hazard", segs=40, cx=PAD_CX, cy=PAD_CY)
     # Recessed blast curb around western/southern edge of pad (leaves north Fuel/Repair & east walkway completely open!)
-    _add_arc_ribbon("Pad_BlastWall", PAD_R + 0.2, PAD_R + 0.2, PAD_R + 1.15, PAD_R + 1.15, math.radians(102), math.radians(312), 0.0, 1.35, "tower_concrete", segs=28, cx=PAD_CX, cy=PAD_CY, bevel=0.08, subdiv_z=2)
+    _add_arc_ribbon("Pad_BlastWall", PAD_R + 0.2, PAD_R + 0.2, PAD_R + 1.05, PAD_R + 1.05, math.radians(102), math.radians(312), 0.0, 1.35, "tower_concrete", segs=28, cx=PAD_CX, cy=PAD_CY, bevel=0.08, subdiv_z=2)
     # Pad perimeter guide beacons (8 glowing amber markers)
     for k in range(8):
         ang = k * math.pi / 4.0
@@ -556,7 +649,7 @@ def build_terrace_and_water():
     # Stone canal coping (inner walkway edge & outer rim)
     _add_arc_ribbon("Canal_InnerCurb", RX - 8.2, RY - 6.8, rx_w_in, ry_w_in, a_start, a_end, -0.05, 0.48, "plaster", segs=36, bevel=0.05)
     _add_arc_ribbon("Canal_OuterCurb", rx_w_out, ry_w_out, RX - 0.3, RY - 0.2, a_start, a_end, -0.05, 0.92, "plaster", segs=36, bevel=0.05, subdiv_z=2)
-    _add_arc_ribbon("Canal_Water", rx_w_in - 0.1, ry_w_in - 0.1, rx_w_out + 0.1, ry_w_out + 0.1, a_start, a_end, 0.02, 0.28, "glow_water", segs=36, role="glow")
+    _add_arc_ribbon("Canal_Water", rx_w_in - 0.1, ry_w_in - 0.1, rx_w_out + 0.1, ry_w_out + 0.1, a_start, a_end, -0.04, 0.28, "glow_water", segs=36, role="glow")
     # Rounded semicircular caps at both ends of the water canal (cleanly terminates water & curb!)
     for tag, ang, sign in (("W", a_start, -1.0), ("E", a_end, 1.0)):
         mx = 0.5 * (rx_w_in + rx_w_out) * math.cos(ang)
@@ -565,14 +658,14 @@ def build_terrace_and_water():
         p_in = Vector((rx_w_in * math.cos(ang), ry_w_in * math.sin(ang)))
         p_out = Vector((rx_w_out * math.cos(ang), ry_w_out * math.sin(ang)))
         r_cap = (p_out - p_in).length * 0.5
-        _add_prism(f"Canal_WaterCap_{tag}", _circle_pts(mx, my, r_cap + 0.08, 18), 0.02, 0.28, "glow_water", role="glow")
+        _add_prism(f"Canal_WaterCap_{tag}", _circle_pts(mx, my, r_cap + 0.08, 18), -0.04, 0.28, "glow_water", role="glow")
         _add_arc_ribbon(f"Canal_CurbCap_{tag}", r_cap - 0.05, r_cap - 0.05, r_cap + 0.72, r_cap + 0.72, 0.0, 2.0 * math.pi, -0.05, 0.48, "plaster", segs=20, cx=mx, cy=my, bevel=0.04)
 
     # Lush Changi-style stepped green hedge wall along the outer rim of the water feature (contains plaza while keeping O'Neill sky open!)
     _add_arc_ribbon("Canal_GreenWallBase", RX - 2.1, RY - 1.7, RX - 0.65, RY - 0.55, a_start, a_end, 0.85, 1.55, "foliage", segs=36, bevel=0.14, subdiv_z=2)
     _add_arc_ribbon("Canal_GreenWallTop", RX - 1.8, RY - 1.45, RX - 0.95, RY - 0.80, a_start, a_end, 1.48, 1.88, "foliage", segs=36, bevel=0.12)
     # Warm brass accent rail along inner edge of the green wall
-    _add_arc_ribbon("Canal_BrassRail", RX - 2.35, RY - 1.95, RX - 2.18, RY - 1.82, a_start, a_end, 1.05, 1.18, "brass", segs=36)
+    _add_arc_ribbon("Canal_BrassRail", RX - 2.35, RY - 1.95, RX - 2.04, RY - 1.64, a_start, a_end, 1.05, 1.18, "brass", segs=36)
 
     # Seal the southwest wedge between Pad_BlastWall and the west end of the water canal (eliminates any player stuck-hazard!)
     _add_box_local("SW_WedgeSeal_Wall", -17.6, -13.4, -0.05, 6.2, 4.6, 1.38, math.radians(-30), "plaster", bevel=0.06, subdiv_z=2)
@@ -650,10 +743,11 @@ def build_back_arcade_and_shops():
         # Side piers + back wall (subdiv_z=3 so warm under-canopy light gradients smoothly)
         _add_box_local(f"{name}_Back", cx, cy, 0.0, w, 0.55, h, yaw, "walnut_slats", subdiv_z=3)
         c, s = math.cos(yaw), math.sin(yaw)
-        for side, sx in (("L", -w * 0.5 + 0.28), ("R", w * 0.5 - 0.28)):
-            px = cx + sx * c - (-d * 0.45) * s
-            py = cy + sx * s + (-d * 0.45) * c
-            _add_box_local(f"{name}_Pier_{side}", px, py, 0.0, 0.56, d * 0.9, h, yaw, "plaster", bevel=0.05, subdiv_z=3)
+        # Piers: outer face 8 cm proud of the back box ends (no coplanar sides) and 40 cm deep into the arcade wall
+        for side, sx in (("L", -w * 0.5 + 0.23), ("R", w * 0.5 - 0.23)):
+            px = cx + sx * c - (-d * 0.45 + 0.2) * s
+            py = cy + sx * s + (-d * 0.45 + 0.2) * c
+            _add_box_local(f"{name}_Pier_{side}", px, py, 0.0, 0.62, d * 0.9 + 0.4, h, yaw, "plaster", bevel=0.05, subdiv_z=3)
         # Canopy roof overhanging toward local -Y (facing plaza)
         rx = cx - (-d * 0.55) * s
         ry = cy + (-d * 0.55) * c
@@ -666,13 +760,14 @@ def build_back_arcade_and_shops():
         # Glowing console screen on counter
         scx = cx - (-d * 0.68) * s
         scy = cy + (-d * 0.68) * c
-        _add_box_local(f"{name}_TermBase", scx, scy, 1.08, 1.1, 0.35, 0.58, yaw, "trim")
-        _add_quad_sign(f"{name}_Screen", scx - (-0.20) * s, scy + (-0.20) * c, 1.14, 0.92, 0.46, yaw, "glow_screen" if counter_accent == "teal" else "glow_screen2")
+        tb = _add_box_local(f"{name}_TermBase", scx, scy, 1.08, 1.1, 0.35, 0.58, yaw, "trim")
+        _recess(tb, scx, scy, yaw, -0.175, [(-0.46, 0.46, 1.14, 1.60)], depth=0.14,
+                glow="glow_screen" if counter_accent == "teal" else "glow_screen2", glow_name=f"{name}_Screen")
         # Glowing fascia sign above awning
         fx = cx - (-d * 1.16) * s
         fy = cy + (-d * 1.16) * c
-        _add_box_local(f"{name}_SignBox", fx, fy, h + 0.15, w * 0.78, 0.24, 1.05, yaw, "lacquer", bevel=0.03)
-        _add_quad_sign(f"{name}_SignFace", fx - (-0.14) * s, fy + (-0.14) * c, h + 0.23, w * 0.72, 0.88, yaw, sign_mat)
+        sb = _add_box_local(f"{name}_SignBox", fx, fy, h + 0.15, w * 0.78, 0.24, 1.05, yaw, "lacquer", bevel=0.03)
+        _recess(sb, fx, fy, yaw, -0.12, [(-w * 0.36, w * 0.36, h + 0.23, h + 1.11)], depth=0.14, glow=sign_mat, glow_name=f"{name}_SignFace")
         # Warm under-canopy lights (two spread lights so the walnut back wall glows warmly!)
         for sx in (-w * 0.22, w * 0.22):
             lx = cx + sx * c - (-d * 0.38) * s
@@ -706,8 +801,8 @@ def build_back_arcade_and_shops():
     )):
         px, py, yaw = _oval_arc_pose(deg, inset=4.8)
         c, s = math.cos(yaw), math.sin(yaw)
-        _add_box_local(f"PosterFrame_{idx}", px, py, 0.0, 1.85, 0.32, 3.05, yaw, "lacquer", bevel=0.03)
-        _add_quad_sign(f"PosterArt_{idx}", px - (-0.18) * s, py + (-0.18) * c, 0.42, 1.58, 2.35, yaw, pmat)
+        pf = _add_box_local(f"PosterFrame_{idx}", px, py, 0.0, 1.85, 0.32, 3.05, yaw, "lacquer", bevel=0.03)
+        _recess(pf, px, py, yaw, -0.16, [(-0.79, 0.79, 0.42, 2.77)], depth=0.14, glow=pmat, glow_name=f"PosterArt_{idx}")
 
     # 4. BBS / BAR — TALL 2-STORY "QUARK'S" CENTERPIECE (dead center behind the fountain!)
     bx, by = 4.6, 15.6
@@ -715,39 +810,49 @@ def build_back_arcade_and_shops():
     # Cozy warm carpeted floor inside the recessed bar alcove
     _add_box_local("Quarks_Floor", bx, by - 0.6, 0.0, bw - 0.6, bd - 0.6, 0.06, 0.0, "carpet")
     # Back & side walnut-slat + plaster walls (subdiv_z=4 for warm glowing interior gradient!)
-    _add_box_local("Quarks_BackWall", bx, by + bd * 0.45, 0.0, bw, 0.7, 9.2, 0.0, "walnut_slats", subdiv_z=4)
+    bw_wall = _add_box_local("Quarks_BackWall", bx, by + bd * 0.45, 0.0, bw, 0.7, 9.2, 0.0, "walnut_slats", subdiv_z=4)
+    # Lit bottle niche sunk into the back wall behind the bar (was a card floating 32 cm in front of it)
+    _recess(bw_wall, bx, by + bd * 0.45, 0.0, -0.35, [(-3.8, 1.4, 1.35, 3.45)], depth=0.14, glow="glow_amber", glow_name="Quarks_BottleGlow")
     for side, sx in (("L", -bw * 0.5 + 0.45), ("R", bw * 0.5 - 0.45)):
         _add_box_local(f"Quarks_SideWall_{side}", bx + sx, by, 0.0, 0.9, bd, 9.2, 0.0, "plaster", bevel=0.06, subdiv_z=4)
         # Fluted walnut-and-brass front columns framing the wide Quark's entrance
         _add_box_local(f"Quarks_Col_{side}", bx + sx * 0.88, by - bd * 0.46, 0.0, 0.95, 0.95, 9.0, 0.0, "walnut", bevel=0.08, subdiv_z=4)
-        _add_box_local(f"Quarks_ColRing_{side}", bx + sx * 0.88, by - bd * 0.46, 4.4, 1.15, 1.15, 0.28, 0.0, "brass")
+        # Brass capital under the mezzanine soffit (was buried inside the slab)
+        _add_box_local(f"Quarks_ColRing_{side}", bx + sx * 0.88, by - bd * 0.46, 4.05, 1.15, 1.15, 0.35, 0.0, "brass")
     # Second-floor overhanging Quark's mezzanine balcony + curved fascia!
     _add_box_local("Quarks_MezzSlab", bx, by - 0.4, 4.35, bw + 1.4, bd + 1.2, 0.52, 0.0, "walnut", bevel=0.06)
     _add_box_local("Quarks_MezzBrassTrim", bx, by - bd * 0.5 - 0.92, 4.50, bw + 1.5, 0.18, 0.22, 0.0, "brass")
     # Mezzanine railing & warm shoji/amber clerestory windows on the 2nd story
     _add_box_local("Quarks_MezzRail", bx, by - bd * 0.5 - 0.82, 5.45, bw - 0.4, 0.14, 0.14, 0.0, "brass")
-    for k in range(-4, 5):
-        _add_box_local(f"Quarks_Baluster_{k}", bx + k * 1.18, by - bd * 0.5 - 0.82, 4.82, 0.10, 0.10, 0.68, 0.0, "lacquer")
-    # 2nd-story glowing Okura/Quark's upper gallery windows with kumiko walnut mullion crossbars!
+    # Balusters only where the marquee doesn't cover the rail
+    for k, bxo in enumerate((-5.3, -4.6, -3.9, 3.9, 4.6, 5.3)):
+        _add_box_local(f"Quarks_Baluster_{k}", bx + bxo, by - bd * 0.5 - 0.82, 4.82, 0.10, 0.10, 0.68, 0.0, "lacquer")
+    # 2nd-story facade wall between the side walls, seated in the slab and the roof (the windows used to float in air)
+    fy_up = by - bd * 0.34
+    _add_box_local("Quarks_UpperFacade", bx, fy_up, 4.80, 10.8, 0.35, 4.15, 0.0, "plaster", bevel=0.04, subdiv_z=3)
+    # Okura/Quark's gallery windows: walnut frames proud of the facade, four kumiko panes sunk into each
     for k in (-3.2, 0.0, 3.2):
-        _add_box_local(f"Quarks_UpFrame_{k}", bx + k, by - bd * 0.34, 5.2, 2.55, 0.25, 2.9, 0.0, "walnut")
-        _add_quad_sign(f"Quarks_UpGlow_{k}", bx + k, by - bd * 0.34 - 0.15, 5.38, 2.20, 2.50, 0.0, "glow_paper")
-        _add_box_local(f"Quarks_MullionV_{k}", bx + k, by - bd * 0.34 - 0.18, 5.38, 0.10, 0.08, 2.50, 0.0, "walnut")
-        _add_box_local(f"Quarks_MullionH_{k}", bx + k, by - bd * 0.34 - 0.18, 6.58, 2.20, 0.08, 0.10, 0.0, "walnut")
+        fr_y = fy_up - 0.175 - 0.12 + 0.20
+        fr = _add_box_local(f"Quarks_UpFrame_{k:+.1f}", bx + k, fr_y, 5.2, 2.55, 0.40, 2.9, 0.0, "walnut", bevel=0.03)
+        panes = [(x0, x1, z0, z1) for x0, x1 in ((-1.10, -0.05), (0.05, 1.10)) for z0, z1 in ((5.38, 6.58), (6.68, 7.88))]
+        _recess(fr, bx + k, fr_y, 0.0, -0.20, panes, depth=0.14, glow="glow_paper", glow_name=f"Quarks_UpGlow_{k:+.1f}")
     # Stepped dramatic Dreamcast crown roof (tallest silhouette on the plaza: ~10.2 m!)
     _add_box_local("Quarks_RoofMain", bx, by - 0.3, 8.85, bw + 2.2, bd + 2.2, 0.75, 0.0, "terracotta", bevel=0.10)
     _add_box_local("Quarks_RoofCrown", bx, by - 0.2, 9.55, bw * 0.74, bd * 0.72, 0.85, 0.0, "walnut", bevel=0.08)
     _add_box_local("Quarks_CoveGlow", bx, by - bd * 0.5 - 0.65, 8.68, bw + 1.2, 0.24, 0.18, 0.0, "glow_cove", role="glow")
     # Giant glowing Quark's / BBS Bar neon marquee centered on the mezzanine fascia!
-    _add_box_local("Quarks_SignBacking", bx, by - bd * 0.5 - 1.05, 4.95, 7.2, 0.32, 1.55, 0.0, "lacquer", bevel=0.05)
-    _add_quad_sign("Quarks_SignFace", bx, by - bd * 0.5 - 1.23, 5.08, 6.8, 1.28, 0.0, "glow_sign_bar")
+    # Parapet marquee standing on the slab edge (it used to hover 23 cm above the brass trim)
+    sg_y = by - bd * 0.5 - 0.88
+    sg = _add_box_local("Quarks_SignBacking", bx, sg_y, 4.80, 7.2, 0.44, 1.55, 0.0, "lacquer", bevel=0.05)
+    _recess(sg, bx, sg_y, 0.0, -0.22, [(-3.4, 3.4, 4.93, 6.21)], depth=0.14, glow="glow_sign_bar", glow_name="Quarks_SignFace")
     # Inside the bar: sweeping lacquered bar counter, glowing bottle backdrop, warm hanging kiriko lanterns
     _add_box_local("Quarks_BarCounter", bx - 1.2, by + 0.9, 0.0, 5.8, 1.05, 1.12, 0.0, "walnut", bevel=0.04, subdiv_z=2)
     _add_box_local("Quarks_BarTop", bx - 1.2, by + 0.9, 1.10, 6.0, 1.20, 0.08, 0.0, "brass")
-    _add_quad_sign("Quarks_BottleGlow", bx - 1.2, by + 2.75, 1.35, 5.2, 2.1, 0.0, "glow_amber")
     # Hanging kiriko lanterns inside the bar alcove
     for lx in (bx - 3.0, bx, bx + 3.0):
         _add_prism(f"Quarks_Lantern_{lx:.1f}", _circle_pts(lx, by - 1.6, 0.28, 8), 3.25, 3.85, "glow_lantern", role="glow")
+        # Cord up into the mezzanine soffit so the lantern hangs from something
+        _add_prism(f"Quarks_LanternCord_{lx:.1f}", _circle_pts(lx, by - 1.6, 0.035, 6), 3.78, 4.42, "lacquer")
     # Warm inviting Cycles lights inside Quark's Bar (lights up walnut back wall & lounge cleanly!)
     C.add_light("POINT", (bx - 2.4, by + 0.2, 2.8), 520.0, (1.0, 0.76, 0.44), size=1.4)
     C.add_light("POINT", (bx + 2.6, by + 0.2, 2.8), 520.0, (1.0, 0.76, 0.44), size=1.4)
@@ -778,8 +883,9 @@ def build_back_arcade_and_shops():
         py = ty + sx * s
         _add_box_local(f"Tram_Col_{side}", px, py, 0.0, 0.65, 0.65, 4.65, tyaw, "walnut", bevel=0.05, subdiv_z=2)
     # Glowing "JET ORBITAL" departure sign facing west into the plaza!
-    _add_box_local("Tram_SignBox", tx - (-1.9) * s, ty + (-1.9) * c, 4.8, 7.4, 0.28, 1.15, tyaw, "lacquer", bevel=0.04)
-    _add_quad_sign("Tram_SignFace", tx - (-2.06) * s, ty + (-2.06) * c, 4.88, 7.0, 0.98, tyaw, "glow_sign_tram")
+    tsx, tsy = tx - (-1.9) * s, ty + (-1.9) * c
+    tsb = _add_box_local("Tram_SignBox", tsx, tsy, 4.8, 7.4, 0.28, 1.15, tyaw, "lacquer", bevel=0.04)
+    _recess(tsb, tsx, tsy, tyaw, -0.14, [(-3.5, 3.5, 4.88, 5.86)], depth=0.14, glow="glow_sign_tram", glow_name="Tram_SignFace")
     # Shibuya-style waist-high ticket turnstiles / transit gates across the entrance (keeps player in while looking open!)
     for k in range(-3, 4):
         gx = tx + (k * 1.45) * c - (-1.4) * s
@@ -789,7 +895,7 @@ def build_back_arcade_and_shops():
     # Glass transit screen doors & elevated monorail beam stub visible just beyond the gates!
     _add_box_local("Tram_GlassBarrier", tx - (0.6) * s, ty + (0.6) * c, 0.0, 10.2, 0.12, 2.8, tyaw, "glass", role="glass")
     _add_box_local("Tram_TrackBeam", tx - (3.2) * s, ty + (3.2) * c, -0.4, 18.0, 1.4, 0.85, tyaw, "tower_concrete", bevel=0.06)
-    _add_box_local("Tram_TrackRail", tx - (3.2) * s, ty + (3.2) * c, 0.45, 18.0, 0.35, 0.18, tyaw, "brass")
+    _add_box_local("Tram_TrackRail", tx - (3.2) * s, ty + (3.2) * c, 0.40, 18.0, 0.35, 0.23, tyaw, "brass")
     C.add_light("POINT", (tx - (-0.8) * s, ty + (-0.8) * c, 3.8), 260.0, (0.78, 0.94, 1.0), size=1.4)
     _add_collider_box("Col_TramGate", tx - (-0.6) * s, ty + (-0.6) * c, 0.0, 11.4, 1.4, 3.0, yaw=tyaw)
 
@@ -798,21 +904,22 @@ def build_backdrop_skyscraper_and_skyway():
     """Terraced Dreamcast/Shibuya skyscraper rising behind Quark's BBS/Bar with an elevated glass skyway arching east."""
     sx, sy = 4.6, 26.8
     # Lower podium tower (0..22m)
-    _add_box_local("Skyscraper_Base", sx, sy, -3.0, 15.0, 10.5, 25.0, 0.0, "tower_concrete", bevel=0.12, subdiv_z=5)
+    sk_base = _add_box_local("Skyscraper_Base", sx, sy, -3.0, 15.0, 10.5, 25.0, 0.0, "tower_concrete", bevel=0.12, subdiv_z=5)
     # Vertical terracotta architectural fins framing the tower facade
     for fx in (-6.8, -2.4, 2.4, 6.8):
         _add_box_local(f"Skyscraper_Fin_{fx:.1f}", sx + fx, sy - 5.2, -2.0, 0.65, 0.95, 29.0, 0.0, "terracotta", bevel=0.05, subdiv_z=4)
     # Recessed upper tower setback (22..35m) + walnut crown + twin beacons
-    _add_box_local("Skyscraper_Mid", sx, sy + 0.6, 21.8, 11.4, 8.2, 13.5, 0.0, "plaster", bevel=0.10, subdiv_z=4)
+    sk_mid = _add_box_local("Skyscraper_Mid", sx, sy + 0.6, 21.8, 11.4, 8.2, 13.5, 0.0, "plaster", bevel=0.10, subdiv_z=4)
     _add_box_local("Skyscraper_Crown", sx, sy + 0.6, 35.0, 12.2, 8.8, 1.4, 0.0, "terracotta", bevel=0.08)
     _add_box_local("Skyscraper_Penthouse", sx, sy + 0.8, 36.2, 6.8, 5.2, 2.6, 0.0, "walnut", bevel=0.06)
     _add_prism("Skyscraper_Spire", _circle_pts(sx, sy + 0.8, 0.25, 8), 38.6, 44.5, "lacquer")
     _add_prism("Skyscraper_Beacon", _circle_pts(sx, sy + 0.8, 0.36, 8), 44.3, 45.0, "glow_beacon_red", role="glow")
     # Warm glowing horizontal window ribbons across the front (-Y) facade
-    for z_win in (12.0, 15.5, 19.0, 24.0, 27.5, 31.0):
-        w_win = 12.8 if z_win < 22.0 else 9.4
-        y_win = (sy - 5.32) if z_win < 22.0 else (sy - 3.58)
-        _add_quad_sign(f"Skyscraper_Win_{z_win:.0f}", sx, y_win, z_win, w_win, 1.45, 0.0, "glow_paper")
+    # (sunk into the facades as recessed bands; they used to float 7-8 cm in front)
+    _recess(sk_base, sx, sy, 0.0, -5.25, [(-6.4, 6.4, z, z + 1.45) for z in (12.0, 15.5, 19.0)], depth=0.18,
+            glow="glow_paper", glow_name="Skyscraper_WinLow")
+    _recess(sk_mid, sx, sy + 0.6, 0.0, -4.1, [(-4.7, 4.7, z, z + 1.45) for z in (24.0, 27.5, 31.0)], depth=0.18,
+            glow="glow_paper", glow_name="Skyscraper_WinHigh")
 
     # Elevated Glass-and-Brass Skyway Bridge arching from the Skyscraper (+X) over to an East City Pier (z = 14.2m)!
     # Spans from x = +12.0 to x = +42.0 at y = +24.2 (high above the east colonnade, linking into the station city!)
@@ -825,15 +932,15 @@ def build_backdrop_skyscraper_and_skyway():
     # Tinted glass walls on both sides of the skyway + glowing interior ceiling strip
     _add_box_local("Skyway_GlassS", sw_cx, sw_y - 1.85, sw_z + 0.62, sw_len - 0.6, 0.12, 3.05, 0.0, "glass", role="glass")
     _add_box_local("Skyway_GlassN", sw_cx, sw_y + 1.85, sw_z + 0.62, sw_len - 0.6, 0.12, 3.05, 0.0, "glass", role="glass")
-    _add_box_local("Skyway_LightStrip", sw_cx, sw_y, sw_z + 3.45, sw_len - 1.5, 0.45, 0.18, 0.0, "glow_cove", role="glow")
+    _add_box_local("Skyway_LightStrip", sw_cx, sw_y, sw_z + 3.52, sw_len - 1.5, 0.45, 0.18, 0.0, "glow_cove", role="glow")
     # Structural walnut/brass truss ribs along the skyway
     for rx in range(14, 42, 4):
         _add_box_local(f"Skyway_RibS_{rx}", float(rx), sw_y - 1.92, sw_z + 0.55, 0.34, 0.24, 3.2, 0.0, "walnut")
         _add_box_local(f"Skyway_RibN_{rx}", float(rx), sw_y + 1.92, sw_z + 0.55, 0.34, 0.24, 3.2, 0.0, "walnut")
     # East receiving tower pier (implies the city continuing right across the road!)
-    _add_box_local("Skyway_EastPier", 45.5, 24.0, -3.0, 6.5, 7.2, 26.0, 0.0, "tower_concrete", bevel=0.10, subdiv_z=4)
+    pier = _add_box_local("Skyway_EastPier", 45.5, 24.0, -3.0, 6.5, 7.2, 26.0, 0.0, "tower_concrete", bevel=0.10, subdiv_z=4)
     _add_box_local("Skyway_EastPierCap", 45.5, 24.0, 22.8, 7.1, 7.8, 0.9, 0.0, "terracotta", bevel=0.06)
-    _add_quad_sign("Skyway_EastPierWin", 45.5, 20.32, 16.5, 4.6, 2.2, 0.0, "glow_teal")
+    _recess(pier, 45.5, 24.0, 0.0, -3.6, [(-2.3, 2.3, 16.5, 18.7)], depth=0.16, glow="glow_teal", glow_name="Skyway_EastPierWin")
 
 
 def build_flight_control_tower():
@@ -861,7 +968,8 @@ def build_flight_control_tower():
     ]
     _add_loft("ATC_CabGlass", cab_rings, "glass", role="glass", cap_start=False, cap_end=False)
     # Warm glowing interior ATC console ring visible inside the glass cab
-    _add_prism("ATC_InnerGlow", _circle_pts(tx, ty, 2.6, 8), 17.2, 18.8, "glow_teal", role="glow")
+    # Console ring standing on the cab floor (shaft top at 16.6 m); it used to hover 60 cm up
+    _add_prism("ATC_InnerGlow", _circle_pts(tx, ty, 2.6, 8), 16.55, 17.6, "glow_teal", role="glow")
     # Cantilevered cab roof + radar dish + antenna mast + twin red aviation beacons
     roof_prof = [(4.9, 19.7), (4.6, 20.4), (2.2, 21.0)]
     roof_rings = [
@@ -873,6 +981,15 @@ def build_flight_control_tower():
     _add_prism("ATC_BeaconTop", _circle_pts(tx, ty, 0.34, 8), 25.4, 26.0, "glow_beacon_red", role="glow")
     _add_prism("ATC_BeaconSide", _circle_pts(tx + 4.5, ty - 1.8, 0.26, 8), 20.3, 20.8, "glow_beacon_red", role="glow")
     _add_collider_box("Col_ATCBase", tx, ty, -2.0, 6.8, 6.8, 22.0)
+    # Service apron tying the tower foot into the terrace (the tower stood 3.8 m clear of the plaza)
+    a_rim = math.radians(149.0)
+    rim = Vector((RX * math.cos(a_rim), RY * math.sin(a_rim)))
+    t = Vector((tx, ty))
+    d = (rim - t).normalized()
+    p = Vector((-d.y, d.x))
+    e = rim + d * 1.5
+    apron = [t + p * 3.0, e + p * 4.5, e - p * 4.5, t - p * 3.0]
+    _add_prism("ATC_Apron", [tuple(v) for v in apron], -2.9, -0.25, "tower_concrete", bevel=0.08)
 
 
 def setup_sunlit_lights():
@@ -1060,8 +1177,37 @@ def render_daylight_previews(scale: float):
     return paths
 
 
+QA_SKILL_DIRS = (
+    os.path.expanduser("~/.claude/skills/ps2-dreamcast-modeling/scripts"),
+    os.path.join(PROJECT, ".agents/skills/ps2-dreamcast-modeling/scripts"),
+)
+
+
+def run_part_qa():
+    """Run ps2_qa on every named part (colliders ignored) and write a 12-view sheet + JSON next to the renders."""
+    sk = next((d for d in QA_SKILL_DIRS if os.path.isdir(d)), None)
+    if sk is None:
+        raise RuntimeError("ps2-dreamcast-modeling skill scripts not found in %s" % (QA_SKILL_DIRS,))
+    if sk not in sys.path:
+        sys.path.insert(0, sk)
+    import ps2_qa as Q
+    import ps2_review as R
+    parts = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.get(C.ROLE) != "col"]
+    for o in parts:
+        # Single-sided cards (signs, posters, window glow quads) and the open glass cab are decals / glass.
+        if o.get("v4uvfixed") or o.name == "ATC_CabGlass":
+            o["qa_open_ok"] = True
+    rep = Q.run(parts, budget_tris=40000)
+    out = os.path.join(RENDERS_DIR, "qa")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "plaza_qa.json"), "w") as fh:
+        json.dump(rep, fh, indent=1, default=str)
+    R.sheet(parts, os.path.join(out, "plaza_review.png"), front="-Y")
+    print("[starport_plaza] QA:", "PASS" if rep.get("ok", rep.get("pass")) else "see report", out)
+
+
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    argv =sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     samples = 24
     do_bake = "--no-bake" not in argv
     do_renders = "--no-renders" not in argv
@@ -1080,6 +1226,11 @@ def main():
     build_backdrop_skyscraper_and_skyway()
     build_flight_control_tower()
     setup_sunlit_lights()
+
+    if "--qa" in argv:
+        # PS2/Dreamcast skill gate on the named parts, before the join hides which part is which.
+        run_part_qa()
+        return
 
     C.assign_materials()
     lit_ob = C.join_role("lit", "StarportPlaza_Lit")
