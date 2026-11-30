@@ -1,32 +1,33 @@
 # Game Design Document: *2kSpace*
 
-**Genre:** Arcade Space Trading, Combat, Mining & Modular Block-Building Sim  
-**Aesthetic Target:** Hypothetical 2003 PS2 / Dreamcast Remake of 1984 *Elite* meets broadcast *Star Trek* (*TNG*) and tactile *Blockland* / *Avorion* / *Space Engineers* construction  
+**Genre:** Accessible Space Trading, Combat, Mining & Starship Captain Sim  
+**Aesthetic Target:** Alt-history 2001 Sega Dreamcast / 2003 PS2 *Freelancer* meets *Star Trek* (*TNG*) — *"that weird lost Dreamcast space opera that never existed"*, blending warm modern cabin architecture, Hiroshi Nagai skies, and Shibuya transit UI  
 **Tech Stack:** Godot 4.7 (GDScript, Mobile renderer, Jolt Physics) exporting to HTML5/PWA and native Android/desktop builds  
 **Primary Platforms:** Retroid Pocket 6 (1080p 16:9 / 640×448 internal render option, dual-stick + triggers) & Desktop Browsers (Mouse/Keyboard + Gamepad)  
-**Target Cartridge Size:** Under 5 MB total (embedded assets, offline-capable)
+**Target Cartridge Size:** Compact self-contained export (embedded assets, offline-capable)
 
 ## 1. High Concept & Core Fantasy
 
-*2kSpace* captures the **"Starship Captain & Orbital Builder" fantasy**: flying a true-scale Sol system (and an expandable real-star neighborhood), diving into gas giant rings to mine materials and dogfight in asteroid combat zones, stepping off your ship onto lived-in O'Neill cylinder concourses, and snapping mined materials into usable stations, outposts, and ships using a simple, multi-scale **LEGO-bit block system**.
+*2kSpace* captures the **"Starship Captain in a Lived-In Universe" fantasy**: flying a true-scale, richly populated Sol system (planets, major moons, dwarf planets, active comets, Jupiter & Saturn ring mining zones) and a **curated 20–30 star neighborhood**, dropping into bustling asteroid & combat zones, taking episodic *Star Trek*-style subspace missions, walking your own cozy Cycles-baked multi-deck starship alongside hired crew, and docking at warm O'Neill cylinder hubs plastered with retro travel posters of the worlds you can actually visit.
 
 ## 2. Explicit Scope Guardrails: What *2kSpace* IS NOT
 
-To keep the project finishable as a focused, ultra-portable Godot cartridge—and to stand apart from both empty modern space sims and over-engineered sandbox spreadsheets—the following features are **strictly out of scope**:
+To keep the project finishable, cohesive, and distinct from both lonely modern space sims and over-engineered sandbox spreadsheets, the following features are **strictly out of scope**:
 
-- **NO Engineering Spreadsheets or Conveyor Plumbing:** Building is *"snap LEGO bits together to make something you can use"* (*Blockland* feel with *Avorion* / *Space Engineers* silhouettes), **not** pipe routing, hydrogen networks, power-grid wiring, or center-of-thrust torque math. Functional bits (thrusters, turrets, docking pads, rotors) simply work when snapped onto a grid.
-- **NO Seamless Atmospheric Planetary Landings:** There is no procedural terrain generation, atmospheric flight physics, or empty 1:1 rocky moons to drive across. Planetary visits use a 2-second orbital descent transition straight into a curated landing-pad concourse.
+- **NO Voxel / LEGO-Bit / Snap Kit Building (Retired 2026-11-29):** Ships and station interiors are **bespoke Blender-authored assets** with baked Dreamcast/PS2 lighting and molded hull-conforming geometry—not player-built block/voxel grids, conveyor plumbing, or engineering spreadsheets.
+- **NO 1,000-Star Procedural Void:** Rather than stretching thin detail across a 50 ly / 1,200-star catalog of empty red dwarfs, the playable jump-gate network is a **curated 20–30 star system neighborhood** where every system has moons, comets, belts, faction identity, and memorable landmarks.
+- **NO Seamless Atmospheric Planetary Landings:** There is no procedural terrain generation, atmospheric flight physics, or empty 1:1 rocky moons to drive across. Planetary visits use orbital hubs and curated landing-pad concourses.
 - **NO Hardcore Newtonian Drift Physics:** Ships do not drift endlessly at 3,000 m/s until you burn counter-thrust for ten minutes. Flight uses **Newtonian-Lite** arcade damping so dogfights and docking feel crisp on dual thumbsticks.
-- **NO Per-Triangle Mesh Collisions or Complex Physics:** All ship/laser/station/block collisions use simple bounding spheres, box colliders, and 2D floor AABBs on foot.
-- **NO Deep Dialogue Trees or Voice Acting:** Diplomacy uses short, punchy 2-line template-driven subspace hails with 3–4 D-pad/click choices and 128×128 modular portraits.
-- **NO PBR Shaders, High-Poly Meshes, or External Asset Servers:** All ships and procedural block shapes use lightweight low-poly geometry with **128×128 procedural/embedded textures** (PS2/Nagai shader), stored as assets inside the Godot project so the export is fully self-contained.
+- **NO Per-Triangle Mesh Collisions for Space Combat:** All ship/laser/station/asteroid space collisions use simple bounding spheres and box colliders; on-foot ship interiors use clean baked collision meshes.
+- **NO Deep Dialogue Trees or Voice Acting:** Diplomacy and episodic missions use short, punchy 2-line template-driven subspace hails with 3–4 D-pad/click choices and 128×128 modular portraits.
+- **NO Shiny Plastic PBR or External Asset Servers:** All interiors and props use **matte Screaming Brain Studios textures + Cycles-baked soft shadows / GI / Ambient Occlusion** (1 baked draw call per cabin + crisp emissive screens/lamps), stored locally inside the Godot project.
 
 ## 3. Core Gameplay Loop
 
-1. **Cruise & Dive (Sol-First, Galaxy-Ready):** Supercruise across Sol (Earth/Pacifica Station, Mars, Jupiter, Saturn's Rings) or jump through the gate network to neighboring real star systems.
-2. **Mine & Fight in Zones:** Drop into **Asteroid Zones** and **Combat Zones**—especially inside the rings of gas giants like Saturn—to shoot mineral asteroids with phasers for `Alloy`, `Silicate`, and `Core Crystal` while fending off hostile UFOs and faction patrols among the rocks.
-3. **Snap & Build (LEGO-Bit Grids):** Spend mined materials to snap together usable orbital outposts, spinning O'Neill station modules, or custom ship interiors/exteriors using a single multi-scale block kit (`0.5 m` interior, `2.5 m` ship, `25 m` station) with **grid-in-grid** moving sub-grids.
-4. **Dock, Trade & Disembark:** Land on Pacifica Station—or your own player-built docking pads—walk around lived-in TNG/O'Neill interiors, trade commodities, and expand your fleet and orbital foothold.
+1. **Cruise & Explore (Rich Sol + Curated 20–30 Stars):** Supercruise across a full Sol (8 planets, Galilean/Saturnian/Neptunian moons, Ceres/Pluto/Eris, Halley's Comet, Hale-Bopp, Encke) or jump through the gate network to ~20–30 curated, memorable star systems with boosted Class-M worlds.
+2. **Mine, Fight & Take Episodic Missions:** Drop into **Jupiter & Saturn Ring Zones**, **Asteroid Belts**, and **Comet Wakes** to mine `Alloys`, `Silicates`, and `Core Crystals`, fend off hostile patrols, and respond to procedural *Star Trek*-style subspace hails (distress beacons, comet/moon sensor sweeps, miner escorts, diplomatic runs) so space always feels alive.
+3. **Dock, Trade & Disembark:** Land at cozy O'Neill Cylinder, Von Braun Ring, and Coriolis hubs—walk promenades lined with in-engine travel posters of neighboring worlds, ride the JET ORBITAL transit, trade commodities, accept BBS contracts, and hire crew.
+4. **Live Aboard Your Ship:** Walk your bespoke 3-deck Cycles-baked starship interior (Engineering/Cargo/Airlock ↔ Living Hall & Mahjong Lounge ↔ Command Bridge) with hired department-uniformed crew working stations and living in ship cabins.
 
 ## 4. Technical & Visual Specifications
 
@@ -52,15 +53,15 @@ To keep the project finishable as a focused, ultra-portable Godot cartridge—an
   - **Pulse & Beam Lasers** (heat/energy capacitor gauge) + lock-on **Concussion Missiles** (limited ammo).
   - **Scoopable Cargo Pods:** Destroyed pirates drop floating canisters you can tractor/fly into if you have a Fuel Scoop equipped.
 
-### B. Galaxy & Deterministic World Generation
+### B. Curated 20–30 Star System Galaxy & Rich System Generation
 
-- **Real 50-Light-Year Star Catalog (`stars.bin`):**
-  - Pre-baked offline from the HYG catalog (~1,200 real stars around Sol: Alpha Centauri, Sirius, Tau Ceti, Epsilon Eridani, Wolf 359, 40 Eridani, Vega, Altair) stored as compact `(x, y, z, spectral_class, name)` structs (~40 KB).
-- **Seeded "Star Trek Arcade" System Generator:**
-  - Using each star's catalog ID as a deterministic seed, generate:
-    - **Class-M Habitability Boost:** Artificially high chance of habitable worlds and orbital colonies around F, G, and K stars.
-    - **Economy & Tech Level (1–15):** Agricultural, Industrial, High-Tech, Mining, or Black-Market Anarchy.
-    - **Station Archetype:** Assigns an O'Neill Cylinder (Core/High-Tech), Von Braun Wheel (Research/Frontier), or Stanford Torus (Mining/Industrial), plus optional Surface Base access.
+- **Curated 20–30 Real-Star Playable Network (Replacing 50 ly / 1,200-Star Void):**
+  - Instead of flooding the jump-gate graph with hundreds of empty catalog red dwarfs, the playable jump-gate network focuses on **~20–30 iconic real star systems** (Sol + core neighbors like Alpha Centauri, Sirius, Wolf 359, Tau Ceti, Epsilon Eridani, Barnard's Star, Procyon, Altair, 61 Cygni, Vega, etc.—roughly 5–6 systems per faction).
+  - Unlinked stars from the HYG catalog may remain as background starmap flavor without cluttering jump routes.
+- **Sol-Grade System Richness Everywhere:**
+  - Every playable system is built to the same standard as Sol (`SolarBodies`): planets, **major moon systems** around gas giants, **dwarf planets**, **eccentric inclined comets with anti-solar tails**, **ringed mining pockets**, and a boosted chance of vibrant **Class-M habitable worlds**.
+- **In-Engine Retro Travel Posters:**
+  - Because the universe is a curated ~30 systems, docking platforms, JET ORBITAL transit stations, and O'Neill promenade billboards display **backlit retro-futurist travel posters** (*"VISIT TITAN"*, *"ALPHA CENTAURI B — YOUR NEW HOME"*, *"JUPITER GOSSAMER BELT"*) captured directly from the game's real planet/ring renderer and packed into a single lightweight poster atlas.
 
 ### C. Factions & Data-Driven Subspace Diplomacy
 
@@ -97,22 +98,19 @@ To keep the project finishable as a focused, ultra-portable Godot cartridge—an
     2. **Silicate** *(icy Saturnian rings)* — viewport glass, LCARS consoles, and light panels.
     3. **Core Crystal** *(dense inner rings & defended Combat Zones)* — functional LEGO bits (thrusters, turrets, docking pads, and spinning rotors).
 
-### F. Multi-Scale "LEGO-Bit" Block Kit & Grid-in-Grid Building
+### F. Bespoke Blender Ship Interiors & Hired Crew (Dreamcast / PS2 Standard)
 
-- **Blockland UX × Space Engineers / Avorion Silhouettes:**
-  - Every buildable object is a `BlockGrid` made of snapped, sized geometric shapes (`cube`, `plate`, `slope`, `corner`, `inv_corner`, `truss`, `cylinder`) textured with `PS2MaterialLib` swatches (Starfleet hull, Crimson armor, TNG beige bulkheads, deck carpet, bridge rail wood, LCARS panels, viewport glass, hazard stripes).
-  - Placement uses a translucent face-snapped ghost brick with 90° yaw/tilt rotation, paint swatches, X-axis symmetry mirroring, and compact JSON blueprint serialization.
-- **Per-Grid Scale Tiers (`cell_m`):**
-  - Instead of separate asset sets, every `BlockGrid` uses the **exact same LEGO shapes scaled by `cell_m`** with proportional UVs:
-    - **`0.5 m` Interior Grid:** Walkable Star Trek TNG ship interiors (1.0 m consoles, 0.25 m half-plates, 3.5–4.0 m decks, shuttles) where a `1.75 m` player can walk around comfortably.
-    - **`2.5 m` Ship Grid:** Large-ship hull armor, thrusters, and exterior modules.
-    - **`25.0 m` Station Grid:** Buildable O'Neill Cylinders, Von Braun rings, and orbital outposts at megastructure scale.
-- **Grid-in-Grid Moving Sub-Grids:**
-  - Snapping a **Rotor Spinner** block attaches a rotating child `BlockGrid` (with its own optional `cell_m`) that accepts bricks live—enabling spinning O'Neill habitat drums, rotating radar towers, and nested walkable interiors inside moving ships and stations.
+- **Molded Aircraft/Starship Cabin Architecture:**
+  - Ship interiors are **bespoke Blender-authored 3D spaces** (`tools/build_dreamcast_hero_interior.py`) molded to the curved hull cross-section: arched dark-navy structural ribs, vaulted warm wood ceilings, recessed shoulder cove lighting, exposed overhead ducts & copper pipes, continuous C-profile flush consoles, and rounded-profile upholstered seating (no freestanding boxy prims, no LEGO/voxel kit building).
+- **Cycles-Baked Dreamcast Lighting (`2048×2048` Combined Bake):**
+  - Opaque cabin geometry is baked in Cycles with OIDN denoising into a single packed lightmap/albedo atlas (`M_Dreamcast_CabinBaked`, 1 draw call) carrying real soft shadows, warm cove falloff, contact AO, and cyan reactor bounce—paired with calm matte Screaming Brain Studios textures and crisp unbaked emissive screens, lamps, and signage.
+- **Hired Crew & Department Uniforms:**
+  - Players can hire crew (using the **NPC Kit** project) wearing tailored department uniforms (Navy-Slate + Gold Command, Emerald Ops/Science, Cobalt Flight/Security, Off-White Medical, Charcoal + Crimson Engineering).
+  - Interiors export explicit `crew_slots` in metadata JSON so hired crew staff Bridge consoles, Engineering, Lounge seats, and sleep in onboard Crew Cabins.
 
-## 6. Current Build Roadmap (Sol-First Vertical Slice)
+## 6. Current Build Roadmap
 
-- **Phase 1 — Multi-Scale Block Kit & Builder (`BlockKit`, `BlockGrid`, `BlockBuilder.tscn`):** Sub-meter (`0.5 m`) to station-scale (`25 m`) LEGO-bit shapes, PS2/Nagai & TNG material swatches, Blockland ghost-brick placement, walk-scale testing (`1.75 m`), spinning Rotor sub-grids, and JSON blueprint save/load. *(Implemented in sandbox.)*
-- **Phase 2 — Sol Asteroid & Combat Zones:** Navigable Saturn's Rings & Sol Belt zones in `SolarSystem` / `SystemMap`, `MultiMesh` 3D asteroid fields in `Vec3D` coordinates, and multi-ship Ring Combat Zones in `CombatManager`.
-- **Phase 3 — Phaser Mining & Sol Materials:** Mineable asteroids dropping `Alloy`, `Silicate`, and `Core Crystal` into `GameState` / `SaveGame`, wired directly into building orbital outposts and custom grids in Sol.
-- **Phase 4 — Galaxy Expansion & Voxel Ship/Station Integration:** Roll ringed gas giants, asteroid/combat zones, and buildable frontier outposts out across the connected star network, and progressively port ship interiors/exteriors and custom stations onto the multi-scale `BlockGrid` system.
+- **Phase 1 — Rich Sol Vertical Slice *(Complete)*:** Expanded Sol with 8 planets, 11 major moons (Galilean, Saturnian, Titania, Triton, Charon), 3 dwarf planets (Ceres, Pluto, Eris), 3 active Keplerian comets with volumetric anti-solar tails (Encke, Halley's Comet, Hale-Bopp), Jupiter's gossamer rings, and 6 mining zones (Main Belt, Saturn Ice/Core, Jupiter Gossamer/Core, Halley Wake).
+- **Phase 2 — Bespoke Dreamcast Hero Ship Interior *(In Progress)*:** 3-deck molded-hull Cycles-baked interior (`gemini_saucer_3deck.glb`) with central Turbolift + open stairwells, working consoles, and `crew_slots` ready for NPC Kit crew.
+- **Phase 3 — Cozy Station Hubs & Travel Posters *(Parallel Session)*:** Upgrade O'Neill station building generation to match the ring vista and populate docking halls, transit stops, and billboards with in-engine retro travel posters of the curated star systems.
+- **Phase 4 — Curated 20–30 Star Network & Episodic Star Trek Missions:** Tighten `GalaxyNetwork` to ~20–30 richly generated systems (with moons, comets, belts, boosted Class-M worlds) and layer in ambient traffic, bridge hails, and episodic missions (distress beacons, comet/moon sensor sweeps, ring miner escorts, diplomatic runs).

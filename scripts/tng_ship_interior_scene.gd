@@ -11,6 +11,10 @@ extends Node3D
 ## - Deck 5 (Y = 15.2m): Star Trek TNG Command Bridge, Wraparound LCARS Banks, Tactical Arch & Helm
 
 const TNG_GLB_PATH := "res://assets/models/ship_interior_tng.glb"
+## Bespoke 3-deck concentric saucer interior (2026-11-29): built by tools/build_saucer_interior_blender.py.
+const USE_SAUCER_INTERIOR := true
+const SAUCER_GLB_PATH := "res://assets/models/interiors/gemini_saucer_3deck.glb"
+const SAUCER_META_PATH := "res://data/deckplans/gemini_saucer_interior_meta.json"
 ## Trek-orientation hero interior (2026-11-29): 5 horizontal decks numbered from the top, built by
 ## tools/build_trek_interior_blender.py. USE_TREK_INTERIOR = false brings back the old 8-deck tower for comparison.
 const USE_TREK_INTERIOR := true
@@ -18,13 +22,13 @@ const TREK_GLB_PATH := "res://assets/models/interiors/gemini_trek_5deck.glb"
 const TREK_META_PATH := "res://data/deckplans/gemini_trek_interior_meta.json"
 const TOWER_GLB_PATH := "res://assets/models/interiors/gemini_corvette_14deck.glb"
 const TOWER_META_PATH := "res://data/deckplans/gemini_corvette_interior_meta.json"
-const TNG_GLB_14DECK_PATH := TREK_GLB_PATH if USE_TREK_INTERIOR else TOWER_GLB_PATH
+const TNG_GLB_14DECK_PATH := SAUCER_GLB_PATH if USE_SAUCER_INTERIOR else (TREK_GLB_PATH if USE_TREK_INTERIOR else TOWER_GLB_PATH)
 ## Smooth pre-block-kit Blender v2 GLB interior by default (procedural 14-deck GLB, 5-deck ship_interior_tng.glb kept as backup).
 const USE_BLOCK_INTERIOR := false
 const USE_14DECK_INTERIOR := true
 const BLOCK_INTERIOR_REF := "stock/hero_interior"
 const BLOCK_INTERIOR_14DECK_REF := "stock/hero_interior_14deck"
-const INTERIOR_META_14DECK_PATH := TREK_META_PATH if USE_TREK_INTERIOR else TOWER_META_PATH
+const INTERIOR_META_14DECK_PATH := SAUCER_META_PATH if USE_SAUCER_INTERIOR else (TREK_META_PATH if USE_TREK_INTERIOR else TOWER_META_PATH)
 ## Tests can request the 5-deck backup explicitly via force_5deck.
 static var force_glb := false
 static var force_5deck := false
