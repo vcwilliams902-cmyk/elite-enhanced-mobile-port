@@ -377,6 +377,105 @@ def gen_class_m(
     return np.clip(rgb, 0.0, 1.0)
 
 
+def gen_from_heightmap(
+    hm_path: Path,
+    w: int,
+    h: int,
+    sea_level: float = 0.03,
+    spect: str = "G2",
+    cloud_opacity: float = 0.38,
+    seed: int = 808,
+) -> np.ndarray:
+    """Turn any grayscale equirectangular heightmap (black=ocean, white=mountains) into a
+    NASA-grade 2K Class M planet texture with synthetic coastal bathymetry, latitude/moisture
+    biomes, river-valley greenery, alpine snow, micro-relief hillshading, and wispy clouds.
+    """
+    from PIL import ImageFilter
+
+    x, y, z, lat, _ = sphere_coords(w, h)
+    perm1 = _make_perm(seed)
+    perm2 = _make_perm(seed + 131)
+    perm3 = _make_perm(seed + 257)
+
+    hm_img = Image.open(hm_path).convert("L").resize((w, h), Image.Resampling.LANCZOS)
+    hm = np.asarray(hm_img, dtype=np.float32) / 255.0
+
+    # Binary land mask & synthetic coastal shelf bathymetry via multi-radius Gaussian blur of land
+    land_bin = (hm > sea_level).astype(np.float32)
+    land_pil = Image.fromarray((land_bin * 255.0).astype(np.uint8), mode="L")
+    shelf_near = np.asarray(land_pil.filter(ImageFilter.GaussianBlur(radius=max(2, w // 260))), dtype=np.float32) / 255.0
+    shelf_mid = np.asarray(land_pil.filter(ImageFilter.GaussianBlur(radius=max(6, w // 90))), dtype=np.float32) / 255.0
+    shelf_far = np.asarray(land_pil.filter(ImageFilter.GaussianBlur(radius=max(16, w // 32))), dtype=np.float32) / 255.0
+
+    ocean_trench = fbm3d(x, y, z, perm1, octaves=5, freq=2.8) * 0.14
+    depth = np.clip(1.0 - (shelf_near * 0.55 + shelf_mid * 0.35 + shelf_far * 0.25) + ocean_trench, 0.0, 1.0)
+    ocean_rgb = lerp_ramp(depth, [
+        (0.00, (0.13, 0.48, 0.56)),  # turquoise coastal shelf
+        (0.16, (0.06, 0.27, 0.46)),  # continental slope
+        (0.45, (0.03, 0.13, 0.31)),  # mid ocean
+        (1.00, (0.01, 0.06, 0.18)),  # deep abyssal plains
+    ])
+
+    # Land altitude normalized above sea_level + subtle 3D micro-detail for crisp hillshading
+    micro = fbm3d(x, y, z, perm2, octaves=5, freq=14.0) * 0.045
+    alt = np.clip((hm - sea_level) / max(1e-4, 1.0 - sea_level), 0.0, 1.0)
+    alt_detail = np.clip(alt + micro * smoothstep(0.02, 0.25, alt), 0.0, 1.0)
+
+    # Detect carved river valleys (sharp local dips inside land) -> lush riparian green/water tint
+    hm_blur = np.asarray(hm_img.filter(ImageFilter.GaussianBlur(radius=max(2, w // 400))), dtype=np.float32) / 255.0
+    river_dip = np.clip((hm_blur - hm) * 7.5, 0.0, 1.0) * land_bin * smoothstep(0.08, 0.22, hm_blur)
+
+    # Latitude + moisture biome distribution
+    moisture = fbm3d(x + 4.2, y - 2.7, z + 1.9, perm3, octaves=5, freq=2.3) * 0.5 + 0.5
+    climate_warp = fbm3d(x - 3.1, y + 1.4, z - 2.2, perm1, octaves=3, freq=1.6) * 0.11
+    alat = np.clip(np.abs(lat) / (0.5 * np.pi) + climate_warp, 0.0, 1.0)
+
+    subtrop = np.exp(-((alat - 0.26) / 0.14) ** 2)
+    aridity = np.clip(subtrop * 0.62 + (1.0 - moisture) * 0.64 - river_dip * 0.6 - alat * 0.30, 0.0, 1.0)
+
+    fl_lush, fl_sav = SPECTRAL_FOLIAGE.get(spect.upper(), SPECTRAL_FOLIAGE["G2"])
+    lush = np.array(fl_lush, dtype=np.float32)
+    savanna = np.array(fl_sav, dtype=np.float32)
+    desert = np.array([0.67, 0.55, 0.37], dtype=np.float32)
+    rock = np.array([0.40, 0.37, 0.34], dtype=np.float32)
+    snow = np.array([0.90, 0.93, 0.96], dtype=np.float32)
+
+    t1 = smoothstep(0.26, 0.58, aridity)[..., None]
+    t2 = smoothstep(0.58, 0.86, aridity)[..., None]
+    land_rgb = lush * (1.0 - t1) + savanna * t1
+    land_rgb = land_rgb * (1.0 - t2) + desert * t2
+
+    # Alpine rock slopes & bright snow-capped mountain spines
+    t_rock = smoothstep(0.56, 0.78, alt_detail)[..., None]
+    t_snow = smoothstep(0.76, 0.92, alt_detail + alat * 0.18)[..., None]
+    land_rgb = land_rgb * (1.0 - t_rock) + rock * t_rock
+    land_rgb = land_rgb * (1.0 - t_snow) + snow * t_snow
+
+    # Subtle river sheen in carved valleys
+    river_col = np.array([0.08, 0.26, 0.38], dtype=np.float32)
+    land_rgb = land_rgb * (1.0 - river_dip[..., None] * 0.55) + river_col * (river_dip[..., None] * 0.55)
+
+    # Polar tundra & glacial ice sheet (especially over Elyndra's northern polar continent)
+    polar_ice = smoothstep(0.76, 0.86, np.abs(lat) / (0.5 * np.pi) + (moisture - 0.5) * 0.07)[..., None]
+    land_rgb = land_rgb * (1.0 - polar_ice) + snow * polar_ice
+
+    # Crisp micro-relief hillshading on land
+    land_rgb = apply_relief_shading(land_rgb, alt_detail, strength=0.38)
+
+    is_land = smoothstep(sea_level * 0.6, sea_level * 1.6 + 0.01, hm)[..., None]
+    rgb = ocean_rgb * (1.0 - is_land) + land_rgb * is_land
+
+    # Delicate wispy orbital cloud veil (keeps the fantasy continents unmistakable from orbit)
+    if cloud_opacity > 0.001:
+        cwx = fbm3d(x - 1.7, y + 2.3, z - 0.9, perm1, octaves=4, freq=2.4) * 0.36
+        cwz = fbm3d(x + 2.1, y - 0.8, z + 3.2, perm3, octaves=4, freq=2.4) * 0.36
+        clouds = fbm3d(x + cwx, y * 1.35, z + cwz, perm2, octaves=6, freq=3.2, gain=0.55)
+        cloud_alpha = smoothstep(0.18, 0.50, clouds) * cloud_opacity
+        rgb = rgb * (1.0 - cloud_alpha[..., None]) + np.array([0.94, 0.96, 0.99], dtype=np.float32) * cloud_alpha[..., None]
+
+    return np.clip(rgb, 0.0, 1.0)
+
+
 def gen_rocky(
     x: np.ndarray, y: np.ndarray, z: np.ndarray, lat: np.ndarray, variant: str, seed: int
 ) -> np.ndarray:
@@ -809,7 +908,24 @@ def main() -> None:
     ap.add_argument("--only", nargs="*", help="Only bake specific archetype names")
     ap.add_argument("--variants", action="store_true", help="Bake extra unique seed variants (_1, _2) for planet diversity")
     ap.add_argument("--spectral-sheet", action="store_true", help="Render fast 512x256 spectral foliage comparison sheet")
+    ap.add_argument("--heightmap", type=str, help="Bake a custom lore planet from a grayscale equirectangular heightmap")
+    ap.add_argument("--out", type=str, help="Output path for --heightmap mode")
+    ap.add_argument("--spect", type=str, default="G2", help="Host star spectral class for foliage (G2, K2, A1, F5, M2, M5)")
+    ap.add_argument("--sea-level", type=float, default=0.03, help="Sea level threshold [0..1] for --heightmap mode")
+    ap.add_argument("--clouds", type=float, default=0.34, help="Wispy orbital cloud opacity [0..1] for --heightmap mode")
     args = ap.parse_args()
+
+    if args.heightmap:
+        w, h = (512, 256) if args.preview else (2048, 1024)
+        hm_path = Path(args.heightmap)
+        out_path = Path(args.out) if args.out else (OUT_DIR / f"2k_{hm_path.stem}.jpg")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        t0 = time.time()
+        rgb = gen_from_heightmap(hm_path, w, h, sea_level=args.sea_level, spect=args.spect, cloud_opacity=args.clouds)
+        img = Image.fromarray(np.clip(rgb * 255.0, 0, 255).astype(np.uint8), mode="RGB")
+        img.save(out_path, quality=93, optimize=True)
+        print(f"Baked {w}x{h} lore planet -> {out_path} in {time.time() - t0:.1f}s")
+        return
 
     if args.spectral_sheet:
         xs, ys, zs, lats, _ = sphere_coords(512, 256)
