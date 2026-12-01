@@ -73,6 +73,7 @@ var build_materials: Dictionary = {
 ## Accepted BBS trade/mining/patrol/courier/vip/smuggle contracts (see Economy.generate_contracts).
 var active_contracts: Array[Dictionary] = []
 var completed_contracts: int = 0
+var hired_crew: Array[String] = []
 
 ## Legacy mission list kept for backward compatibility with older saves/tests.
 var missions: Array[Dictionary] = [
@@ -112,6 +113,26 @@ var saved_space_pos: Vector3 = Vector3(4800.0, 1900.0, 20800.0)
 var saved_space_basis: Basis = Basis.IDENTITY
 var saved_space_wp_idx: int = 0
 var resume_space_coords: bool = false
+
+
+## Settings that belong to the player, not to a commander: a new game keeps them.
+const KEEP_ON_NEW_GAME := ["video_preset"]
+
+
+## A fresh commander: every variable back to the value it starts with, read off a new instance of this script.
+func reset_new_game() -> void:
+	var fresh: Object = (get_script() as GDScript).new()
+	for p in get_property_list():
+		if not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var prop := String(p["name"])
+		if prop in KEEP_ON_NEW_GAME:
+			continue
+		var v: Variant = fresh.get(prop)
+		if v is Array or v is Dictionary:
+			v = v.duplicate(true)
+		set(prop, v)
+	fresh.free()
 
 
 func _ready() -> void:
@@ -333,23 +354,46 @@ func faction_standing_label(faction_id: String) -> String:
 
 
 ## Classic Elite pilot rank driven by combat kills, completed contracts, and net trade profit.
+## Elite's ladder: [rank, score needed]. Score = kills x 12 + contracts x 10 + trade profit / 400.
+const RANKS := [
+	["HARMLESS", 0],
+	["MOSTLY HARMLESS", 8],
+	["POOR", 24],
+	["AVERAGE", 55],
+	["COMPETENT", 110],
+	["DANGEROUS", 210],
+	["DEADLY", 360],
+	["ELITE", 600],
+]
+
+
+func rank_score() -> int:
+	return kills * 12 + completed_contracts * 10 + (trade_profit_total / 400)
+
+
 func pilot_rank() -> String:
-	var score := kills * 12 + completed_contracts * 10 + (trade_profit_total / 400)
-	if score >= 600:
-		return "ELITE"
-	if score >= 360:
-		return "DEADLY"
-	if score >= 210:
-		return "DANGEROUS"
-	if score >= 110:
-		return "COMPETENT"
-	if score >= 55:
-		return "AVERAGE"
-	if score >= 24:
-		return "POOR"
-	if score >= 8:
-		return "MOSTLY HARMLESS"
-	return "HARMLESS"
+	return String(rank_progress()["rank"])
+
+
+## Current rank, the next one and how far along the pilot is: {rank, next, score, floor, need, ratio}.
+## next is "" and ratio 1.0 at ELITE.
+func rank_progress() -> Dictionary:
+	var score := rank_score()
+	var i := 0
+	while i + 1 < RANKS.size() and score >= int(RANKS[i + 1][1]):
+		i += 1
+	var floor_score := int(RANKS[i][1])
+	if i + 1 >= RANKS.size():
+		return {"rank": RANKS[i][0], "next": "", "score": score, "floor": floor_score, "need": floor_score, "ratio": 1.0}
+	var need := int(RANKS[i + 1][1])
+	return {
+		"rank": RANKS[i][0],
+		"next": RANKS[i + 1][0],
+		"score": score,
+		"floor": floor_score,
+		"need": need,
+		"ratio": clampf(float(score - floor_score) / float(need - floor_score), 0.0, 1.0),
+	}
 
 
 ## True if `part` is stocked by the current system's Tech Level.
@@ -398,7 +442,7 @@ func apply_hull_damage(amount: int) -> void:
 		shield_hp -= absorbed
 		rem -= absorbed
 	if rem > 0:
-		hull_hp = maxi(5, hull_hp - rem)
+		hull_hp = maxi(0, hull_hp - rem)
 
 
 ## The next jump-gate destination along plotted_route from current_system, or "".

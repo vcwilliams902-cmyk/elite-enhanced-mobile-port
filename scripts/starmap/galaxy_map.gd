@@ -798,7 +798,8 @@ func _rebuild_sidebar_content() -> void:
 				var nb_name := String(nb)
 				var seg_ly := (info["pos"] as Vector3).distance_to(systems[nb_name]["pos"] as Vector3)
 				var btn := Button.new()
-				btn.text = "%s  (%.1f LY · %d%%)" % [StarSystems.system_label(nb_name).to_upper(), seg_ly, Economy.jump_fuel_pct(seg_ly)]
+				btn.text = "%s  (%.1f LY · %d%% · PIRATES %s)" % [StarSystems.system_label(nb_name).to_upper(), seg_ly,
+				Economy.jump_fuel_pct(seg_ly), SystemLore.pirate_risk_label(nb_name)]
 				_style_ed_button(btn, ED_DIM, false)
 				btn.pressed.connect(func() -> void:
 					_center_on(nb_name, false)

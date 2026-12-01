@@ -61,18 +61,21 @@ func _physics_process(_delta: float) -> bool:
 					_start_hand_landing()
 		2:
 			if ship.docked:
-				_key(KEY_S, false)
-				_check("hand-flown landing is taken by the clamps", true, "%.1f s, held reverse all the way" % (phase_frame / 60.0))
-				_check("no damage from a hand-flown landing", _hp() == damage_start)
+				_release_keys()
+				_check("hand-flown landing is taken by the clamps", true, "%.1f s, steered onto the pad" % (phase_frame / 60.0))
+				# Shields recharge from the wall runs, so only a drop counts as damage
+				_check("no damage from a hand-flown landing", _hp() >= damage_start,"hull+shield %d -> %d" % [damage_start, _hp()])
 				_start_far_dock()
 			elif phase_frame > 2400:
-				_key(KEY_S, false)
+				_release_keys()
 				_check("hand-flown landing is taken by the clamps", false, "offset %s tilt %.1f" % [str(ship.pad_offset()), ship.pad_tilt_deg()])
 				_start_far_dock()
+			else:
+				_steer_to_pad()
 		3:
 			if ship.docked:
 				_check("auto-dock from behind the station lands on the pad", true, "%.0f s" % (phase_frame / 60.0))
-				_check("no damage on the way round", _hp() == damage_start)
+				_check("no damage on the way round", _hp() >= damage_start,"hull+shield %d -> %d" % [damage_start, _hp()])
 				return _finish()
 			if phase_frame % 900 == 0:
 				print("far %d %s off %s ap %d v %.1f" % [phase_frame, str(_sp().round()), str(ship.pad_offset().round()), ship.autopilot, ship.linear_velocity.length()])
@@ -128,7 +131,8 @@ func _check_building() -> void:
 			p += hit["push"]
 			vel = hit["vel"]
 		deepest = maxf(deepest, p.z - best[2])
-	_check("buildings are solid", hits > 0 and deepest < -40.0, "closest %.1f m, %d contacts" % [deepest, hits])
+	# The clearance scales with the flown ship's hull (63 m sphere for the big hull, 15 m for the Starter)
+	_check("buildings are solid", hits > 0 and deepest < -0.5 * vol.hull_sphere_r, "closest %.1f m, %d contacts, hull sphere %.0f m" % [deepest, hits, vol.hull_sphere_r])
 
 
 func _start_hand_landing() -> void:
@@ -140,7 +144,36 @@ func _start_hand_landing() -> void:
 	ship.rotate_object_local(Vector3.RIGHT, deg_to_rad(12.0))
 	ship.gear = HeroShip.FlightGear.DOCKING
 	damage_start = _hp()
-	_key(KEY_S, true)
+
+
+## Fly the ship like a pilot would: strafe and thrust toward the pad, and only sink once it is over the pad.
+var _held: Dictionary = {}
+
+
+func _set_key(code: Key, down: bool) -> void:
+	if bool(_held.get(code, false)) != down:
+		_held[code] = down
+		_key(code, down)
+
+
+func _release_keys() -> void:
+	for code: Key in _held.keys():
+		_set_key(code, false)
+
+
+func _steer_to_pad() -> void:
+	var d: Vector3 = pg.pad.global_position - ship.global_position
+	var b := ship.global_transform.basis.orthonormalized()
+	var right := d.dot(b.x)
+	var up := d.dot(b.y)
+	var fwd := d.dot(-b.z)
+	var lateral := Vector2(right, fwd).length()
+	_set_key(KEY_D, right > 1.0)
+	_set_key(KEY_A, right < -1.0)
+	_set_key(KEY_W, fwd > 1.0)
+	_set_key(KEY_S, fwd < -1.0)
+	_set_key(KEY_C, lateral < 15.0 and up < -1.0)
+	_set_key(KEY_SPACE, up > 3.0)
 
 
 func _start_far_dock() -> void:

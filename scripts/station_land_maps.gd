@@ -227,7 +227,9 @@ func _find_water_distance() -> void:
 				continue  # a shorter way was found since
 			for nb in neighbours(idx):
 				var d := water_m[idx] + _distance(idx, nb)
-				if d < water_m[nb]:
+				# water_m holds 32-bit floats: without the margin a d that rounds up when stored keeps "beating"
+				# itself and the same vertex is queued again and again (this hung on some lands)
+				if d < water_m[nb] - 0.01:
 					water_m[nb] = d
 					var b := floori(d / DIST_STEP_M)
 					while buckets.size() <= b:

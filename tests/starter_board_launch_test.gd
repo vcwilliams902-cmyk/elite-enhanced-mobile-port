@@ -12,6 +12,13 @@ var fades_seen := 0
 
 
 func _initialize() -> void:
+	# This walks the promenade and the boarding ramp, which only exist while SpacePlayground.WALKABLE_INTERIORS is on
+	var consts: Dictionary = (load("res://scripts/space_playground.gd") as GDScript).get_script_constant_map()
+	if not bool(consts.get("WALKABLE_INTERIORS", true)):
+		print("SKIP: walkable interiors are off (SpacePlayground.WALKABLE_INTERIORS); docking opens the station menu")
+		print("SUMMARY: SKIPPED")
+		quit(0)
+		return
 	root.get_node("GameState").set("spawn_in_promenade", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
 	root.add_child(pg)
@@ -85,6 +92,9 @@ func _run() -> void:
 				shown += 1
 	_check("scanner shows contacts", shown > 0, "%d" % shown)
 	_check("holo panels have readouts", holo != null and holo.nav_page.rows.size() > 3 and holo.ship_page.rows.size() > 3)
+	_check("holoscreen forward viewer active while seated", holo != null and holo._screen != null and holo._screen.visible and holo._view_vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS and holo.nose_camera != null)
+	_check("nose camera positioned ahead of ship nose", holo != null and holo.nose_camera != null and (ship.global_transform.affine_inverse() * holo.nose_camera.global_position).z < -16.1)
+	_check("2D reticle yields to holoscreen reticle in cockpit", not pg._reticle.visible)
 
 	# Orbit camera
 	_tap(KEY_V)
@@ -94,6 +104,7 @@ func _run() -> void:
 	var up_off: float = (ship.chase_cam.global_position - ship.global_position).dot(ship.global_transform.basis.y)
 	_check("orbit camera above the deck while docked", up_off > 1.0, "%.1f m" % up_off)
 	_check("holograms off in the outside view", holo == null or not holo.want_on)
+	_check("2D reticle returns in chase view", pg._reticle.visible)
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_WHEEL_UP
 	mb.pressed = true
@@ -132,6 +143,28 @@ func _run() -> void:
 	_check("flew out of the station to open space", left, "region %d" % int(ship.region))
 	_check("stern ramp sealed before the ship rose off the pad", sealed_before_rise and alt_at_seal >= 0.0 and alt_at_seal < 1.0, "moved %.2f m when sealed" % alt_at_seal)
 	_check("stern shutter collider on in flight", ramp != null and not ramp._door_shape.disabled)
+
+	# Stand up in flight and get back into the pilot seat via [E] at helm and via [U]
+	_tap(KEY_V)
+	await _wait(60)
+	_check("holoscreen back on in flight cockpit view", holo != null and holo.power > 0.99 and holo._screen.visible)
+	_tap(KEY_U)
+	await _wait(10)
+	_check("standing up in flight engages interior walk", pg.walking_interior and not ship.pilot_active and pg.walk_player.cam.current)
+	_check("helm prompt active after standing up in flight", pg._nearest_interior_station() == "ship_helm")
+	_tap(KEY_E)
+	await _wait(10)
+	_check("pressing E at helm returns to pilot seat in flight", not pg.walking_interior and ship.pilot_active and ship.use_cockpit_cam and ship.cockpit_cam.current)
+	_check("stern shutter collider stays on after re-seating in flight", ramp != null and not ramp._door_shape.disabled)
+	_tap(KEY_U)
+	await _wait(5)
+	_tap(KEY_G)
+	await _wait(5)
+	_check("G toggles zero-G while walking in flight", pg.walking_interior and pg.walk_player.zero_g_active)
+	_tap(KEY_U)
+	await _wait(10)
+	_check("pressing U returns to pilot seat in flight", not pg.walking_interior and ship.pilot_active and ship.cockpit_cam.current and not pg.walk_player.zero_g_active)
+
 	_check("no fade at any point", fades_seen == 0, "%d" % fades_seen)
 	print("RESULT: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

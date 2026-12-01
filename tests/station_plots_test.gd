@@ -91,7 +91,7 @@ func _samples(p: Dictionary) -> Array:
 		for b in DENSE:
 			var ds := lerpf(-h, h, float(a) / float(DENSE - 1))
 			var dz := lerpf(-h, h, float(b) / float(DENSE - 1))
-			out.append({"u": float(p["u"]) + ds / R, "z": float(p["z"]) + dz})
+			out.append({"u": float(p["u"]) + atan2(ds, R - float(p["base_y"])), "z": float(p["z"]) + dz})
 	return out
 
 

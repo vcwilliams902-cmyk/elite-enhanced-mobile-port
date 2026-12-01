@@ -22,7 +22,18 @@ var prev_sp := Vector3.ZERO
 var prev_vel := Vector3.ZERO
 
 
+var skipped := false
+
+
 func _initialize() -> void:
+	# Boards through the ship interior and walks the stern ramp, which only exist while SpacePlayground.WALKABLE_INTERIORS is on
+	var consts: Dictionary = (load("res://scripts/space_playground.gd") as GDScript).get_script_constant_map()
+	if not bool(consts.get("WALKABLE_INTERIORS", true)):
+		print("SKIP: walkable interiors are off (SpacePlayground.WALKABLE_INTERIORS); docking opens the station menu")
+		print("SUMMARY: SKIPPED")
+		skipped = true
+		quit(0)
+		return
 	var gs := root.get_node("GameState")
 	gs.set("spawn_in_promenade", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
@@ -33,6 +44,8 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
+	if skipped:
+		return true
 	frame += 1
 	phase_frame += 1
 	match phase:

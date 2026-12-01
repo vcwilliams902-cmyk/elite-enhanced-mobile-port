@@ -24,13 +24,26 @@ var back_frac := 2.0
 var back_monotonic := true
 
 
+var skipped := false
+
+
 func _initialize() -> void:
+	# Rides the train on foot from the promenade, which only exists while SpacePlayground.WALKABLE_INTERIORS is on
+	var consts: Dictionary = (load("res://scripts/space_playground.gd") as GDScript).get_script_constant_map()
+	if not bool(consts.get("WALKABLE_INTERIORS", true)):
+		print("SKIP: walkable interiors are off (SpacePlayground.WALKABLE_INTERIORS); docking opens the station menu")
+		print("SUMMARY: SKIPPED")
+		skipped = true
+		quit(0)
+		return
 	root.get_node("GameState").set("spawn_in_promenade", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
 	root.add_child(pg)
 
 
 func _physics_process(_delta: float) -> bool:
+	if skipped:
+		return true
 	frame += 1
 	phase_frame += 1
 	if line == null:

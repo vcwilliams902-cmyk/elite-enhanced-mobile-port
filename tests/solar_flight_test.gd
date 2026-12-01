@@ -10,6 +10,8 @@ var failures := 0
 
 
 func _initialize() -> void:
+	# Full shields, so their recharge does not read as a change in "no damage" checks
+	root.get_node("GameState").set("shield_hp", int(root.get_node("GameState").get("shield_max")))
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
 	root.add_child(pg)
 	ship = pg.get_node("HeroShip") as HeroShip
@@ -34,11 +36,14 @@ func _run() -> void:
 	for n: String in ["SUN", "MERCURY", "VENUS", "MARS", "SATURN", "URANUS", "NEPTUNE"]:
 		pg._set_ship_logical_pos(Vector3(4800.0, 1900.0, 20800.0))
 		ship.linear_velocity = Vector3.ZERO
-		await _cruise_to(n, 200)
+		await _cruise_to(n, 260)  # Saturn from low orbit goes round Earth first: about 224 s at 1:10
 	pg._set_ship_logical_pos(Vector3(-9000.0, 4000.0, -3000.0))
 	ship.linear_velocity = Vector3.ZERO
 	await _cruise_to("MOON", 120)
-	_check("Moon fills the view", float(pg._solar.body("Moon")["dist"]) < 60000.0)
+	# At 1:10 the cruise stops at the Moon's stop distance (about 437 km from its centre, ~46 degrees across)
+	var moon: Dictionary = pg._solar.body("Moon")
+	_check("Moon fills the view", float(moon["dist"]) < SolarNav.stop_distance(float(moon["r"]), false) + SolarNav.ARRIVE_M + 1000.0,
+		"%.0f km" % (float(moon["dist"]) / 1000.0))
 	await _cruise_to("JUPITER", 240)
 	var j: Vector3 = pg._solar.body("Jupiter")["rel"]
 	await _wait(120)

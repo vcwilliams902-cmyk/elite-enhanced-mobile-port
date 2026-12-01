@@ -10,6 +10,7 @@ const SHIP_GLB := "res://assets/models/starter_ship.glb"
 const SHIP_META := "res://data/deckplans/starter_ship_meta.json"
 const RING_GLB := "res://assets/models/ships/modular/drive_twin_swept.glb"
 const V4_SHADER := preload("res://shaders/v4_vertex_lit.gdshader")
+const V4_TWOSIDED_SHADER := preload("res://shaders/v4_vertex_lit_twosided.gdshader")
 
 
 ## Attach the telescoping Alcubierre Warp Ring (drive_twin_swept.glb) onto a StarterShip instance.
@@ -47,6 +48,27 @@ static func _vec3(arr: Array) -> Vector3:
 	return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
 
 
+## Add missing ceiling and forward nose-corner colliders to a StarterShip instance so zero-G and walking stay sealed.
+static func add_starter_cabin_colliders(ship_root: Node3D) -> void:
+	if ship_root == null or ship_root.get_node_or_null("StarterCabinSealCol") != null:
+		return
+	var sb := StaticBody3D.new()
+	sb.name = "StarterCabinSealCol"
+	var boxes := [
+		[Vector3(0.0, 3.62, -0.5), Vector3(6.0, 0.25, 20.6)],
+		[Vector3(-2.48, 2.35, -10.2), Vector3(0.7, 2.6, 0.9)],
+		[Vector3(2.48, 2.35, -10.2), Vector3(0.7, 2.6, 0.9)],
+	]
+	for b in boxes:
+		var cs := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = b[1]
+		cs.shape = shape
+		cs.position = b[0]
+		sb.add_child(cs)
+	ship_root.add_child(sb)
+
+
 ## Apply the PS2/Dreamcast baked vertex-lighting shader to baked Lit meshes while preserving textures & Closest filtering.
 static func _apply_v4_vertex_lit(root: Node, target_mesh_substr: String, light_scale: float, shadow_floor: float = 0.14) -> void:
 	for child in root.find_children("*", "MeshInstance3D", true, false):
@@ -56,10 +78,11 @@ static func _apply_v4_vertex_lit(root: Node, target_mesh_substr: String, light_s
 		var mesh := mi.mesh
 		if mesh == null:
 			continue
+		var use_twosided := target_mesh_substr.contains("StarterShip_Interior")
 		for s in range(mesh.get_surface_count()):
 			var orig := mi.get_active_material(s)
 			var sm := ShaderMaterial.new()
-			sm.shader = V4_SHADER
+			sm.shader = V4_TWOSIDED_SHADER if use_twosided else V4_SHADER
 			sm.set_shader_parameter("light_scale", light_scale)
 			sm.set_shader_parameter("shadow_tint", Color(0.24, 0.30, 0.44))
 			sm.set_shader_parameter("shadow_floor", shadow_floor)
@@ -159,7 +182,9 @@ static func sync_cargo_crates(ship_root: Node3D, cargo_slots: Array) -> void:
 	for c in holder.get_children():
 		c.queue_free()
 
-	var total := GameState.total_cargo()
+	# Looked up at runtime, not by name: tests compile this script before the GameState autoload exists
+	var gs := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("GameState")
+	var total: int = int(gs.call("total_cargo")) if gs != null else 0
 	var crate_count := clampi(int(ceil(float(total) / 4.0)), 0, cargo_slots.size())
 	if crate_count == 0 and total > 0:
 		crate_count = 1
@@ -258,6 +283,7 @@ static func build(
 			ramp_shape.shape = ramp_box
 			ramp_body.add_child(ramp_shape)
 			parked_ship.add_child(ramp_body)
+			add_starter_cabin_colliders(parked_ship)
 			attach_alcubierre_rings(parked_ship, 1.0)
 			sync_cargo_crates(parked_ship, ship_meta.get("cargo_slots", []))
 

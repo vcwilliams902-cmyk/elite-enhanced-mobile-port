@@ -129,6 +129,7 @@ func _ready() -> void:
 			ship_visual_root.transform = Transform3D.IDENTITY
 			ship_visual_root.add_child(ship_model)
 			StarportPlazaHub._apply_v4_vertex_lit(ship_model, "StarterShip_Interior_Lit", 2.2, 0.16)
+			StarportPlazaHub.add_starter_cabin_colliders(ship_model)
 			StarportPlazaHub.attach_alcubierre_rings(ship_model, 1.0)
 			for d in ship_model.find_children("DoorLeaf_*", "Node3D", true, false):
 				var dn := d as Node3D
@@ -146,6 +147,7 @@ func _ready() -> void:
 			stern_ramp.setup(ship_model, false)
 			cockpit_holo = StarterCockpitHolo.new()
 			ship_model.add_child(cockpit_holo)
+			cockpit_holo.setup_viewscreen(self)
 			cockpit_base_pos = Vector3(0.0, 2.22, -7.15)
 			cockpit_cam.position = cockpit_base_pos
 			cockpit_cam.fov = 76.0
@@ -301,9 +303,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_F:
 			flight_assist = not flight_assist
-		KEY_M:
+		KEY_Z:  # X fires the phasers (CombatManager.wants_fire), M opens the galaxy map
 			mouse_aim_enabled = not mouse_aim_enabled
 			mouse_aim_vec = Vector2.ZERO
+			notice.emit("MOUSE AIM: ON" if mouse_aim_enabled else "MOUSE AIM: OFF")
 		KEY_1:
 			set_gear(FlightGear.DOCKING)
 		KEY_2:
@@ -321,8 +324,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_auto_dock()
 
 
+## Stations without a flyable interior dock and launch Elite style, through a fade instead of a flight. The host
+## sets these; each returns true when it has handled the request.
+var dock_request_override: Callable = Callable()
+var launch_override: Callable = Callable()
+
+
 ## Departing: L flies the rest of the way out. Otherwise L flies the approach and lands.
 func toggle_auto_dock() -> void:
+	if not departing and not docked and dock_request_override.is_valid() and bool(dock_request_override.call()):
+		return
 	if autopilot == AutopilotMode.LAUNCH or autopilot == AutopilotMode.APPROACH_DOCK:
 		autopilot = AutopilotMode.MANUAL
 	elif departing:
@@ -352,6 +363,8 @@ func set_gear(new_gear: FlightGear) -> void:
 ## Release the clamps and lift off the pad. With fly_out, the autopilot takes the ship all the way to open space.
 func undock(fly_out: bool = false) -> void:
 	if not docked:
+		return
+	if launch_override.is_valid() and bool(launch_override.call(fly_out)):
 		return
 	docked = false
 	departing = true
@@ -788,7 +801,7 @@ const DOCK_CAPTURE_SPEED := 2.0
 const DOCK_CAPTURE_TILT_DEG := 3.0
 ## Manual touchdown is more forgiving: the clamps pull the ship the rest of the way.
 const LAND_ALT_M := 2.0
-const LAND_LATERAL_M := 10.0
+const LAND_LATERAL_M := 30.0
 const LAND_SPEED := 9.0
 const LAND_TILT_DEG := 14.0
 ## Lift-off from the pad

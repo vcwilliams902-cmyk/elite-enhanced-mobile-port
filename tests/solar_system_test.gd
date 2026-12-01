@@ -99,13 +99,15 @@ func _initialize() -> void:
 			absf(ratio - 1.0) < 1e-3 and node.position.normalized().dot((e["rel"] as Vector3).normalized()) > 0.99999, "%.6f" % ratio)
 
 	# Supercruise trips, flown with the autopilot's own law
-	for trip: Array in [["Moon", 60.0], ["Mars", 120.0], ["Neptune", 150.0]]:
+	# Limits for Sol at 1:10 (2026-11-29): bodies and stop distances are ten times what they were
+	for trip: Array in [["Moon", 90.0], ["Mars", 150.0], ["Neptune", 220.0]]:
 		var r := _fly(here, trip[0])
 		_check("%s trip arrives in time without touching anything" % trip[0], r["arrived"] and r["t"] < float(trip[1]) and r["min_gap"] > 0.0,
 			"%.0f s, closest surface %.0f m, estimate %.0f s" % [r["t"], r["min_gap"], r["eta"]])
 	# The long way round: Earth between the ship and the target
 	var mars := SolarBodies.position(SolarBodies.find("Mars"), 0.0)
-	var behind := earth.plus(-mars.minus(earth).normalized() * 40000.0)
+	# Start in the station's orbit on the far side of Earth (40 km from the centre is inside Earth at 1:10)
+	var behind := earth.plus(-mars.minus(earth).normalized() * (SolarBodies.EARTH_R_M + OrbitFrame.ALTITUDE_M))
 	var round_trip := _fly(behind, "Mars")
 	_check("flies round Earth when it is in the way", round_trip["arrived"] and round_trip["min_gap"] > 1000.0,
 		"%.0f s, closest surface %.0f m" % [round_trip["t"], round_trip["min_gap"]])
@@ -180,4 +182,4 @@ func _check(label: String, ok: bool, detail: String = "") -> void:
 		print("  ok  ", label)
 	else:
 		failures += 1
-		print("  FAIL", label, " ", detail)
+		print("  FAIL  ", label, " ", detail)

@@ -469,6 +469,16 @@ static func build_system_intel(list: VBoxContainer) -> void:
 		law_lbl.text = "CUSTOMS (%s SCANS) — PROHIBITED: %s" % [String(d["scan_risk"]), ", ".join(illegal).to_upper()]
 	list.add_child(law_lbl)
 
+	# Routes out of here, with the danger of each destination (pirates by government)
+	var risk_parts: Array[String] = []
+	for nb in neighbors:
+		risk_parts.append("%s %s" % [StarSystems.system_label(String(nb)).to_upper(), SystemLore.pirate_risk_label(String(nb))])
+	if not risk_parts.is_empty():
+		var risk_lbl := SpaceUI.make_label(12, SpaceUI.COL_CORAL, true)
+		risk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		risk_lbl.text = "PIRATE RISK NEXT DOOR:  " + "  ·  ".join(risk_parts)
+		list.add_child(risk_lbl)
+
 	# Live News & Market Rumors
 	var news_hdr := SpaceUI.make_label(12, SpaceUI.COL_AMBER, true)
 	news_hdr.text = "\nSUBSPACE NEWSWIRE (DAY %d)" % day
@@ -521,3 +531,128 @@ static func _contract_progress_text(c: Dictionary) -> String:
 		var done := maxi(0, GameState.kills - int(c.get("kills_start", 0)))
 		return "READY!" if done >= need else "%d/%d KILLS" % [done, need]
 	return "ACTIVE"
+
+
+## Outfitter: buy hardpoints stocked at this system's tech level. on_changed runs after a purchase, so the host can
+## show the new part on its ship and rebuild the list.
+static func build_outfitter(list: VBoxContainer, on_changed: Callable) -> void:
+	for p in GameState.parts:
+		var min_tl := int(p.get("min_tech", 1))
+		var stocked := GameState.is_part_available_here(p)
+		var owned := bool(p["owned"])
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+
+		var tl_col := SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER
+		var tl_fg := SpaceUI.COL_INK if stocked else SpaceUI.COL_CORAL
+		var tl_badge := SpaceUI.make_badge("TL %d" % min_tl, tl_col, tl_fg, 10)
+		tl_badge.custom_minimum_size = Vector2(52, 0)
+		row.add_child(tl_badge)
+
+		var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT if stocked else SpaceUI.COL_TEXT_DIM)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "%s  (%d CR)" % [p["name"], p["cost"]]
+		row.add_child(lbl)
+
+		var btn := Button.new()
+		btn.text = "INSTALLED" if owned else (("REQ TL %d" % min_tl) if not stocked else "INSTALL")
+		btn.disabled = owned or (not stocked) or GameState.credits < int(p["cost"])
+		SpaceUI.style_button(btn, SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER)
+		btn.pressed.connect(func() -> void:
+			if bool(p["owned"]) or GameState.credits < int(p["cost"]):
+				return
+			GameState.credits -= int(p["cost"])
+			p["owned"] = true
+			if String(p["name"]).begins_with("Cargo"):
+				GameState.cargo_cap += 10
+			elif String(p["name"]).begins_with("Shield"):
+				GameState.shield_max += 40
+				GameState.shield_hp = GameState.shield_max
+			on_changed.call()
+		)
+		row.add_child(btn)
+		list.add_child(row)
+
+
+## Repair, recharge and refuel at station prices.
+static func build_services(list: VBoxContainer, on_changed: Callable) -> void:
+	var hull_cost := (GameState.hull_max - GameState.hull_hp) * 4
+	var hull_btn := Button.new()
+	hull_btn.text = "REPAIR HULL TO 100%%  (%d CR)" % hull_cost
+	hull_btn.disabled = GameState.hull_hp >= GameState.hull_max or GameState.credits < hull_cost
+	SpaceUI.style_button(hull_btn, SpaceUI.COL_CORAL)
+	hull_btn.pressed.connect(func() -> void:
+		GameState.credits -= hull_cost
+		GameState.hull_hp = GameState.hull_max
+		on_changed.call()
+	)
+	list.add_child(hull_btn)
+
+	var shield_cost := (GameState.shield_max - GameState.shield_hp) * 2
+	var shield_btn := Button.new()
+	shield_btn.text = "RECHARGE SHIELDS TO 100%%  (%d CR)" % shield_cost
+	shield_btn.disabled = GameState.shield_hp >= GameState.shield_max or GameState.credits < shield_cost
+	SpaceUI.style_button(shield_btn, SpaceUI.COL_CYAN)
+	shield_btn.pressed.connect(func() -> void:
+		GameState.credits -= shield_cost
+		GameState.shield_hp = GameState.shield_max
+		on_changed.call()
+	)
+	list.add_child(shield_btn)
+
+	var fuel_cost := (100 - GameState.fuel_pct) * 2
+	var fuel_btn := Button.new()
+	fuel_btn.text = "TOP OFF REACTION MASS TO 100%%  (%d CR)" % fuel_cost
+	fuel_btn.disabled = GameState.fuel_pct >= 100 or GameState.credits < fuel_cost
+	SpaceUI.style_button(fuel_btn, SpaceUI.COL_AMBER)
+	fuel_btn.pressed.connect(func() -> void:
+		GameState.credits -= fuel_cost
+		GameState.fuel_pct = 100
+		on_changed.call()
+	)
+	list.add_child(fuel_btn)
+
+
+## Pilot rank with progress to the next one, then the installed hardpoints.
+static func build_pilot_status(list: VBoxContainer) -> void:
+	var rp := GameState.rank_progress()
+	var rank_lbl := SpaceUI.make_label(22, SpaceUI.COL_AMBER_HI, true)
+	rank_lbl.text = "RANK: %s" % String(rp["rank"])
+	list.add_child(rank_lbl)
+
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 1.0
+	bar.value = float(rp["ratio"])
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = SpaceUI.COL_TRACK
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = SpaceUI.COL_AMBER
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fill)
+	list.add_child(bar)
+
+	var next_lbl := SpaceUI.make_label(14, SpaceUI.COL_TEXT, true)
+	if String(rp["next"]) == "":
+		next_lbl.text = "TOP OF THE LADDER"
+	else:
+		next_lbl.text = "NEXT: %s  —  %d MORE POINTS" % [String(rp["next"]), int(rp["need"]) - int(rp["score"])]
+	list.add_child(next_lbl)
+
+	var how := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, false)
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	how.text = "Points: 12 per kill · 10 per contract · 1 per 400 CR of trade profit.\nKills %d · Contracts %d · Trade profit %s CR" % [
+		GameState.kills, GameState.completed_contracts, SpaceUI.format_int(GameState.trade_profit_total)]
+	list.add_child(how)
+
+	var installed_names: Array[String] = []
+	for p in GameState.parts:
+		if bool(p["owned"]):
+			installed_names.append(String(p["name"]))
+	var upg_lbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
+	upg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	upg_lbl.text = "\nINSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else "Stock Coalition Corvette")
+	list.add_child(upg_lbl)

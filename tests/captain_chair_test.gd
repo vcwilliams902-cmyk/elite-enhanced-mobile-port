@@ -10,6 +10,13 @@ var failures := 0
 
 
 func _initialize() -> void:
+	# Walks the ship's bridge to the captain's chair, which only exists while SpacePlayground.WALKABLE_INTERIORS is on
+	var consts: Dictionary = (load("res://scripts/space_playground.gd") as GDScript).get_script_constant_map()
+	if not bool(consts.get("WALKABLE_INTERIORS", true)):
+		print("SKIP: walkable interiors are off (SpacePlayground.WALKABLE_INTERIORS); docking opens the station menu")
+		print("SUMMARY: SKIPPED")
+		quit(0)
+		return
 	root.get_node("GameState").set("spawn_in_ship", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
 	root.add_child(pg)

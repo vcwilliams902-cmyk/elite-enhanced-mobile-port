@@ -348,43 +348,10 @@ func _close_terminal() -> void:
 
 
 func _add_repair_buttons() -> void:
-	var hull_cost := (GameState.hull_max - GameState.hull_hp) * 4
-	var hull_btn := Button.new()
-	hull_btn.text = "REPAIR HULL TO 100%%  (%d CR)" % hull_cost
-	hull_btn.disabled = GameState.hull_hp >= GameState.hull_max or GameState.credits < hull_cost
-	SpaceUI.style_button(hull_btn, SpaceUI.COL_CORAL)
-	hull_btn.pressed.connect(func() -> void:
-		GameState.credits -= hull_cost
-		GameState.hull_hp = GameState.hull_max
+	TradeTerminalUI.build_services(_terminal_shell.content_box, func() -> void:
 		_sync_ship_systems()
 		_refresh_terminal()
 	)
-	_terminal_shell.content_box.add_child(hull_btn)
-
-	var shield_cost := (GameState.shield_max - GameState.shield_hp) * 2
-	var shield_btn := Button.new()
-	shield_btn.text = "RECHARGE SHIELDS TO 100%%  (%d CR)" % shield_cost
-	shield_btn.disabled = GameState.shield_hp >= GameState.shield_max or GameState.credits < shield_cost
-	SpaceUI.style_button(shield_btn, SpaceUI.COL_CYAN)
-	shield_btn.pressed.connect(func() -> void:
-		GameState.credits -= shield_cost
-		GameState.shield_hp = GameState.shield_max
-		_sync_ship_systems()
-		_refresh_terminal()
-	)
-	_terminal_shell.content_box.add_child(shield_btn)
-
-	var fuel_cost := (100 - GameState.fuel_pct) * 2
-	var fuel_btn := Button.new()
-	fuel_btn.text = "TOP OFF REACTION MASS TO 100%%  (%d CR)" % fuel_cost
-	fuel_btn.disabled = GameState.fuel_pct >= 100 or GameState.credits < fuel_cost
-	SpaceUI.style_button(fuel_btn, SpaceUI.COL_AMBER)
-	fuel_btn.pressed.connect(func() -> void:
-		GameState.credits -= fuel_cost
-		GameState.fuel_pct = 100
-		_refresh_terminal()
-	)
-	_terminal_shell.content_box.add_child(fuel_btn)
 
 
 func _add_dry_dock_button(list: VBoxContainer) -> void:
@@ -449,45 +416,11 @@ func _refresh_terminal() -> void:
 			var cur_tl := Economy.tech_level(GameState.current_system)
 			_terminal_shell.title_label.text = "COALITION SHIP OUTFITTER  //  TECH LEVEL %d" % cur_tl
 			_add_dry_dock_button(list)
-			for p in GameState.parts:
-				var min_tl := int(p.get("min_tech", 1))
-				var stocked := GameState.is_part_available_here(p)
-				var owned := bool(p["owned"])
-
-				var row := HBoxContainer.new()
-				row.add_theme_constant_override("separation", 8)
-
-				var tl_col := SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER
-				var tl_fg := SpaceUI.COL_INK if stocked else SpaceUI.COL_CORAL
-				var tl_badge := SpaceUI.make_badge("TL %d" % min_tl, tl_col, tl_fg, 10)
-				tl_badge.custom_minimum_size = Vector2(52, 0)
-				row.add_child(tl_badge)
-
-				var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT if stocked else SpaceUI.COL_TEXT_DIM)
-				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				lbl.text = "%s  (%d CR)" % [p["name"], p["cost"]]
-				row.add_child(lbl)
-
-				var btn := Button.new()
-				btn.text = "INSTALLED" if owned else (("REQ TL %d" % min_tl) if not stocked else "INSTALL")
-				btn.disabled = owned or (not stocked) or GameState.credits < int(p["cost"])
-				SpaceUI.style_button(btn, SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER)
-				btn.pressed.connect(func() -> void:
-					GameState.credits -= int(p["cost"])
-					p["owned"] = true
-					var ukey := String(p.get("upgrade_key", ""))
-					if not ukey.is_empty():
-						station.set_ship_upgrade_visible(ukey, true)
-					if String(p["name"]).begins_with("Cargo"):
-						GameState.cargo_cap += 10
-					elif String(p["name"]).begins_with("Shield"):
-						GameState.shield_max += 40
-						GameState.shield_hp = GameState.shield_max
-					_sync_ship_systems()
-					_refresh_terminal()
-				)
-				row.add_child(btn)
-				list.add_child(row)
+			# _sync_ship_systems shows every owned hardpoint on the parked ship
+			TradeTerminalUI.build_outfitter(list, func() -> void:
+				_sync_ship_systems()
+				_refresh_terminal()
+			)
 
 		"repair":
 			_terminal_shell.set_theme_accent(SpaceUI.COL_CORAL, "SVC-04")
@@ -502,18 +435,22 @@ func _refresh_terminal() -> void:
 			info.text = "Available flight & engineering crew for your Starter Corvette.\nHired crew populate your Bridge and Living Lounge bunks."
 			list.add_child(info)
 			for c_name in ["Lt. Hana Sato (Nav / Helm)", "Chief Mara Vance (Engineering)", "Ens. Kaelen Ryn (Tactical)"]:
+				var already_hired: bool = c_name in GameState.hired_crew
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override("separation", 8)
-				var clbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT)
+				var clbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI if already_hired else SpaceUI.COL_TEXT)
 				clbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				clbl.text = "%s  —  500 CR Signing Bonus" % c_name
+				clbl.text = "%s  —  %s" % [c_name, "ABOARD" if already_hired else "500 CR Signing Bonus"]
 				row.add_child(clbl)
 				var hbtn := Button.new()
-				hbtn.text = "HIRE"
-				hbtn.disabled = GameState.credits < 500
-				SpaceUI.style_button(hbtn, SpaceUI.COL_GREEN)
+				hbtn.text = "HIRED" if already_hired else "HIRE"
+				hbtn.disabled = already_hired or GameState.credits < 500
+				SpaceUI.style_button(hbtn, SpaceUI.COL_CYAN if already_hired else SpaceUI.COL_GREEN)
 				hbtn.pressed.connect(func() -> void:
+					if c_name in GameState.hired_crew or GameState.credits < 500:
+						return
 					GameState.credits -= 500
+					GameState.hired_crew.append(c_name)
 					_refresh_terminal()
 				)
 				row.add_child(hbtn)

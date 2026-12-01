@@ -126,11 +126,17 @@ func spawn_saucer(offset_ship: Vector3, seed_value: int = 0, archetype_id: Strin
 
 
 ## The ship's arrival gate stands behind it. Something is waiting a little way ahead.
-func spawn_arrival_patrol() -> void:
+func spawn_arrival_patrol(count: int = 1) -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0
-	var arch := ShipArchetypes.pick_hostile_for_system(GameState.current_system)
-	var s := spawn_saucer(Vector3(side * 500.0, 150.0, -ARRIVAL_PATROL_M), 0, arch)
-	host.call("_show_toast", "HOSTILE %s AHEAD — [R] LOCK · [X] PHASERS · [G] COMBAT ASSIST" % s.label, 5.0, "warn")
+	var first: Saucer = null
+	for i in maxi(1, count):
+		var arch := ShipArchetypes.pick_hostile_for_system(GameState.current_system)
+		# Spread a group out across the lane ahead, alternating sides
+		var s := spawn_saucer(Vector3(side * (500.0 + 280.0 * i) * (1.0 if i % 2 == 0 else -1.0), 150.0 + 90.0 * i, -ARRIVAL_PATROL_M - 300.0 * i), 0, arch)
+		if first == null:
+			first = s
+	var what := first.label if count <= 1 else "%d HOSTILES" % count
+	host.call("_show_toast", "%s AHEAD — [R] LOCK · [X] PHASERS · [G] COMBAT ASSIST" % what, 5.0, "warn")
 
 
 func clear() -> void:

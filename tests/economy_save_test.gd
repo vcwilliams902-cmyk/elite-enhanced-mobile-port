@@ -117,10 +117,8 @@ func _save() -> void:
 	_check("market day", gs.market_day == 12)
 	_check("part owned", bool(gs.parts[0]["owned"]) and not bool(gs.parts[1]["owned"]))
 	_check("job accepted", bool(gs.missions[1]["accepted"]))
-	var f: Dictionary = gs.pending_flight
-	_check("flight kept", not f.is_empty() and String(f["system"]) == "Wolf 359" and int(f["wp"]) == 2)
-	_check("position kept", SaveGame.unpack_vec(f["pos"]).is_equal_approx(Vector3(1.0e9, -2.0e8, 3.5e7)))
-	_check("heading kept", SaveGame.unpack_basis(f["basis"]).x.is_equal_approx(Basis.looking_at(Vector3(1, 0, 0), Vector3.UP).x))
+	# Elite rules: a save made in flight (older saves) opens docked at that system's station, not out in space
+	_check("in-flight save opens docked", gs.pending_flight.is_empty() and gs.spawn_in_promenade and gs.ship_location_mode == "DOCKED_STATION")
 	var docked := SaveGame.snapshot(gs)
 	_check("docked save has no flight", bool(docked["docked"]) and (docked["flight"] as Dictionary).is_empty())
 	SaveGame.apply(gs, JSON.parse_string(JSON.stringify(docked)))

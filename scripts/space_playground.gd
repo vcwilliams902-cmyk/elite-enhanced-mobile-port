@@ -44,6 +44,10 @@ const ARRIVE_SPEED := 120.0   # m/s, coasting out of the far gate
 ## Who the player is right now: flying the ship, walking the promenade (same sector), or walking the ship.
 enum Zone { FLIGHT, PROMENADE, SHIP }
 
+## Off: docking opens the station menu (Elite style) and the promenade is not walked. The walking code is all still
+## here; set this back to true to bring the on-foot station and boarding ramp back.
+const WALKABLE_INTERIORS := false
+
 @onready var ship: HeroShip = $HeroShip
 @onready var sector_root: Node3D = $SectorRoot
 @onready var station_ext: OrbitalStationExterior = $SectorRoot/OrbitalStationExterior
@@ -58,6 +62,7 @@ var logical_ship_pos: Vector3 = Vector3.ZERO
 var waypoints: Array[Dictionary] = []
 var active_wp_idx: int = 0
 var walking_interior: bool = false
+var _last_ship_walk_xf: Transform3D = Transform3D.IDENTITY
 var _zone_kind: int = Zone.FLIGHT
 var _zones: Dictionary = {}       # Zone -> zone root (Node3D), built on first visit
 var _zone_envs: Dictionary = {}   # Zone -> the Environment that zone was authored with
@@ -80,6 +85,7 @@ var spin_lock: float = 0.0  # 0 = stars hold still, 1 = the habitat holds still
 var _bridge: BridgeStation   # the captain's chair, holo screen and scanner
 var _landing_hud: LandingHud
 var _windows: ShipWindows   # live view out of the interior's windows
+var _living_window: StarterLivingWindow   # the Starter's living-room portholes, seen while walking its interior
 var _sector_angle: float = 0.0
 var combat: CombatManager = null
 var asteroid_field: AsteroidField = null
@@ -101,6 +107,12 @@ var _jumping: bool = false
 var _ship_sol := Vec3D.new()         # the ship's place in the Sol frame
 var _sol_to_world := Basis.IDENTITY
 var _saved_docked: bool = false        # for noticing the moment the ship docks
+var _pause_open: bool = false
+var _pause_layer: CanvasLayer = null
+var _station_menu: StationMenu = null
+var _pause_resume_btn: Button = null
+var _pause_quit_btn: Button = null
+var _pause_quit_armed := false
 var _far: bool = false               # _ship_sol leads and the sector follows it, instead of the other way round
 var _sector_s: float = 1.0           # how much nearer and smaller the station is drawn (1 unless it is far off)
 var _sun_dir := Vector3.UP           # world, ship to Sun
@@ -125,6 +137,8 @@ var _lbl_sector: Label
 var _lbl_dist_pill: Label
 var _lbl_creds: Label
 var _lbl_cargo: Label
+var _lbl_rank: Label
+var _bar_rank: ProgressBar
 var _lbl_route: Label
 var _badge_panel: PanelContainer
 var _badge_label: Label
@@ -150,9 +164,12 @@ var _log_shell: SpaceUI.TerminalShell
 
 
 func _ready() -> void:
+	GameInput.ensure_actions()
 	_space_env = world_env.environment
 	_live_env = _space_env.duplicate() as Environment
 	world_env.environment = _live_env
+	if ship != null and ship.cockpit_holo != null:
+		ship.cockpit_holo.setup_viewscreen(ship, _live_env)
 	_sun_up = sun.global_transform.basis.y
 	_space_sun_energy = sun.light_energy
 	# The Sun is a body out in the system, so the sky only has its glow
@@ -188,6 +205,12 @@ func _ready() -> void:
 
 	ship.station = station_ext
 	ship.dock_target = pad
+	ship.dock_request_override = _request_classic_dock
+	ship.launch_override = _classic_launch
+	if ship.is_starter_ship:
+		# The Starter measures about 34.5 m across, 30 m nose to tail and 16 m tall, with its origin on its belly,
+		# so its hull has no ring below the origin and it can settle on the pad.
+		station_ext.flight_volume.set_ship_hull(-16.0, 14.0, 17.0, 10.0, 0.0, 0.0, 15.0)
 	ship.view_changed.connect(_refresh_view)
 	ship.notice.connect(func(text: String) -> void: _show_toast(text, 4.0))
 
@@ -204,7 +227,9 @@ func _ready() -> void:
 		GameState.spawn_in_ship = false
 		GameState.spawn_in_promenade = false
 		_begin_docked()
-		_perform_transition("ship" if to_ship else "promenade", 2)
+		if WALKABLE_INTERIORS:
+			_perform_transition("ship" if to_ship else "promenade", 2)
+		# Otherwise stay in the cockpit: the first docked frame opens the station menu
 	elif not GameState.pending_flight.is_empty():
 		_restore_flight()
 	elif GameState.resume_space_coords:
@@ -279,6 +304,13 @@ func _set_ship_logical_pos(pos: Vector3) -> void:
 
 ## Docked on its berth, in the cockpit. The ship stays on the berth until the pilot lifts off.
 func _begin_docked() -> void:
+	_far = false
+	_sector_s = 1.0
+	sector_root.visible = true
+	sector_root.scale = Vector3.ONE
+	if pad == null or not is_instance_valid(pad) or not pad.is_inside_tree():
+		pad = habitat.pad_marker if (habitat != null and habitat.pad_marker != null) else (station_ext.berth_markers.get("A-1", null) as Marker3D)
+		ship.dock_target = pad
 	ship.docked = true
 	ship.undock_t = -1.0
 	ship.departing = false
@@ -307,7 +339,105 @@ func _exit_to_promenade() -> void:
 	if not ship.docked:
 		_show_toast("NOT DOCKED — SETTLE ON BERTH A-1 TO DISEMBARK ([L] AUTO-DOCK)", 3.5)
 		return
+	if not WALKABLE_INTERIORS:
+		_open_station_menu()
+		return
 	_begin_transition("promenade", 0)
+
+
+## Station services while docked: market, contracts, outfitter, repairs, pilot rank, and Launch.
+func _open_station_menu() -> void:
+	if not ship.docked:
+		return
+	if _station_menu == null:
+		_station_menu = StationMenu.new()
+		_station_menu.name = "StationMenu"
+		add_child(_station_menu)
+		_station_menu.host_sync = func() -> void:
+			if ship.ship_refs is Dictionary and not (ship.ship_refs as Dictionary).is_empty():
+				HeroShipBuilder.sync_from_game_state(ship.ship_refs)
+			_autosave()  # every deal at the station is kept, as Continue opens here
+		_station_menu.launch_requested.connect(_launch_from_station_menu)
+		_station_menu.quit_to_menu_requested.connect(_quit_to_main_menu)
+		_station_menu.closed.connect(func() -> void: ship.pilot_active = not walking_interior and not _pause_open)
+	if _station_menu.is_open:
+		return
+	ship.pilot_active = false
+	_station_menu.open()
+
+
+func _launch_from_station_menu() -> void:
+	_station_menu.close()
+	ship.pilot_active = true
+	_autosave()
+	ship.undock(true)  # the autopilot flies the ship all the way out, like Elite's Launch
+
+
+func station_menu_open() -> bool:
+	return _station_menu != null and _station_menu.is_open
+
+
+## Classic Elite docking for stations whose interior is not built yet (Coriolis, Ring, Outpost): the O'Neill hall and
+## pad are only real inside the O'Neill drum, so elsewhere a docking request close in fades straight into the
+## station menu, and Launch fades back out to open space just off the station.
+const CLASSIC_DOCK_RANGE_M := 25000.0
+const CLASSIC_LAUNCH_POS := Vector3(0.0, 0.0, 21500.0)  # off the station's nose, in station coordinates
+
+
+func _uses_classic_dock() -> bool:
+	return _has_station and station_ext != null and station_ext.archetype != "ONEILL"
+
+
+func _request_classic_dock() -> bool:
+	if not _uses_classic_dock():
+		return false
+	var dist := station_ext.to_station(ship.global_position).length()
+	if dist > CLASSIC_DOCK_RANGE_M:
+		_show_toast("DOCKING REQUEST DENIED — CLOSE TO WITHIN %d KM OF %s ([N] TARGET · [O] CRUISE)" % [
+			int(CLASSIC_DOCK_RANGE_M / 1000.0), GameState.station_name.to_upper()], 4.0, "warn")
+		return true
+	ship.pilot_active = false
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	_show_toast("DOCKING GRANTED — %s" % GameState.station_name.to_upper(), 2.5, "chime")
+	var started := SceneFade.fade_then(get_tree(), func() -> void:
+		_begin_docked()
+		_refresh_view())
+	if not started:
+		ship.pilot_active = true
+	return true
+
+
+func _classic_launch(_fly_out: bool) -> bool:
+	if not _uses_classic_dock():
+		return false
+	if _station_menu != null and _station_menu.is_open:
+		_station_menu.close()
+	ship.pilot_active = false
+	SceneFade.fade_then(get_tree(), func() -> void:
+		ship.docked = false
+		ship.departing = false
+		ship.undock_t = -1.0
+		ship.autopilot = HeroShip.AutopilotMode.MANUAL
+		ship.gear = HeroShip.FlightGear.IMPULSE
+		ship.angular_vel_local = Vector3.ZERO
+		_set_ship_logical_pos(CLASSIC_LAUNCH_POS)
+		ship.global_transform.basis = Basis.looking_at(Vector3.BACK, Vector3.UP)  # nose pointing away from the station
+		ship.linear_velocity = Vector3.BACK * 60.0
+		ship.use_cockpit_cam = true
+		ship.pilot_active = true
+		GameState.ship_location_mode = "IN_SPACE"
+		if habitat != null and habitat.gangway != null:
+			habitat.gangway.set_extended(false, true)
+		_update_region(0.0, true)
+		_refresh_view()
+		_show_toast("LAUNCHED FROM %s — [L] REQUEST DOCKING" % GameState.station_name.to_upper(), 4.0, "chime"))
+	return true
+
+
+## Back to the title screen. Docked, the game is saved first; in flight nothing is, so Continue opens at the last dock.
+func _quit_to_main_menu() -> void:
+	_autosave()
+	SceneFade.change_scene(get_tree(), "res://scenes/MainMenu.tscn")
 
 
 ## Zone switching -----------------------------------------------------------------------------------
@@ -483,10 +613,13 @@ func _stand_up() -> void:
 	if ship.is_starter_ship:
 		if _zone_busy:
 			return
-		if ship.docked:
-			_begin_transition("promenade", 1)
+		if ship.docked and not walking_interior:
+			if WALKABLE_INTERIORS:
+				_begin_transition("promenade", 1)
+			else:
+				_open_station_menu()
 		else:
-			_set_walk_mode(true)
+			_set_walk_mode(not walking_interior)
 		return
 	if _zone_busy or _bridge == null or _bridge.is_gliding():
 		return
@@ -531,7 +664,7 @@ func _enter_zone(kind: int, arg: Variant) -> void:
 	walk_player.visible = true
 	walk_collider.disabled = false
 	walk_player.set_physics_process(true)
-	zone.call("enter_zone", arg)
+	zone.call("enter_zone", bool(arg) if kind == Zone.PROMENADE else arg)
 
 
 ## Build the ship's rooms on first use. Their own environment, player and post layer are replaced by this scene's.
@@ -608,7 +741,14 @@ func _set_ship_hull_collision(enabled: bool) -> void:
 	if ship == null:
 		return
 	for cs in ship.find_children("*", "CollisionShape3D", true, false):
+		if ship.stern_ramp != null and cs == ship.stern_ramp._door_shape:
+			continue
 		(cs as CollisionShape3D).disabled = not enabled
+	if ship.stern_ramp != null:
+		if not enabled and _zone_kind == Zone.PROMENADE:
+			ship.stern_ramp._door_shape.disabled = true
+		else:
+			ship.stern_ramp._apply()
 
 
 ## Flying and walking the promenade share the sector. Walking the ship keeps it running too, because its windows
@@ -841,10 +981,14 @@ func _flight_snapshot() -> Dictionary:
 	}
 
 
+## Elite rules: only a docked ship is saved. A jump, a quit or a crash in flight writes nothing, so the next game
+## opens at the last dock.
 func _autosave() -> void:
-	if DisplayServer.get_name() == "headless":
-		return  # test runs must not leave a save for the next real game
-	SaveGame.save_game(GameState, _flight_snapshot())
+	if DisplayServer.get_name() == "headless" and SaveGame.base_dir == "user://":
+		return  # test runs must not leave a save for the next real game (unless pointed at a scratch folder)
+	if ship == null or not ship.docked:
+		return
+	SaveGame.save_game(GameState)
 
 
 func _notification(what: int) -> void:
@@ -1021,6 +1165,8 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 			habitat.rebuild_interior(want_style, GameState.station_name)
 			station_ext.flight_volume.heightmap = habitat.heightmap
 			station_ext.flight_volume.set_city_boxes(habitat.city_boxes)
+			pad = habitat.pad_marker if habitat.pad_marker != null else (station_ext.berth_markers.get("A-1", null) as Marker3D)
+			ship.dock_target = pad
 		StationInteriorStyler.apply(station_ext.spinning_drum, habitat, current_station_theme)
 	else:
 		current_station_theme = {}
@@ -1063,8 +1209,10 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 		extra = " — [B] TARGETS · [M] GALAXY MAP"
 	_show_toast("%s%s" % [where, extra], 5.5, "chime")
 	if not restoring:
-		if dest != StarSystems.HOME:
-			combat.spawn_arrival_patrol()
+		# Pirates by government: anarchies are rarely quiet, democracies usually are
+		var hostiles := SystemLore.arrival_hostiles(dest, randf(), randf())
+		if hostiles > 0:
+			combat.spawn_arrival_patrol(hostiles)
 		_autosave()
 
 
@@ -1608,6 +1756,22 @@ func _build_flight_hud() -> void:
 	_lbl_cargo = SpaceUI.make_label(12, SpaceUI.COL_TEXT, true)
 	stats_row.add_child(_lbl_cargo)
 	stats_col.add_child(stats_row)
+	# The long goal, always in view: rank, the next rank and how close it is
+	_lbl_rank = SpaceUI.make_label(11, SpaceUI.COL_AMBER, true)
+	stats_col.add_child(_lbl_rank)
+	_bar_rank = ProgressBar.new()
+	_bar_rank.min_value = 0.0
+	_bar_rank.max_value = 1.0
+	_bar_rank.show_percentage = false
+	_bar_rank.custom_minimum_size = Vector2(0, 4)
+	_bar_rank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rank_bg := StyleBoxFlat.new()
+	rank_bg.bg_color = SpaceUI.COL_TRACK
+	var rank_fill := StyleBoxFlat.new()
+	rank_fill.bg_color = SpaceUI.COL_AMBER
+	_bar_rank.add_theme_stylebox_override("background", rank_bg)
+	_bar_rank.add_theme_stylebox_override("fill", rank_fill)
+	stats_col.add_child(_bar_rank)
 	_lbl_route = SpaceUI.make_label(10, SpaceUI.COL_TEXT_DIM, true)
 	stats_col.add_child(_lbl_route)
 	stats_card.add_content(stats_col)
@@ -1868,7 +2032,20 @@ func _show_toast(msg: String, duration: float = 3.5, sound: String = "chime") ->
 	_toast_timer = duration
 
 
+## The Starter's living-room portholes exist once the Starter is flown, and show while the player walks its interior.
+func _update_living_window() -> void:
+	if ship == null or not ship.is_starter_ship or ship.ship_model == null:
+		return
+	if _living_window == null:
+		_living_window = StarterLivingWindow.new()
+		_living_window.name = "StarterLivingWindow"
+		add_child(_living_window)
+		_living_window.setup(ship.ship_model, _live_env, ship.cockpit_cam.far)
+	_living_window.set_active(walking_interior, walk_player.cam)
+
+
 func _set_walk_mode(enabled: bool) -> void:
+	var was_walking := walking_interior
 	walking_interior = enabled
 	ship.pilot_active = not enabled
 	walk_player.visible = enabled
@@ -1879,6 +2056,7 @@ func _set_walk_mode(enabled: bool) -> void:
 	if enabled:
 		if ship.is_starter_ship:
 			_set_ship_hull_collision(true)
+		_last_ship_walk_xf = ship.ship_visual_root.global_transform
 		walk_player.custom_up_node = ship.ship_visual_root
 		walk_player.zero_g_active = false
 		walk_player.ladder_count = 0
@@ -1899,6 +2077,8 @@ func _set_walk_mode(enabled: bool) -> void:
 		walk_player.ladder_count = 0
 		walk_player.cam.current = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if was_walking:
+			ship.use_cockpit_cam = true
 		ship.update_cameras()
 
 
@@ -1976,6 +2156,126 @@ func _close_galaxy_map() -> void:
 	Sfx.ui("select")
 
 
+func _toggle_pause_menu(open: bool) -> void:
+	_pause_open = open
+	if open and _pause_layer == null:
+		_pause_layer = CanvasLayer.new()
+		_pause_layer.name = "PauseOverlay"
+		_pause_layer.layer = 96
+		add_child(_pause_layer)
+		var bg := ColorRect.new()
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.color = Color(0.02, 0.03, 0.06, 0.72)
+		_pause_layer.add_child(bg)
+		var cc := CenterContainer.new()
+		cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.add_child(cc)
+		var shell := SpaceUI.TerminalShell.new()
+		shell.set_theme_accent(SpaceUI.COL_CYAN, "SYS-00")
+		shell.title_label.text = "FLIGHT DECK // PAUSE & CONTROLS"
+		cc.add_child(shell)
+		var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT)
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.text = (
+			"FLIGHT:  [W/S] Throttle  ·  [A/D] Strafe  ·  [Space/C] Up/Down  ·  [Q/E] Roll  ·  [Arrows] Pitch/Yaw\n"
+			+ "         [Z] Toggle Mouse Aim  ·  [1/2/3] Gear  ·  [L] Auto-Launch / Dock\n"
+			+ "         [O] Cruise  ·  [J] Jump  ·  [M] Galaxy Map  ·  [K] System Map\n"
+			+ "         [N/T] Target  ·  [R] Lock Hostile  ·  [X / Left Mouse] Fire  ·  [G] Combat Assist  ·  [V] Camera\n\n"
+			+ "DOCKED:  [E / Y] Station Services  ·  [L] Auto-Launch\n"
+			+ "ON FOOT: [U] Walk Ship / Resume Helm  ·  [G] Zero-G  ·  [E] Interact"
+		)
+		shell.content_box.add_child(lbl)
+		_pause_resume_btn = Button.new()
+		_pause_resume_btn.text = "RESUME [B / ESC]"
+		SpaceUI.style_button(_pause_resume_btn, SpaceUI.COL_GREEN, true)
+		_pause_resume_btn.pressed.connect(func() -> void: _toggle_pause_menu(false))
+		shell.footer_box.add_child(_pause_resume_btn)
+		_pause_quit_btn = Button.new()
+		SpaceUI.style_button(_pause_quit_btn, SpaceUI.COL_SILVER)
+		_pause_quit_btn.pressed.connect(func() -> void:
+			if ship.docked or _pause_quit_armed:
+				_toggle_pause_menu(false)
+				_quit_to_main_menu()
+			else:
+				# In flight nothing is saved: the second press confirms losing what happened since the last dock
+				_pause_quit_armed = true
+				_pause_quit_btn.text = "PRESS AGAIN: LOSE PROGRESS SINCE LAST DOCK"
+				SpaceUI.style_button(_pause_quit_btn, SpaceUI.COL_RED, true)
+		)
+		shell.footer_box.add_child(_pause_quit_btn)
+		var dock_btn := Button.new()
+		dock_btn.text = "EMERGENCY TOW TO STATION"
+		SpaceUI.style_button(dock_btn, SpaceUI.COL_AMBER)
+		dock_btn.pressed.connect(func() -> void:
+			_toggle_pause_menu(false)
+			if not ship.docked:
+				_begin_docked()
+				_refresh_view()
+		)
+		shell.footer_box.add_child(dock_btn)
+	if _pause_layer != null:
+		_pause_layer.visible = open
+	if open:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		ship.pilot_active = false
+		_pause_quit_armed = false
+		_pause_quit_btn.text = "SAVE + QUIT TO MAIN MENU" if ship.docked else "QUIT TO MAIN MENU"
+		SpaceUI.style_button(_pause_quit_btn, SpaceUI.COL_SILVER)
+		_pause_resume_btn.grab_focus()
+	else:
+		ship.pilot_active = not walking_interior
+	Sfx.ui("select")
+
+
+## Elite rules: losing the ship is losing everything since the last dock. A short wreck screen, then the game picks
+## up from the Continue save (or a new commander if there is none).
+const DESTROYED_HOLD_S := 3.5
+var ship_destroyed := false
+
+
+func _handle_hull_destroyed() -> void:
+	if ship_destroyed:
+		return
+	ship_destroyed = true
+	ship.pilot_active = false
+	ship.linear_velocity = Vector3.ZERO
+	ship.visible = false
+	if walking_interior:
+		_set_walk_mode(false)
+	Sfx.play("impact", 0.0, 0.6)
+	var last := SaveGame.slot_info(0)
+	var layer := CanvasLayer.new()
+	layer.name = "ShipDestroyed"
+	layer.layer = 98
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.16, 0.02, 0.03, 0.82)
+	layer.add_child(bg)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.add_child(cc)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	cc.add_child(col)
+	var title := SpaceUI.make_label(48, SpaceUI.COL_RED, true)
+	title.text = "SHIP DESTROYED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var sub := SpaceUI.make_label(16, SpaceUI.COL_TEXT, true)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.text = ("RESUMING FROM YOUR LAST DOCK: %s" % String(last["station"]).to_upper()) if bool(last["exists"]) else "STARTING A NEW COMMANDER"
+	col.add_child(sub)
+	get_tree().create_timer(DESTROYED_HOLD_S).timeout.connect(_resume_from_last_dock)
+
+
+func _resume_from_last_dock() -> void:
+	GameState.reset_new_game()
+	if not SaveGame.load_slot(GameState, 0):
+		GameState.spawn_docked_in_hangar = true
+	SceneFade.change_scene(get_tree(), "res://scenes/SpacePlayground.tscn")
+
+
 func _on_galaxy_route_targeted(next_hop: String) -> void:
 	if _target_gate_to(next_hop):
 		_show_toast("ROUTE LOCKED: GATE %s — PRESS [O] TO CRUISE" % StarSystems.system_label(next_hop).to_upper(), 4.0, "select")
@@ -2002,6 +2302,21 @@ func _on_system_body_targeted(target_kind: String, target_name: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if station_menu_open():
+		return  # the station menu takes its own input
+	if _pause_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed(GameInput.PAUSE)):
+		_toggle_pause_menu(false)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(GameInput.PAUSE) and _zone_kind == Zone.FLIGHT and not _galaxy_map_open and not _ship_log_open:
+		_toggle_pause_menu(true)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(GameInput.STATION_MENU) and ship.docked and _zone_kind == Zone.FLIGHT \
+			and not walking_interior and not _pause_open and not _galaxy_map_open and not _ship_log_open:
+		_open_station_menu()
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if _galaxy_map_open:
@@ -2019,6 +2334,33 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _ship_log_open:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_E:
 			_close_ship_log()
+		return
+	if _pause_open:
+		if event.keycode == KEY_ESCAPE:
+			_toggle_pause_menu(false)
+			get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_ESCAPE:
+		_toggle_pause_menu(true)
+		get_viewport().set_input_as_handled()
+		return
+
+	if walking_interior:
+		match event.keycode:
+			KEY_U:
+				_set_walk_mode(false)
+			KEY_E:
+				var near := _nearest_interior_station()
+				if near == "ship_helm":
+					_set_walk_mode(false)
+				elif near == "ship_log":
+					_open_ship_log()
+			KEY_G:
+				walk_player.set_zero_g(not walk_player.zero_g_active)
+				_show_toast("ZERO-G %s" % ("ENGAGED" if walk_player.zero_g_active else "DISENGAGED"), 2.0)
+			KEY_F3:
+				if ps2_post != null:
+					ps2_post.cycle_preset()
 		return
 
 	match event.keycode:
@@ -2061,6 +2403,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _zone_kind == Zone.FLIGHT and not ship.docked and GameState.hull_hp <= 0:
+		_handle_hull_destroyed()
+		return
 	if ship.docked and not _saved_docked:
 		_autosave()
 		var ready := GameState.ready_contracts_here()
@@ -2068,13 +2413,24 @@ func _physics_process(delta: float) -> void:
 			_show_toast("%d CONTRACT(S) READY TO TURN IN AT LOUNGE BBS!" % ready.size(), 5.0, "chime")
 		elif not current_station_theme.is_empty():
 			_show_toast(String(current_station_theme.get("welcome", "")), 5.5, "chime")
+		if not WALKABLE_INTERIORS and _zone_kind == Zone.FLIGHT and not walking_interior:
+			_open_station_menu()
 	_saved_docked = ship.docked
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)
+	_update_living_window()
 
 	if _zone_kind == Zone.SHIP:
 		# The autopilot may have landed or left while the crew is on foot
 		GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
+	if walking_interior and ship != null and ship.ship_visual_root != null:
+		var cur_xf := ship.ship_visual_root.global_transform
+		if not cur_xf.is_equal_approx(_last_ship_walk_xf):
+			var rel_pos := _last_ship_walk_xf.affine_inverse() * walk_player.global_position
+			var rot_delta := cur_xf.basis.orthonormalized() * _last_ship_walk_xf.basis.orthonormalized().inverse()
+			walk_player.global_position = cur_xf * rel_pos
+			walk_player.velocity = rot_delta * walk_player.velocity
+			_last_ship_walk_xf = cur_xf
 
 	# 1. Origin-centered universe translation around HeroShip at (0,0,0)
 	_step_orbit(delta)
@@ -2082,7 +2438,11 @@ func _physics_process(delta: float) -> void:
 		# The clamps draw the ship onto its marker, then everything holds still
 		var err := pad.global_position
 		if err.length() > 0.004:
+			var sector_before := sector_root.position
 			sector_root.position -= err * (clampf(delta * 5.0, 0.0, 1.0) if err.length() > 0.02 else 1.0)
+			# The walker lives in world space, not in the sector: carry it along with the station it stands in
+			if walk_player != null:
+				walk_player.global_position += sector_root.position - sector_before
 		station_ext.spin_enabled = false
 	else:
 		station_ext.spin_enabled = true
@@ -2221,6 +2581,12 @@ func _update_flight_hud() -> void:
 		_lbl_dist_pill.text = "%.2f LY" % StarSystems.distance_ly(_stars, String(_solar.system["name"]), StarSystems.HOME)
 	_lbl_creds.text = "%s CR" % SpaceUI.format_int(GameState.credits)
 	_lbl_cargo.text = "CARGO %d/%dT" % [GameState.total_cargo(), GameState.cargo_cap]
+	var rp := GameState.rank_progress()
+	if String(rp["next"]) == "":
+		_lbl_rank.text = "RANK %s" % String(rp["rank"])
+	else:
+		_lbl_rank.text = "RANK %s  ›  %s IN %d PTS" % [String(rp["rank"]), String(rp["next"]), int(rp["need"]) - int(rp["score"])]
+	_bar_rank.value = float(rp["ratio"])
 	var next_hop := GameState.next_route_hop()
 	if next_hop != "":
 		var rem_hops := GameState.plotted_route.size() - 1
@@ -2280,8 +2646,13 @@ func _update_flight_hud() -> void:
 	_radar.set_data(station_rel, station_axis_rel, 32800.0, 4200.0, dock_rel, radar_wps, radar_idx, 28000.0)
 
 	# Bottom-Left Controls Bar
-	if ship.docked:
-		_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE DISEMBARK · U STAND UP · F3 VIDEO"
+	if walking_interior:
+		_lbl_controls.text = "WASD WALK · SHIFT SPRINT · G ZERO-G · CLICK LOOK\nE HELM / LOG · U RESUME FLIGHT · M GALAXY · ESC MOUSE"
+	elif ship.docked:
+		if WALKABLE_INTERIORS:
+			_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE DISEMBARK · U STAND UP · F3 VIDEO"
+		else:
+			_lbl_controls.text = "E / Y STATION SERVICES · L AUTO-LAUNCH · W LIFT OFF\nV VIEW · ALT LOOK · F3 VIDEO"
 	else:
 		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · B PLANETS/GATES · O CRUISE · L DOCK\nV VIEW · ALT LOOK · U STAND UP"
 
@@ -2312,10 +2683,11 @@ func _update_flight_hud() -> void:
 	if walking_interior:
 		_reticle.visible = false
 	else:
-		# From the chair the reticle overlays the live bridge window view
-		var active_cam := _windows.outside_camera() if ship.chair_frame else ship.chase_cam
-		_reticle.visible = true
-		_reticle.set_flight_data(
+		var use_holo_reticle := holo != null and holo.want_on and holo.power > 0.001 and holo.reticle != null and holo.nose_camera != null
+		var marks: SpaceUI.FlightReticleOverlay = holo.reticle if use_holo_reticle else _reticle
+		var active_cam: Camera3D = holo.nose_camera if use_holo_reticle else (_windows.outside_camera() if ship.chair_frame else ship.chase_cam)
+		_reticle.visible = not use_holo_reticle
+		marks.set_flight_data(
 			active_cam,
 			ship.linear_velocity,
 			ship.mouse_aim_enabled or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
@@ -2353,8 +2725,12 @@ func _update_flight_hud() -> void:
 		_show_prompt("1", "DOCKING GEAR FOR LANDING ASSIST")
 	elif ship.near_pad():
 		_show_prompt("S", "EASE DOWN ONTO THE BERTH")
+	elif _uses_classic_dock() and station_ext.to_station(ship.global_position).length() <= CLASSIC_DOCK_RANGE_M:
+		_show_prompt("L", "REQUEST DOCKING — %s" % GameState.station_name.to_upper())
+	elif _uses_classic_dock():
+		_prompt_card.visible = false
 	elif ship.region != StationFlightVolume.Region.SPACE or dock_dist <= 30000.0:
-		_show_prompt("L", "AUTO-DOCK (BERTH A-1)")
+		_show_prompt("L", "AUTO-DOCK — %s" % GameState.station_name.to_upper())
 	else:
 		_prompt_card.visible = false
 

@@ -11,6 +11,8 @@ const GOVERNMENTS := {
 		"short": "DEMOCRACY",
 		"tech_mod": 2,
 		"scan_risk": "HIGH",
+		"pirate_risk": 0.15,   # chance hostiles wait at the arrival gate
+		"pirate_max": 1,
 		"illegal": ["Narcotics", "Battle Weapons"],
 		"desc": "Chartered Terran civic governance with strict customs patrols and reliable orbital infrastructure.",
 	},
@@ -19,6 +21,8 @@ const GOVERNMENTS := {
 		"short": "TECHNOCRACY",
 		"tech_mod": 3,
 		"scan_risk": "HIGH",
+		"pirate_risk": 0.2,   # chance hostiles wait at the arrival gate
+		"pirate_max": 1,
 		"illegal": ["Narcotics", "Battle Weapons"],
 		"desc": "Research-led starport council prioritizing high-tech manufacturing, data archives, and xenobiology.",
 	},
@@ -27,6 +31,8 @@ const GOVERNMENTS := {
 		"short": "CORPORATE",
 		"tech_mod": 1,
 		"scan_risk": "MEDIUM",
+		"pirate_risk": 0.35,   # chance hostiles wait at the arrival gate
+		"pirate_max": 2,
 		"illegal": ["Narcotics"],
 		"desc": "Megacorp-administered commercial hub with 24/7 exchanges, low docking tariffs, and private lane security.",
 	},
@@ -35,6 +41,8 @@ const GOVERNMENTS := {
 		"short": "CLAN HOLD",
 		"tech_mod": -1,
 		"scan_risk": "LOW",
+		"pirate_risk": 0.6,   # chance hostiles wait at the arrival gate
+		"pirate_max": 2,
 		"illegal": ["Narcotics"],
 		"desc": "Hard-edged border domain governed by mining and mercenary houses; heavy armament is openly traded.",
 	},
@@ -43,6 +51,8 @@ const GOVERNMENTS := {
 		"short": "FREEPORT",
 		"tech_mod": -2,
 		"scan_risk": "NONE",
+		"pirate_risk": 0.85,   # chance hostiles wait at the arrival gate
+		"pirate_max": 3,
 		"illegal": [],
 		"desc": "Unregulated outer-rim haven where customs transponders stay off and every cargo manifest has a buyer.",
 	},
@@ -174,6 +184,35 @@ static func government_info(system: String, p_faction: String = "", p_security: 
 	var d: Dictionary = GOVERNMENTS.get(gid, GOVERNMENTS["CORPORATE_CHARTER"]).duplicate(true)
 	d["id"] = gid
 	return d
+
+
+## Elite's rule of thumb: the looser the government, the likelier pirates. Sol is home space and always quiet.
+static func pirate_risk(system: String) -> float:
+	if system == StarSystems.HOME:
+		return 0.0
+	return float(government_info(system).get("pirate_risk", 0.35))
+
+
+static func pirate_risk_label(system: String) -> String:
+	var r := pirate_risk(system)
+	if r <= 0.0:
+		return "NONE"
+	if r < 0.25:
+		return "LOW"
+	if r < 0.5:
+		return "MEDIUM"
+	if r < 0.75:
+		return "HIGH"
+	return "EXTREME"
+
+
+## How many hostiles wait at the arrival gate, from two rolls in 0..1: the first decides whether any do, the second
+## how many (up to the government's pirate_max).
+static func arrival_hostiles(system: String, roll_any: float, roll_count: float) -> int:
+	if roll_any >= pirate_risk(system):
+		return 0
+	var most := maxi(1, int(government_info(system).get("pirate_max", 1)))
+	return 1 + mini(most - 1, int(roll_count * float(most)))
 
 
 ## Elite-style legible Tech Level (1..15) derived from economy + government + deterministic offset.

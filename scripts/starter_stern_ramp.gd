@@ -98,16 +98,16 @@ func _process(delta: float) -> void:
 	progress = move_toward(progress, target, delta / CYCLE_S)
 	if not _was_moving:
 		_was_moving = true
-		Sfx.play("release", -14.0, 0.8)
+		_sfx("release", -14.0, 0.8)
 	# A thunk where the ramp seats into its slot and where the shutter meets the sill
 	if (before < P_SLIDE) != (progress < P_SLIDE) or (before < P_SHUTTER) != (progress < P_SHUTTER):
-		Sfx.play("clamp", -10.0, 0.9)
+		_sfx("clamp", -10.0, 0.9)
 	_apply()
 	var now_sealed := is_sealed()
 	if now_sealed != _was_sealed:
 		_was_sealed = now_sealed
 		if now_sealed:
-			Sfx.play("clamp", -6.0, 0.7)
+			_sfx("clamp", -6.0, 0.7)
 		sealed_changed.emit(now_sealed)
 
 
@@ -320,6 +320,13 @@ func _build_seal_strips() -> void:
 			mi.position = s[0]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
+
+
+## Sfx is looked up at runtime, not by name: tests compile this script before the Sfx autoload exists.
+func _sfx(sound: String, volume_db: float, pitch: float) -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.call("play", sound, volume_db, pitch)
 
 
 static func _tex(path: String) -> Texture2D:

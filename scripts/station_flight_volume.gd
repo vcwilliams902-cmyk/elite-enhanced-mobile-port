@@ -28,16 +28,27 @@ const HULL_SPHERE_R := 63.0
 var heightmap: StationHeightmap  # the same one the terrain mesh was drawn from
 var pad_pos := Vector3.ZERO  # drum coordinates
 var _hull: Array[Vector3] = []
+var hull_sphere_r := HULL_SPHERE_R          # building clearance around each city probe point
+var _city_probe := Vector3(0.0, 0.0, -27.0)  # second city probe, toward the nose
 var _city: Array[PackedFloat32Array] = []   # u0, u1, z0, z1, top height
 var _city_grid: Dictionary = {}             # Vector2i cell -> PackedInt32Array
 const CELL_M := 128.0
 
 
 func _init() -> void:
-	_hull = [NOSE, TAIL]
+	set_ship_hull(NOSE.z, TAIL.z, RING_R, RING_RY, RING_RY, RING_Z, HULL_SPHERE_R)
+
+
+## Size the collision hull to the ship being flown. The ring is an ellipse with separate up and down radii, so a
+## ship whose origin sits on its belly (the Starter) can touch the pad instead of hovering on a big ship's ring.
+func set_ship_hull(nose_z: float, tail_z: float, ring_r: float, ring_up: float, ring_down: float, ring_z: float, sphere_r: float) -> void:
+	_hull = [Vector3(0.0, 0.0, nose_z), Vector3(0.0, 0.0, tail_z)]
 	for i in 8:
 		var a := TAU * float(i) / 8.0
-		_hull.append(Vector3(cos(a) * RING_R, sin(a) * RING_RY, RING_Z))
+		var s := sin(a)
+		_hull.append(Vector3(cos(a) * ring_r, s * (ring_up if s >= 0.0 else ring_down), ring_z))
+	hull_sphere_r = sphere_r
+	_city_probe = Vector3(0.0, 0.0, nose_z * 0.35)
 
 
 ## Building footprints recorded while the city was generated.
@@ -256,7 +267,7 @@ func _resolve_interior(p: Vector3, basis: Basis, drum_angle: float, out: Diction
 			deep_n = -_radial(q)
 	_contact(out, deep_n, deepest)
 
-	for c: Vector3 in [p, p + basis * Vector3(0.0, 0.0, -27.0)]:
+	for c: Vector3 in [p, p + basis * _city_probe]:
 		_resolve_city(c, drum_angle, out)
 
 
@@ -282,7 +293,7 @@ func _resolve_city(c: Vector3, drum_angle: float, out: Dictionary) -> void:
 					continue
 				seen[idx] = true
 				var b := _city[idx]
-				if h > b[4] + HULL_SPHERE_R:
+				if h > b[4] + hull_sphere_r:
 					continue
 				var um := 0.5 * (b[0] + b[1])
 				var off_s := wrapf(u - um, -PI, PI) * r
@@ -293,7 +304,7 @@ func _resolve_city(c: Vector3, drum_angle: float, out: Dictionary) -> void:
 					minf(h, b[4]))
 				var d := Vector3(off_s, c.z, h) - near
 				var dist := d.length()
-				if dist >= HULL_SPHERE_R:
+				if dist >= hull_sphere_r:
 					continue
 				if dist < 0.01:
 					# Centre is inside the walls: leave by the nearest side, or over the roof
@@ -303,11 +314,11 @@ func _resolve_city(c: Vector3, drum_angle: float, out: Dictionary) -> void:
 					var gap_z := (b[3] - c.z) if sz > 0.0 else (c.z - b[2])
 					var gap_h := b[4] - h
 					if gap_h <= minf(gap_s, gap_z):
-						_contact(out, up, gap_h + HULL_SPHERE_R)
+						_contact(out, up, gap_h + hull_sphere_r)
 					elif gap_s <= gap_z:
-						_contact(out, tangent * ss, gap_s + HULL_SPHERE_R)
+						_contact(out, tangent * ss, gap_s + hull_sphere_r)
 					else:
-						_contact(out, Vector3.BACK * sz, gap_z + HULL_SPHERE_R)
+						_contact(out, Vector3.BACK * sz, gap_z + hull_sphere_r)
 					continue
 				d /= dist
-				_contact(out, (tangent * d.x + Vector3.BACK * d.y + up * d.z).normalized(), HULL_SPHERE_R - dist)
+				_contact(out, (tangent * d.x + Vector3.BACK * d.y + up * d.z).normalized(), hull_sphere_r - dist)

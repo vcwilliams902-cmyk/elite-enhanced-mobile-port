@@ -182,11 +182,14 @@ static func _measure(hm: StationHeightmap, u: float, z: float) -> Dictionary:
 	var hi := -INF
 	var lo := INF
 	var h := PLOT_M * 0.5
+	# The flat lot sits above the floor radius, so its edges are further round the ring than ds / R:
+	# sample where they really are, or the ground under the edges is missed and corners end up underground
+	var g0 := hm.height_at(u, z)
 	for a in SAMPLES:
 		for b in SAMPLES:
 			var ds := lerpf(-h, h, float(a) / float(SAMPLES - 1))
 			var dz := lerpf(-h, h, float(b) / float(SAMPLES - 1))
-			var su := u + ds / R
+			var su := u + atan2(ds, R - g0)
 			var sz := z + dz
 			if hm.water_at(su, sz) >= 0.0:
 				return {"reject": "wet"}

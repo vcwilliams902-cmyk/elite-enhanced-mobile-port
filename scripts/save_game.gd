@@ -1,21 +1,78 @@
 class_name SaveGame
 extends RefCounted
 
-## One save file in the user's data folder. It holds what the player owns and where the ship is. Where the ship
-## is comes in two kinds: docked (the game opens on foot in the promenade) or in flight (the ship is put back at
-## its place in the system, heading the way it was). Written when you dock and when you arrive from a jump.
+## Saves in the user's data folder, Elite rules: the game is only ever saved while docked, and a save always opens
+## docked at the station it was made at. Quitting or crashing in flight saves nothing, so Continue puts you back at
+## your last dock and whatever happened since is lost.
+##
+## Slot 0 is the dock autosave (Continue), written every time you dock and after every deal at the station.
+## Slots 1..SLOT_COUNT are commander saves the pilot writes from the station menu.
 
 const PATH := "user://savegame.json"
+const SLOT_COUNT := 3
 const VERSION := 1
 
 
 static func exists() -> bool:
-	return FileAccess.file_exists(PATH)
+	return FileAccess.file_exists(slot_path(0))
+
+
+## Folder every slot lives in. Tests point this at a scratch folder so they never touch a player's saves.
+static var base_dir := "user://"
+
+
+static func slot_path(slot: int) -> String:
+	return base_dir.path_join("savegame.json" if slot <= 0 else "commander_%d.json" % slot)
+
+
+static func slot_exists(slot: int) -> bool:
+	return FileAccess.file_exists(slot_path(slot))
+
+
+static func save_slot(gs: Node, slot: int) -> bool:
+	return _write(slot_path(slot), snapshot(gs))
+
+
+static func load_slot(gs: Node, slot: int) -> bool:
+	var d := _read(slot_path(slot))
+	return not d.is_empty() and apply(gs, d)
+
+
+## What the load screen shows for a slot: {exists, station, system, credits, rank, saved_at}.
+static func slot_info(slot: int) -> Dictionary:
+	var d := _read(slot_path(slot))
+	if d.is_empty() or int(d.get("version", 0)) != VERSION:
+		return {"exists": false}
+	return {
+		"exists": true,
+		"station": String(d.get("station_name", "")),
+		"system": String(d.get("system", "")),
+		"credits": int(d.get("credits", 0)),
+		"rank": String(d.get("rank", "")),
+		"saved_at": String(d.get("saved_at", "")),
+	}
+
+
+static func _read(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+static func _write(path: String, d: Dictionary) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_error("save: cannot write %s" % path)
+		return false
+	f.store_string(JSON.stringify(d, "\t"))
+	return true
 
 
 static func delete() -> void:
 	if exists():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(slot_path(0)))
 
 
 ## Everything to keep, as plain data. flight is the ship's place in space, or empty when docked.
@@ -51,6 +108,9 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"trade_profit_total": gs.trade_profit_total,
 		"faction_rep": gs.faction_rep.duplicate(),
 		"market_bought_today": gs.market_bought_today.duplicate(),
+		"hired_crew": gs.hired_crew.duplicate(),
+		"rank": String(gs.call("pilot_rank")),
+		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"docked": flight.is_empty(),
 		"flight": flight,
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
@@ -118,29 +178,25 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 	if mbt is Dictionary:
 		for mk: String in (mbt as Dictionary).keys():
 			gs.market_bought_today[mk] = int((mbt as Dictionary)[mk])
-	var flight: Dictionary = d.get("flight", {})
-	if bool(d.get("docked", true)) or flight.is_empty():
-		# Docked: open on foot in the promenade at whichever station the ship docked at.
-		var meta := GalaxyNetwork.system_info(gs.current_system)
-		if gs.current_system != StarSystems.HOME and not bool(meta.get("inhabited", false)):
-			gs.current_system = StarSystems.HOME
-			gs.station_name = "Pacifica Station"
-		gs.pending_flight = {}
-		gs.spawn_in_promenade = true
-		gs.ship_location_mode = "DOCKED_STATION"
-	else:
-		gs.pending_flight = flight
-		gs.ship_location_mode = "IN_SPACE"
+	var crew: Variant = d.get("hired_crew", [])
+	gs.hired_crew.clear()
+	if crew is Array:
+		for c in (crew as Array):
+			gs.hired_crew.append(String(c))
+	# Elite rules: every save opens docked at its system's station. Older saves made in flight carry a "flight"
+	# entry; it is ignored, so they resume at the station of the system they were made in.
+	var meta := GalaxyNetwork.system_info(gs.current_system)
+	if gs.current_system != StarSystems.HOME and not bool(meta.get("inhabited", false)):
+		gs.current_system = StarSystems.HOME
+		gs.station_name = "Pacifica Station"
+	gs.pending_flight = {}
+	gs.spawn_in_promenade = true
+	gs.ship_location_mode = "DOCKED_STATION"
 	return true
 
 
 static func save_game(gs: Node, flight: Dictionary = {}) -> bool:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f == null:
-		push_error("save: cannot write %s" % PATH)
-		return false
-	f.store_string(JSON.stringify(snapshot(gs, flight), "\t"))
-	return true
+	return _write(slot_path(0), snapshot(gs, flight))
 
 
 ## Writes only the ship blueprint into the save, keeping everything else in it as it was (the block builder has no
@@ -148,28 +204,28 @@ static func save_game(gs: Node, flight: Dictionary = {}) -> bool:
 static func update_ship_blueprint(gs: Node) -> bool:
 	if not exists():
 		return save_game(gs)
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(slot_path(0), FileAccess.READ)
 	var parsed: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
 	f = null
 	if not parsed is Dictionary:
 		return save_game(gs)
 	var d: Dictionary = parsed
 	d["ship_blueprint"] = gs.ship_blueprint.duplicate(true)
-	var w := FileAccess.open(PATH, FileAccess.WRITE)
+	var w := FileAccess.open(slot_path(0), FileAccess.WRITE)
 	if w == null:
-		push_error("save: cannot write %s" % PATH)
+		push_error("save: cannot write %s" % slot_path(0))
 		return false
 	w.store_string(JSON.stringify(d, "\t"))
 	return true
 
 
 static func load_game(gs: Node) -> bool:
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(slot_path(0), FileAccess.READ)
 	if f == null:
 		return false
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	if not parsed is Dictionary:
-		push_warning("save: %s is not readable, starting fresh" % PATH)
+		push_warning("save: %s is not readable, starting fresh" % slot_path(0))
 		return false
 	return apply(gs, parsed)
 
