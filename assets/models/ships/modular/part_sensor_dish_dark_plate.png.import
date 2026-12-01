@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkg27jgugfmn"
-path="res://.godot/imported/part_sensor_dish_dark_plate.png-bb742a599cc9cbbd0d1b05f9ef15f584.ctex"
+path.s3tc="res://.godot/imported/part_sensor_dish_dark_plate.png-bb742a599cc9cbbd0d1b05f9ef15f584.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "06a750fe1bf3f827095478b8b38e2430"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/part_sensor_dish_dark_plate.png"
-dest_files=["res://.godot/imported/part_sensor_dish_dark_plate.png-bb742a599cc9cbbd0d1b05f9ef15f584.ctex"]
+dest_files=["res://.godot/imported/part_sensor_dish_dark_plate.png-bb742a599cc9cbbd0d1b05f9ef15f584.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxk1p38s3f8k4"
-path="res://.godot/imported/Circular_Brick_23-256x256.png-5637d4039f50d9377a027d5ea9e7216c.ctex"
+path.s3tc="res://.godot/imported/Circular_Brick_23-256x256.png-5637d4039f50d9377a027d5ea9e7216c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/SBS Textures/SBS - Circular Texture Pack - 256x256/256x256/Circular/Brick/Circular_Brick_23-256x256.png"
-dest_files=["res://.godot/imported/Circular_Brick_23-256x256.png-5637d4039f50d9377a027d5ea9e7216c.ctex"]
+dest_files=["res://.godot/imported/Circular_Brick_23-256x256.png-5637d4039f50d9377a027d5ea9e7216c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

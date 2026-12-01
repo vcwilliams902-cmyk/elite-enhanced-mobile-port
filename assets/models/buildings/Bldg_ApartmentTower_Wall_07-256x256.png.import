@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceo3tqabw70ct"
-path="res://.godot/imported/Bldg_ApartmentTower_Wall_07-256x256.png-d9c64e0b3262ea8d81478b3566662a4c.ctex"
+path.s3tc="res://.godot/imported/Bldg_ApartmentTower_Wall_07-256x256.png-d9c64e0b3262ea8d81478b3566662a4c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "518514d71f373a7937d4c0ef12d9fe69"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_ApartmentTower_Wall_07-256x256.png"
-dest_files=["res://.godot/imported/Bldg_ApartmentTower_Wall_07-256x256.png-d9c64e0b3262ea8d81478b3566662a4c.ctex"]
+dest_files=["res://.godot/imported/Bldg_ApartmentTower_Wall_07-256x256.png-d9c64e0b3262ea8d81478b3566662a4c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

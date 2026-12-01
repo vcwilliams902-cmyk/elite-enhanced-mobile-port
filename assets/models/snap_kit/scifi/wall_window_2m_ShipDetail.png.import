@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://catprcwuxuab2"
-path="res://.godot/imported/wall_window_2m_ShipDetail.png-63a7d00c6b86b529f70e0119685f221b.ctex"
+path.s3tc="res://.godot/imported/wall_window_2m_ShipDetail.png-63a7d00c6b86b529f70e0119685f221b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f0e375750583c0c0901563a07b3abb6a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/snap_kit/scifi/wall_window_2m_ShipDetail.png"
-dest_files=["res://.godot/imported/wall_window_2m_ShipDetail.png-63a7d00c6b86b529f70e0119685f221b.ctex"]
+dest_files=["res://.godot/imported/wall_window_2m_ShipDetail.png-63a7d00c6b86b529f70e0119685f221b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

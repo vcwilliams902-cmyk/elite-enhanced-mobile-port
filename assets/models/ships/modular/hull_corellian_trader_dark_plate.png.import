@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ynyefgif2sm"
-path="res://.godot/imported/hull_corellian_trader_dark_plate.png-ba294f404b0447212f09f5bf46a44413.ctex"
+path.s3tc="res://.godot/imported/hull_corellian_trader_dark_plate.png-ba294f404b0447212f09f5bf46a44413.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "06a750fe1bf3f827095478b8b38e2430"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_corellian_trader_dark_plate.png"
-dest_files=["res://.godot/imported/hull_corellian_trader_dark_plate.png-ba294f404b0447212f09f5bf46a44413.ctex"]
+dest_files=["res://.godot/imported/hull_corellian_trader_dark_plate.png-ba294f404b0447212f09f5bf46a44413.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

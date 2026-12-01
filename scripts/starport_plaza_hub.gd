@@ -7,6 +7,8 @@ extends RefCounted
 const PLAZA_GLB := "res://assets/models/starport_plaza.glb"
 const PLAZA_META := "res://data/deckplans/starport_plaza_meta.json"
 const SHIP_GLB := "res://assets/models/starter_ship.glb"
+const STARTER_SHIP_FILE := "res://ships/beowulf.ship"
+const ShipHullMesherRef := preload("res://scripts/ship/ship_hull_mesher.gd")
 const SHIP_META := "res://data/deckplans/starter_ship_meta.json"
 const RING_GLB := "res://assets/models/ships/modular/drive_twin_swept.glb"
 const V4_SHADER := preload("res://shaders/v4_vertex_lit.gdshader")
@@ -245,47 +247,21 @@ static func build(
 	var pad_info: Dictionary = plaza_meta.get("ship_pad", {})
 	var pad_pos := _vec3(pad_info.get("pos", [-24.5, 0.08, 1.5]))
 	var parked_ship: Node3D = null
-	if ResourceLoader.exists(SHIP_GLB):
-		var ship_scene := load(SHIP_GLB) as PackedScene
-		if ship_scene != null:
-			parked_ship = ship_scene.instantiate() as Node3D
-			parked_ship.name = "ParkedStarterShip"
-			parked_ship.position = pad_pos
-			parked_ship.rotation.y = PI * 0.5  # -Z nose -> -X (west), +Z stern ramp -> +X (east onto walkway!)
-			root.add_child(parked_ship)
-			var slscale: float = float(ship_meta.get("light_scale", 5.5))
-			_apply_v4_vertex_lit(parked_ship, "StarterShip_Interior_Lit", minf(slscale, 2.2), 0.16)
-			# Slide interior pocket doors open while docked so the shotgun-shack walk is 100% seamless!
-			for d in parked_ship.find_children("DoorLeaf_*", "Node3D", true, false):
-				var dn := d as Node3D
-				var shift := -1.05 if dn.name.ends_with("_L") else 1.05
-				dn.position.x += shift
-			# Replace the GLB boarding ramp collider (whose bottom lip sits 16 cm above the plaza floor,
-			# taller than the player capsule's 12.3 cm walkable step height) with a flush 12.7-deg ramp.
-			for rc in parked_ship.find_children("*BoardingRamp*", "Node", true, false):
-				if rc is CollisionObject3D:
-					(rc as CollisionObject3D).collision_layer = 0
-					(rc as CollisionObject3D).collision_mask = 0
-					rc.queue_free()
-				elif rc is CollisionShape3D:
-					(rc as CollisionShape3D).disabled = true
-			var ramp_body := StaticBody3D.new()
-			ramp_body.name = "FlushBoardingRampCol"
-			var ramp_angle := atan2(1.13, 5.0)
-			var ramp_len := sqrt(5.0 * 5.0 + 1.13 * 1.13)
-			var ramp_thick := 0.24
-			var ramp_basis := Basis(Vector3.RIGHT, ramp_angle)
-			var ramp_top_center := Vector3(0.0, (-0.08 + 1.05) * 0.5, (14.5 + 9.5) * 0.5)
-			ramp_body.transform = Transform3D(ramp_basis, ramp_top_center - ramp_basis.y * (ramp_thick * 0.5))
-			var ramp_shape := CollisionShape3D.new()
-			var ramp_box := BoxShape3D.new()
-			ramp_box.size = Vector3(3.4, ramp_thick, ramp_len)
-			ramp_shape.shape = ramp_box
-			ramp_body.add_child(ramp_shape)
-			parked_ship.add_child(ramp_body)
-			add_starter_cabin_colliders(parked_ship)
-			attach_alcubierre_rings(parked_ship, 1.0)
-			sync_cargo_crates(parked_ship, ship_meta.get("cargo_slots", []))
+	var pad_lift_y := 0.85
+	if FileAccess.file_exists(STARTER_SHIP_FILE):
+		var ship_res := ShipFile.load_path(STARTER_SHIP_FILE)
+		if (ship_res["errors"] as Array).is_empty():
+			parked_ship = ShipHullMesherRef.build_ship_node(ship_res["hull"], {
+				"fold_t": 1.0,
+				"include_interior": true,
+				"add_boarding_ramp": true,
+				"ramp_drop_m": pad_lift_y,
+			})
+	if parked_ship != null:
+		parked_ship.name = "ParkedStarterShip"
+		parked_ship.position = pad_pos + Vector3(0.0, pad_lift_y, 0.0)
+		parked_ship.rotation.y = PI * 0.5  # -Z nose -> -X (west), +Z stern -> +X (east onto walkway)
+		root.add_child(parked_ship)
 
 	# 4. Build interactive station list (in hull_pivot local coordinates = anchor_xform * plaza_local)
 	var id_map := {

@@ -1,0 +1,105 @@
+{
+  "format": "2kspace.ship",
+  "version": 1,
+  "meta": {
+    "id": "beowulf",
+    "name": "Beowulf-class Free Trader",
+    "role": "Free trader",
+    "designer": "",
+    "description": "Two-deck 200-ton free trader fitted with an Alcubierre warp ring.",
+    "created": "2026-11-30T00:00:00Z",
+    "modified": "2026-11-30T00:00:00Z"
+  },
+  "grid": {
+    "cell_m": 1.5,
+    "deck_height_m": 3.0,
+    "length_cells": 22,
+    "beam_cells": 11
+  },
+  "hull": {
+    "style": "streamlined",
+    "padding_cells": 0.6,
+    "bow_taper": 0.72,
+    "stern_taper": 0.16,
+    "drive": "warp_ring",
+    "paint": {
+      "primary": "#D4D2CC",
+      "secondary": "#2E3540",
+      "accent": "#A8322E"
+    }
+  },
+  "decks": [
+    {
+      "level": 0,
+      "name": "Cargo & Engineering",
+      "rows": [
+        "....FFFFFF............",
+        "EEEPFFFFFFCCC.........",
+        "EEERJJJJLLCCCAACC.....",
+        "EEEcJJJJLLCCCCCCCCFF..",
+        "...cJJJJCCCCCCCCCCFFO.",
+        "...ccccccTCC^CCCCCFFO.",
+        "...cJJJJCCCCCCCCCCFFO.",
+        "EEEcJJJJLLCCCCCCCCFF..",
+        "EEERJJJJLLCCCAACC.....",
+        "EEEPFFFFFFCCC.........",
+        "....FFFFFF............"
+      ],
+      "doors": [
+        { "x": 2, "y": 3, "dir": "e" },
+        { "x": 2, "y": 7, "dir": "e" },
+        { "x": 3, "y": 2, "dir": "s" },
+        { "x": 3, "y": 7, "dir": "s" },
+        { "x": 4, "y": 4, "dir": "s" },
+        { "x": 4, "y": 5, "dir": "s" },
+        { "x": 8, "y": 3, "dir": "s" },
+        { "x": 8, "y": 4, "dir": "s" },
+        { "x": 8, "y": 6, "dir": "s" },
+        { "x": 11, "y": 5, "dir": "e" },
+        { "x": 13, "y": 2, "dir": "s" },
+        { "x": 13, "y": 7, "dir": "s" }
+      ],
+      "labels": [
+        { "x": 1, "y": 2, "text": "M-Drive" },
+        { "x": 5, "y": 3, "text": "Jump Drive" },
+        { "x": 13, "y": 5, "text": "Cargo Hold" },
+        { "x": 13, "y": 2, "text": "Port Airlock" }
+      ]
+    },
+    {
+      "level": 1,
+      "name": "Bridge & Cabins",
+      "rows": [
+        "......................",
+        "......................",
+        "......................",
+        "......QQQQGGSS........",
+        "......MMQQGGBBB.......",
+        ".....WHccTcc^BB.......",
+        "......MMQQGGBBB.......",
+        "......QQQQGGSS........",
+        "......................",
+        "......................",
+        "......................"
+      ],
+      "doors": [
+        { "x": 6, "y": 5, "dir": "e" },
+        { "x": 7, "y": 4, "dir": "s" },
+        { "x": 7, "y": 5, "dir": "s" },
+        { "x": 8, "y": 4, "dir": "s" },
+        { "x": 8, "y": 5, "dir": "s" },
+        { "x": 10, "y": 4, "dir": "s" },
+        { "x": 10, "y": 5, "dir": "s" },
+        { "x": 12, "y": 4, "dir": "s" }
+      ],
+      "labels": [
+        { "x": 13, "y": 5, "text": "Bridge" },
+        { "x": 8, "y": 3, "text": "Staterooms" },
+        { "x": 10, "y": 3, "text": "Galley" }
+      ]
+    }
+  ],
+  "editor": {
+    "symmetry": "mirror"
+  }
+}

@@ -41,7 +41,7 @@ func _build() -> void:
 
 	_portrait = NpcPortrait.new()
 	_portrait.custom_minimum_size = Vector2(112, 112)
-	_portrait.live_tx = true
+	_portrait.set_paused(true)
 	top.add_child(_portrait)
 
 	var msg_col := VBoxContainer.new()
@@ -73,6 +73,8 @@ func open(enc: Dictionary) -> void:
 	if enc.has("profile") and enc["profile"] is Dictionary:
 		_portrait.set_profile(enc["profile"] as Dictionary, fac)
 	_portrait.set_expression(String(enc.get("expression", "neutral")))
+	_portrait.set_live_tx(true)
+	_portrait.set_paused(false)
 
 	for b in _buttons:
 		b.queue_free()
@@ -94,6 +96,9 @@ func _pick(idx: int) -> void:
 		return
 	is_open = false
 	visible = false
+	if _portrait != null:
+		_portrait.set_live_tx(false)
+		_portrait.set_paused(true)
 	choice_picked.emit(idx)
 
 

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdqsqsllmf5yh"
-path="res://.godot/imported/Bldg_BrutalistFoundry_Photoreal_Metal_06-512x512.png-a34890c9e7cfff564c1fc558a7bfffef.ctex"
+path.s3tc="res://.godot/imported/Bldg_BrutalistFoundry_Photoreal_Metal_06-512x512.png-a34890c9e7cfff564c1fc558a7bfffef.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6f2f9c6304886fce9b24e4a8fe91c8ee"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_BrutalistFoundry_Photoreal_Metal_06-512x512.png"
-dest_files=["res://.godot/imported/Bldg_BrutalistFoundry_Photoreal_Metal_06-512x512.png-a34890c9e7cfff564c1fc558a7bfffef.ctex"]
+dest_files=["res://.godot/imported/Bldg_BrutalistFoundry_Photoreal_Metal_06-512x512.png-a34890c9e7cfff564c1fc558a7bfffef.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -14,11 +14,33 @@ const CREASE_ANGLE_DEG := 32.0   # edges folding more than this are inked
 const ORIG_META := "toon_orig_mats"
 const TOON_META := "toon_mats"
 
-static var _cel_cache: Dictionary = {}      # source material instance id -> ShaderMaterial
-static var _shell_cache: Dictionary = {}    # "mesh id:surfaces" -> ArrayMesh with smoothed normals
-static var _crease_cache: Dictionary = {}   # "mesh id:surfaces" -> ribbon ArrayMesh (or null)
+static var _cel_cache: Dictionary = {}      # source material key -> ShaderMaterial
+static var _shell_cache: Dictionary = {}    # "mesh key:surfaces" -> ArrayMesh with smoothed normals
+static var _crease_cache: Dictionary = {}   # "mesh key:surfaces" -> ribbon ArrayMesh (or null)
 static var _ink_mat: ShaderMaterial = null
 static var _crease_mat: ShaderMaterial = null
+
+
+static func clear_caches() -> void:
+	_cel_cache.clear()
+	_shell_cache.clear()
+	_crease_cache.clear()
+	_ink_mat = null
+	_crease_mat = null
+
+
+static func _prune_id_cache(cache: Dictionary, limit: int = 64) -> void:
+	if cache.size() <= limit:
+		return
+	var dead: Array = []
+	for k in cache.keys():
+		var ks := str(k)
+		if ks.begins_with("id:"):
+			var id_str := ks.substr(3).get_slice(":", 0)
+			if id_str.is_valid_int() and not is_instance_id_valid(id_str.to_int()):
+				dead.append(k)
+	for k in dead:
+		cache.erase(k)
 
 
 static func ink_material() -> ShaderMaterial:
@@ -86,9 +108,10 @@ static func _cel_for(src: Material, shadow_tint: Color) -> ShaderMaterial:
 	if s.emission_enabled or s.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
 			or s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return null
-	var key := s.get_instance_id()
+	var key := ("p:" + s.resource_path) if s.resource_path != "" else ("id:" + str(s.get_instance_id()))
 	if _cel_cache.has(key):
 		return _cel_cache[key]
+	_prune_id_cache(_cel_cache)
 	var m := ShaderMaterial.new()
 	m.shader = CEL_SHADER
 	m.resource_name = s.resource_name + "_Cel"
@@ -134,9 +157,11 @@ static func _add_outline(mi: MeshInstance3D, surfs: Array[int]) -> void:
 ## One-surface copy of the mesh whose normals are averaged over every vertex at the same spot, so the pushed-out
 ## shell has no cracks along hard edges.
 static func _shell_for(mesh: Mesh, surfs: Array[int]) -> ArrayMesh:
-	var key := "%d:%s" % [mesh.get_instance_id(), str(surfs)]
+	var mkey := ("p:" + mesh.resource_path) if mesh.resource_path != "" else ("id:" + str(mesh.get_instance_id()))
+	var key := "%s:%s" % [mkey, str(surfs)]
 	if _shell_cache.has(key):
 		return _shell_cache[key]
+	_prune_id_cache(_shell_cache)
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
@@ -188,9 +213,11 @@ static func _qkey(v: Vector3) -> Vector3i:
 ## Ribbons along the mesh's hard edges: edges whose two faces fold more than CREASE_ANGLE_DEG, and open edges.
 ## Corners at the same spot are merged first, so UV seams and split normals do not count as edges.
 static func _crease_for(mesh: Mesh, surfs: Array[int]) -> ArrayMesh:
-	var key := "%d:%s" % [mesh.get_instance_id(), str(surfs)]
+	var mkey := ("p:" + mesh.resource_path) if mesh.resource_path != "" else ("id:" + str(mesh.get_instance_id()))
+	var key := "%s:%s" % [mkey, str(surfs)]
 	if _crease_cache.has(key):
 		return _crease_cache[key]
+	_prune_id_cache(_crease_cache)
 	var pos_of: Dictionary = {}   # Vector3i -> Vector3
 	var edges: Dictionary = {}    # [Vector3i, Vector3i] sorted -> Array of face normals
 	for si: int in surfs:

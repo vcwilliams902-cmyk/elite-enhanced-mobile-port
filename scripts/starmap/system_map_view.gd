@@ -72,6 +72,7 @@ var _orrery_drag_mode := 0
 var _orrery_dragged := false
 var _orrery_press := Vector2.ZERO
 var _orrery_items: Array[Dictionary] = []  # {id, name, kind, node: Node3D, orbit_r, speed, phase, parent_idx, radius}
+var _orrery_dirty: bool = true
 
 # Sidebar UI refs
 var _clock_lbl: Label
@@ -101,7 +102,10 @@ func load_system(star_name: String) -> void:
 	_selected_id = "star_main"
 	_build_schematic_layout()
 	_rebuild_schematic_sprites()
-	_rebuild_orrery_scene()
+	_orrery_dirty = true
+	if view_mode == ViewMode.ORRERY:
+		_rebuild_orrery_scene()
+		_orrery_dirty = false
 	_fit_schematic_view()
 	_update_header()
 	_refresh_sidebar()
@@ -166,8 +170,8 @@ func _build_ui() -> void:
 	_orrery_vp = SubViewport.new()
 	_orrery_vp.own_world_3d = true
 	_orrery_vp.transparent_bg = false
-	_orrery_vp.msaa_3d = Viewport.MSAA_2X
-	_orrery_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_orrery_vp.msaa_3d = Viewport.MSAA_DISABLED
+	_orrery_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_orrery_vp_container.add_child(_orrery_vp)
 
 	_orrery_labels = Control.new()
@@ -360,7 +364,31 @@ func _set_view_mode(m: int) -> void:
 	view_mode = m
 	_schematic_root.visible = (view_mode == ViewMode.SCHEMATIC)
 	_orrery_root.visible = (view_mode == ViewMode.ORRERY)
+	if view_mode == ViewMode.ORRERY and _orrery_dirty:
+		_rebuild_orrery_scene()
+		_orrery_dirty = false
+	sync_viewport_activity(is_visible_in_tree())
 	_update_mode_styles()
+
+
+func sync_viewport_activity(shown: bool) -> void:
+	if _orrery_vp != null:
+		var on := shown and view_mode == ViewMode.ORRERY and _orrery_root != null and _orrery_root.visible
+		_orrery_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+
+func release_gpu_resources() -> void:
+	if _orrery_vp != null:
+		_orrery_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		for c in _orrery_vp.get_children():
+			c.queue_free()
+	_orrery_items.clear()
+	_orrery_cam = null
+	_orrery_dirty = true
+	if _bodies_layer != null:
+		for c in _bodies_layer.get_children():
+			c.queue_free()
+	_tex_cache.clear()
 
 
 func _update_header() -> void:

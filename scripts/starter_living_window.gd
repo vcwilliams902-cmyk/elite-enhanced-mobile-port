@@ -36,10 +36,10 @@ func setup(model: Node3D, outside_env: Environment, far: float) -> void:
 	_viewport = SubViewport.new()
 	_viewport.name = "LivingWindowView"
 	_viewport.use_hdr_2d = true
-	_viewport.msaa_3d = get_viewport().msaa_3d
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.gui_disable_input = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_viewport.size = Vector2i(64, 64)
+	_viewport.size = Vector2i(16, 16)
 	add_child(_viewport)
 
 	_camera = Camera3D.new()
@@ -69,6 +69,7 @@ func set_active(active: bool, main_cam: Camera3D) -> void:
 		p.visible = active
 	if not active:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_viewport.size = Vector2i(16, 16)
 		_material.set_shader_parameter("outside_on", 0.0)
 
 

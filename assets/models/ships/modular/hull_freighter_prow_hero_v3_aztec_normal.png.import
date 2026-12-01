@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bpvsor23hprcd"
-path="res://.godot/imported/hull_freighter_prow_hero_v3_aztec_normal.png-b53c9d53e73ef4eafdff58c723a2517a.ctex"
+path.s3tc="res://.godot/imported/hull_freighter_prow_hero_v3_aztec_normal.png-b53c9d53e73ef4eafdff58c723a2517a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2e856330617f56ee235f2b78683a9421"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_freighter_prow_hero_v3_aztec_normal.png"
-dest_files=["res://.godot/imported/hull_freighter_prow_hero_v3_aztec_normal.png-b53c9d53e73ef4eafdff58c723a2517a.ctex"]
+dest_files=["res://.godot/imported/hull_freighter_prow_hero_v3_aztec_normal.png-b53c9d53e73ef4eafdff58c723a2517a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -125,7 +125,9 @@ var _orbit_idle: float = 99.0  # seconds since the player last moved the orbit c
 const ORBIT_RECENTER_AFTER_S := 4.0
 
 @onready var ship_visual_root: Node3D = $ShipVisualRoot
-@onready var ship_model: Node3D = $ShipVisualRoot/HeroShipModel
+var ship_model: Node3D = null
+var _active_hull_def: Dictionary = {}
+var _interior_built: bool = false
 @onready var chase_cam: Camera3D = $ChaseCamera
 @onready var cockpit_cam: Camera3D = $CockpitCamera
 
@@ -149,18 +151,21 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 	var hull := ShipHulls.get_hull(target_id)
 	var new_model: Node3D = null
 	var walkable_proc := false
+	var hull_def_for_interior: Dictionary = {}
 	var creator_id := String(hull.get("creator_id", ""))
 	if target_id == ShipHulls.STARTER and FileAccess.file_exists(STARTER_SHIP_FILE):
 		var ship_res := ShipFile.load_path(STARTER_SHIP_FILE)
 		if (ship_res["errors"] as Array).is_empty():
 			var mesher := _load_hull_mesher()
 			if mesher != null:
-				new_model = mesher.call("build_ship_node", ship_res["hull"], {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": true})
+				hull_def_for_interior = ship_res["hull"] as Dictionary
+				new_model = mesher.call("build_ship_node", hull_def_for_interior, {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": false})
 				walkable_proc = new_model != null
 	elif String(hull.get("source", "")) == "file":
 		var mesher := _load_hull_mesher()
 		if mesher != null:
-			new_model = mesher.call("build_ship_node", hull, {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": true})
+			hull_def_for_interior = hull
+			new_model = mesher.call("build_ship_node", hull, {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": false})
 			walkable_proc = new_model != null
 	elif creator_id != "":
 		new_model = ShipCreatorCatalog.build_ship_node({"hull": creator_id, "core": "standard", "drive": "twin_swept", "livery": "coalition"})
@@ -168,6 +173,8 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 		return false
 
 	current_hull_id = target_id
+	_active_hull_def = hull_def_for_interior
+	_interior_built = false
 	if ship_model != null and is_instance_valid(ship_model):
 		if ship_model.get_parent() != null:
 			ship_model.get_parent().remove_child(ship_model)
@@ -218,6 +225,18 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 	return true
 
 
+func ensure_interior_built() -> void:
+	if _interior_built or not is_starter_ship or _active_hull_def.is_empty() or ship_model == null or not is_instance_valid(ship_model):
+		return
+	_interior_built = true
+	var interior := ShipInteriorMesher.build_interior(_active_hull_def, {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": true})
+	if interior != null:
+		ship_model.add_child(interior)
+		for meta_key: String in ["walk_spawn", "helm_pos", "board_spawn", "interior_bounds"]:
+			if interior.has_meta(meta_key):
+				ship_model.set_meta(meta_key, interior.get_meta(meta_key))
+
+
 static func _procedural_mounts(count: int, cls_scale: float) -> Array:
 	var presets := [
 		{"name": "PhaserPort", "pos": Vector3(-5.2, 0.5, -3.5) * cls_scale, "yaw_deg": 28.0},
@@ -239,6 +258,12 @@ static func _procedural_mounts(count: int, cls_scale: float) -> Array:
 
 func _setup_legacy_hero_model() -> void:
 	current_hull_id = ShipHulls.STARTER
+	if ship_model == null or not is_instance_valid(ship_model):
+		var packed := load("res://assets/models/hero_ship.glb") as PackedScene
+		if packed != null:
+			ship_model = packed.instantiate() as Node3D
+			ship_model.name = "HeroShipModel"
+			ship_visual_root.add_child(ship_model)
 	# Legacy hero_ship.glb fallback (5-deck octagonal TNG interior)
 	# Orient hero_ship.glb (+Y nose, -Z dorsal canopy) into Godot flight coords (-Z nose, +Y dorsal)
 	# and scale 1.75x so the exterior Corvette hull encloses the full 5-deck octagonal TNG interior!

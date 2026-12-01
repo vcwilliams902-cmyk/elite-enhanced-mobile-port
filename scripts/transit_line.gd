@@ -129,9 +129,10 @@ func setup(p_drum: Node3D, p_walker: PlayerController, p_habitat: ONeillStation,
 	_viewport = SubViewport.new()
 	_viewport.name = "TransitWindowView"
 	_viewport.use_hdr_2d = true
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.gui_disable_input = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_viewport.size = Vector2i(64, 64)
+	_viewport.size = Vector2i(16, 16)
 	add_child(_viewport)
 	_cam = Camera3D.new()
 	_cam.near = 0.3
@@ -300,6 +301,7 @@ func _end_ride() -> void:
 	zone_car.visible = false
 	run_car.visible = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_viewport.size = Vector2i(16, 16)
 	hall_car.visible = true
 	prom_car.visible = true
 	hall_car.set_doors(true, true)

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brrjjuu015s22"
-path="res://.godot/imported/hull_bird_of_prey_hero_v3_aztec.png-2c0bc9d41a438056514536f6cbbb4e05.ctex"
+path.s3tc="res://.godot/imported/hull_bird_of_prey_hero_v3_aztec.png-2c0bc9d41a438056514536f6cbbb4e05.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a6bcd5339a5753134bbaa6b364ff8608"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_bird_of_prey_hero_v3_aztec.png"
-dest_files=["res://.godot/imported/hull_bird_of_prey_hero_v3_aztec.png-2c0bc9d41a438056514536f6cbbb4e05.ctex"]
+dest_files=["res://.godot/imported/hull_bird_of_prey_hero_v3_aztec.png-2c0bc9d41a438056514536f6cbbb4e05.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

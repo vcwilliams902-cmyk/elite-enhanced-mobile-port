@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://buxicpsrl8mgh"
-path="res://.godot/imported/hull_falcon_dark_plate_normal.png-f3ee59d3fa5bf55ec4af4eb3f080819c.ctex"
+path.s3tc="res://.godot/imported/hull_falcon_dark_plate_normal.png-f3ee59d3fa5bf55ec4af4eb3f080819c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5b2bd7c7517c93db3d4de9cce0e70b3b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_falcon_dark_plate_normal.png"
-dest_files=["res://.godot/imported/hull_falcon_dark_plate_normal.png-f3ee59d3fa5bf55ec4af4eb3f080819c.ctex"]
+dest_files=["res://.godot/imported/hull_falcon_dark_plate_normal.png-f3ee59d3fa5bf55ec4af4eb3f080819c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

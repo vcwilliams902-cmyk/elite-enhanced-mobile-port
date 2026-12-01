@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://21nlnwuar15a"
-path="res://.godot/imported/core_drone_bay_hero_v3_aztec_rough.png-014cdc64efd78381fa535f785d08c227.ctex"
+path.s3tc="res://.godot/imported/core_drone_bay_hero_v3_aztec_rough.png-014cdc64efd78381fa535f785d08c227.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "2a3f30355085f690987c0716e35beaa3"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/core_drone_bay_hero_v3_aztec_rough.png"
-dest_files=["res://.godot/imported/core_drone_bay_hero_v3_aztec_rough.png-014cdc64efd78381fa535f785d08c227.ctex"]
+dest_files=["res://.godot/imported/core_drone_bay_hero_v3_aztec_rough.png-014cdc64efd78381fa535f785d08c227.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

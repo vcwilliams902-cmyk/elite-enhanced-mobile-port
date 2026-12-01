@@ -25,6 +25,10 @@ const MODEL_PATHS := {
 static var _scene_cache: Dictionary = {}
 
 
+static func clear_caches() -> void:
+	_scene_cache.clear()
+
+
 static func _get_scene(key: String) -> PackedScene:
 	if _scene_cache.has(key):
 		return _scene_cache[key] as PackedScene

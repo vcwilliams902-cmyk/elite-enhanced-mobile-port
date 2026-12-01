@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://baochxen8jrri"
-path="res://.godot/imported/core_cargo_pods_hero_v3_aztec.png-ac9bc7c00fb33a00c0a7f538da8ba5b1.ctex"
+path.s3tc="res://.godot/imported/core_cargo_pods_hero_v3_aztec.png-ac9bc7c00fb33a00c0a7f538da8ba5b1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a6bcd5339a5753134bbaa6b364ff8608"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/core_cargo_pods_hero_v3_aztec.png"
-dest_files=["res://.godot/imported/core_cargo_pods_hero_v3_aztec.png-ac9bc7c00fb33a00c0a7f538da8ba5b1.ctex"]
+dest_files=["res://.godot/imported/core_cargo_pods_hero_v3_aztec.png-ac9bc7c00fb33a00c0a7f538da8ba5b1.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

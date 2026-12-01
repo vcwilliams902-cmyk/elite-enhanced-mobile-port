@@ -552,11 +552,17 @@ func avatar() -> StudioAvatar:
 	return _avatar
 
 
+func set_expression(expr: String) -> void:
+	if _avatar != null:
+		_avatar.set_expression(expr)
+
+
 func play_animation(anim_name: String) -> void:
 	if _avatar == null:
 		return
 	_walking = anim_name == "Walk"
 	if _walking:
+		_avatar.set_talking(false)
 		var ap: AnimationPlayer = _avatar.get("_anim")
 		if ap != null:
 			ap.stop()
@@ -565,9 +571,10 @@ func play_animation(anim_name: String) -> void:
 	else:
 		_rest_pose()
 		_avatar.play(anim_name)
-	var relax := _avatar.skeleton().get_node_or_null("ArmRelax") as SkeletonModifier3D
+	var relax := _avatar.skeleton().get_node_or_null("ArmRelax") as NpcArmRelax
 	if relax != null:
 		relax.active = true
+		relax.relax_arms = true
 		set_process(false)
 
 
@@ -610,6 +617,7 @@ func sit(seat_h: float = 0.48) -> void:
 	if _avatar == null:
 		return
 	_walking = false
+	_avatar.set_talking(false)
 	set_process(false)
 	var ap: AnimationPlayer = _avatar.get("_anim")
 	if ap != null:
@@ -617,9 +625,10 @@ func sit(seat_h: float = 0.48) -> void:
 	var sk := _avatar.skeleton()
 	if sk == null:
 		return
-	var relax := sk.get_node_or_null("ArmRelax") as SkeletonModifier3D
+	var relax := sk.get_node_or_null("ArmRelax") as NpcArmRelax
 	if relax != null:
-		relax.active = false  # the arms are posed in full here
+		relax.active = true
+		relax.relax_arms = false  # the arms are posed in full here, keep PSO head_scale active
 	var hips := sk.find_bone("Hips")
 	if hips >= 0:
 		sk.set_bone_pose_position(hips, Vector3(0.0, seat_h + 0.10, 0.0))

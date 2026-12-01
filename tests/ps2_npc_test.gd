@@ -77,6 +77,48 @@ func _run() -> void:
 	check(knee.z > 0.25, "sitting knees forward (%.2f)" % knee.z)
 	print("walk foot y %.3f, sit hips y %.3f, knee %s" % [foot_y, hips_y, knee])
 
+	# PSU / Persona 4 shader routing and PS2 face animation / expressions
+	var av := w.avatar()
+	var seen_modes := {}
+	var face_mat: ShaderMaterial = null
+	for child in av.skeleton().get_children():
+		if not (child is MeshInstance3D):
+			continue
+		var mi := child as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(i) as ShaderMaterial
+			if mat == null:
+				continue
+			if mat.shader == StudioAvatar.FACE:
+				face_mat = mat
+			elif mat.shader == StudioAvatar.TOON:
+				var sm := int(mat.get_shader_parameter("shading_mode"))
+				seen_modes[sm] = true
+	check(seen_modes.has(1), "skin shading_mode == 1 assigned")
+	check(seen_modes.has(2), "hair shading_mode == 2 assigned")
+	check(seen_modes.has(3), "glossy/shoes shading_mode == 3 assigned")
+	check(face_mat != null, "face ShaderMaterial active")
+	if face_mat != null:
+		av.enable_face_anim = true
+		for expr in ["pleased", "stern", "hostile", "neutral"]:
+			w.set_expression(expr)
+			check(face_mat.get_shader_parameter("mouth") != null, "expression %s sets mouth tex" % expr)
+			check(face_mat.get_shader_parameter("brows") != null, "expression %s sets brows tex" % expr)
+		var closed_mouth = face_mat.get_shader_parameter("mouth")
+		av.set_talking(true)
+		av._process(0.14)
+		av._process(0.14)
+		var open_mouth = face_mat.get_shader_parameter("mouth")
+		check(open_mouth != null and open_mouth != closed_mouth, "talking lip-flap swaps mouth texture")
+		av.set_talking(false)
+		var open_eye = face_mat.get_shader_parameter("eye_top")
+		av._blink_timer = 0.01
+		av._process(0.05)
+		var blink_eye = face_mat.get_shader_parameter("eye_top")
+		check(blink_eye != null and blink_eye != open_eye, "blink swaps eye_top texture")
+		av._process(0.15)
+		check(face_mat.get_shader_parameter("eye_top") == open_eye, "blink restores open eye_top texture")
+
 	if fails == 0:
 		print("PS2 NPC TEST PASS (%d NPCs)" % n)
 	else:

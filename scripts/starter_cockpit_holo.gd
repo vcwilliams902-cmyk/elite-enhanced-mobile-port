@@ -52,11 +52,10 @@ func _ready() -> void:
 	_view_vp = SubViewport.new()
 	_view_vp.name = "NoseView"
 	_view_vp.use_hdr_2d = true
-	if get_viewport() != null:
-		_view_vp.msaa_3d = get_viewport().msaa_3d
+	_view_vp.msaa_3d = Viewport.MSAA_DISABLED
 	_view_vp.gui_disable_input = true
 	_view_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_view_vp.size = Vector2i(640, 342)
+	_view_vp.size = Vector2i(16, 16)
 	add_child(_view_vp)
 
 	nose_camera = Camera3D.new()
@@ -139,6 +138,8 @@ func _apply_power() -> void:
 		_screen_mat.set_shader_parameter("power", power)
 	if _view_vp != null:
 		_view_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		if not on:
+			_view_vp.size = Vector2i(16, 16)
 	if on:
 		_sync_nose_view()
 	radar.visible = power > 0.3

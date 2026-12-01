@@ -75,10 +75,10 @@ func setup(zone: Node3D, ship_model: Node3D, outside_env: Environment, far: floa
 	_viewport = SubViewport.new()
 	_viewport.name = "OutsideView"
 	_viewport.use_hdr_2d = true  # stays linear: the pane is tonemapped once, with the room
-	_viewport.msaa_3d = get_viewport().msaa_3d
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.gui_disable_input = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_viewport.size = Vector2i(64, 64)
+	_viewport.size = Vector2i(16, 16)
 	add_child(_viewport)
 
 	_camera = Camera3D.new()
@@ -105,6 +105,7 @@ func set_active(active: bool, main_camera: Camera3D) -> void:
 	main_camera.cull_mask = ROOM_LAYER if active else ALL_LAYERS
 	if not active:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_viewport.size = Vector2i(16, 16)
 		_material.set_shader_parameter("outside_on", 0.0)
 
 
@@ -130,6 +131,7 @@ func _process(_delta: float) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if draw else SubViewport.UPDATE_DISABLED
 	_material.set_shader_parameter("outside_on", 1.0 if draw else 0.0)
 	if not draw:
+		_viewport.size = Vector2i(16, 16)
 		return
 	var root := get_viewport()
 	var want := Vector2i((Vector2(get_tree().root.size) * root.scaling_3d_scale).round()).max(Vector2i(16, 16))

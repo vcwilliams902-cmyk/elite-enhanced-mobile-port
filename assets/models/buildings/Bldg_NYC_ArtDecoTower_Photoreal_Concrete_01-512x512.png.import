@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpqd7e1cj2tnr"
-path="res://.godot/imported/Bldg_NYC_ArtDecoTower_Photoreal_Concrete_01-512x512.png-e57357ad3ed7454c351bd6b728499f29.ctex"
+path.s3tc="res://.godot/imported/Bldg_NYC_ArtDecoTower_Photoreal_Concrete_01-512x512.png-e57357ad3ed7454c351bd6b728499f29.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1f460388906e47811010b94199b054e2"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_NYC_ArtDecoTower_Photoreal_Concrete_01-512x512.png"
-dest_files=["res://.godot/imported/Bldg_NYC_ArtDecoTower_Photoreal_Concrete_01-512x512.png-e57357ad3ed7454c351bd6b728499f29.ctex"]
+dest_files=["res://.godot/imported/Bldg_NYC_ArtDecoTower_Photoreal_Concrete_01-512x512.png-e57357ad3ed7454c351bd6b728499f29.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

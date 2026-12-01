@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyivh5rbnaxgv"
-path="res://.godot/imported/bunk_unit_ShipScreens.png-a285a1855b1eb83dca28b269561dded2.ctex"
+path.s3tc="res://.godot/imported/bunk_unit_ShipScreens.png-a285a1855b1eb83dca28b269561dded2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "69a3a426b2b8bb1483f670f7be41c4e0"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/snap_kit/scifi/bunk_unit_ShipScreens.png"
-dest_files=["res://.godot/imported/bunk_unit_ShipScreens.png-a285a1855b1eb83dca28b269561dded2.ctex"]
+dest_files=["res://.godot/imported/bunk_unit_ShipScreens.png-a285a1855b1eb83dca28b269561dded2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

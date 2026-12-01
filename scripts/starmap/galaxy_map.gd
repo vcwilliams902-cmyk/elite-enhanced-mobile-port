@@ -116,6 +116,27 @@ func _ready() -> void:
 
 	_center_on(selected_name, true)
 	_select_system(selected_name)
+	_sync_viewport_activity()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		_sync_viewport_activity()
+
+
+func set_overlay_active(active: bool) -> void:
+	visible = active
+	_sync_viewport_activity()
+	if not active and _system_map_view != null:
+		_system_map_view.release_gpu_resources()
+
+
+func _sync_viewport_activity() -> void:
+	var show_gal := visible and _galaxy_root != null and _galaxy_root.visible
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_gal else SubViewport.UPDATE_DISABLED
+	if _system_map_view != null:
+		_system_map_view.sync_viewport_activity(visible and _system_map_view.visible)
 
 
 ## The gate network plus the uncharted frontier stars, as display-only entries (no links, so no gate routes).
@@ -158,6 +179,7 @@ func open_system_map(star_name: String = "") -> void:
 	_galaxy_root.visible = false
 	_system_map_view.visible = true
 	_system_map_view.load_system(target_sys)
+	_sync_viewport_activity()
 	Sfx.ui("select")
 
 
@@ -166,6 +188,7 @@ func _show_galaxy_view() -> void:
 		_system_map_view.visible = false
 	if _galaxy_root != null:
 		_galaxy_root.visible = true
+	_sync_viewport_activity()
 	_update_header()
 
 
@@ -197,8 +220,8 @@ func _build_3d_viewport() -> void:
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
-	_viewport.msaa_3d = Viewport.MSAA_2X
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
 	_viewport_container.add_child(_viewport)
 
 	var env := Environment.new()

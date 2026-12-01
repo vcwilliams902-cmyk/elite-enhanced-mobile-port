@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2joqxcc572wg"
-path="res://.godot/imported/hull_wedge_hero_ship_aztec_normal.png-f07e689f3e28157ff1b8675952e271a7.ctex"
+path.s3tc="res://.godot/imported/hull_wedge_hero_ship_aztec_normal.png-f07e689f3e28157ff1b8675952e271a7.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "1ee5e083f1dd81a0d481dc89b189f366"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_wedge_hero_ship_aztec_normal.png"
-dest_files=["res://.godot/imported/hull_wedge_hero_ship_aztec_normal.png-f07e689f3e28157ff1b8675952e271a7.ctex"]
+dest_files=["res://.godot/imported/hull_wedge_hero_ship_aztec_normal.png-f07e689f3e28157ff1b8675952e271a7.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

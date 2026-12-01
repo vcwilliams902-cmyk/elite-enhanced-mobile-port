@@ -13,7 +13,8 @@ extends Node3D
 const ROOT := "res://addons/studio_avatar/"
 const TOON := preload("res://addons/studio_avatar/shaders/avatar_toon.gdshader")
 const FACE := preload("res://addons/studio_avatar/shaders/face_compositor.gdshader")
-const EMISSIVE := {"Mat_Visor": 0.35}
+const EMISSIVE := {"Mat_Visor": 0.55}
+const GLOSSY_MATS := ["Mat_Metal", "Mat_Leather", "Mat_Shoes", "Mat_Coalition_Gold", "Mat_Visor"]
 ## ps2 garments pushed out along their normals in the shader (metres), keeping torso over legs over
 ## body, so skin doesn't show through at deep bends such as sitting.
 const PS2_GROW := {"torso": 0.006, "legs": 0.005, "shoes": 0.005}
@@ -30,6 +31,7 @@ signal rebuilt
 @export_enum("Idle", "Walk", "Talk", "Run", "Sit", "Wave") var initial_anim: String = "Idle"
 ## Random DNA on _ready when no dna is set (0 = random seed).
 @export var random_seed: int = 0
+@export var enable_face_anim: bool = true
 
 static var _mesh_cache: Dictionary = {}  # part name (ps2: "<body>:<part>") -> [Mesh, Skin]
 static var _tex_cache: Dictionary = {}
@@ -39,9 +41,23 @@ var _core_key := ""
 var _skeleton: Skeleton3D
 var _anim: AnimationPlayer
 var _active: Array[MeshInstance3D] = []
+var _face_mat: ShaderMaterial = null
+var _expression: String = "neutral"
+var _talking: bool = false
+var _blink_timer: float = 2.8
+var _blink_left: float = 0.0
+var _is_blinking: bool = false
+var _talk_t: float = 0.0
+var _talk_step: int = 0
+var _face_rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	if random_seed != 0:
+		_face_rng.seed = random_seed ^ 0x41ce
+	else:
+		_face_rng.randomize()
+	_blink_timer = _face_rng.randf_range(1.8, 4.6)
 	if dna == null:
 		var rng := RandomNumberGenerator.new()
 		if random_seed != 0:
@@ -175,6 +191,7 @@ func rebuild() -> void:
 	if dna == null:
 		return
 	_ensure_core()
+	_face_mat = null
 	for m in _active:
 		m.queue_free()
 	_active.clear()
@@ -215,7 +232,10 @@ func _apply_materials(mi: MeshInstance3D) -> void:
 			n = "Mat_Skin"  # the ps2 body's skin follows the skin colour
 		var detail := _detail(mi.name, dna.body_type if style == "ps2" else "")
 		var m := face_material() if n == "Mat_Face" else _toon(n, base, detail)
-		if style == "ps2" and m.shader == TOON:
+		if n == "Mat_Face":
+			_face_mat = m
+			_apply_face_state()
+		elif style == "ps2" and m.shader == TOON:
 			m.set_shader_parameter("grow", PS2_GROW.get(AvatarCatalog.part(mi.name).get("slot", ""), 0.0))
 		mi.set_surface_override_material(i, m)
 
@@ -239,6 +259,58 @@ func _toon(mat_name: String, base: Material, detail: Texture2D = null) -> Shader
 	if detail != null:
 		m.set_shader_parameter("detail_tex", detail)
 		m.set_shader_parameter("use_detail", true)
+	if mat_name == "Mat_Skin":
+		m.set_shader_parameter("shading_mode", 1)
+		m.set_shader_parameter("wrap_amount", 0.65)
+		m.set_shader_parameter("shadow_band_threshold", -0.05)
+		m.set_shader_parameter("shadow_band_softness", 0.38)
+		m.set_shader_parameter("shadow_tint", Color(0.92, 0.68, 0.66))
+		m.set_shader_parameter("shadow_floor", 0.54)
+		m.set_shader_parameter("sun_strength", 0.74)
+		m.set_shader_parameter("sss_strength", 0.16)
+		m.set_shader_parameter("rim_strength", 0.08)
+		m.set_shader_parameter("rim_power", 3.6)
+		m.set_shader_parameter("spec_strength", 0.0)
+		m.set_shader_parameter("detail_strength", 0.40)
+	elif mat_name == "Mat_Hair":
+		m.set_shader_parameter("shading_mode", 2)
+		m.set_shader_parameter("wrap_amount", 0.42)
+		m.set_shader_parameter("shadow_band_threshold", 0.04)
+		m.set_shader_parameter("shadow_band_softness", 0.24)
+		m.set_shader_parameter("shadow_tint", Color(0.42, 0.46, 0.68))
+		m.set_shader_parameter("shadow_floor", 0.40)
+		m.set_shader_parameter("sun_strength", 0.85)
+		m.set_shader_parameter("rim_strength", 0.14)
+		m.set_shader_parameter("rim_power", 3.0)
+		m.set_shader_parameter("spec_strength", 0.20)
+		m.set_shader_parameter("spec_shininess", 28.0)
+		m.set_shader_parameter("hair_band_shift", 0.16)
+		m.set_shader_parameter("detail_strength", 0.90)
+	elif mat_name in GLOSSY_MATS:
+		m.set_shader_parameter("shading_mode", 3)
+		m.set_shader_parameter("wrap_amount", 0.28)
+		m.set_shader_parameter("shadow_band_threshold", 0.06)
+		m.set_shader_parameter("shadow_band_softness", 0.20)
+		m.set_shader_parameter("shadow_tint", Color(0.36, 0.44, 0.68))
+		m.set_shader_parameter("shadow_floor", 0.34)
+		m.set_shader_parameter("sun_strength", 0.86)
+		m.set_shader_parameter("rim_strength", 0.16)
+		m.set_shader_parameter("rim_power", 2.8)
+		m.set_shader_parameter("spec_strength", 0.18)
+		m.set_shader_parameter("spec_shininess", 32.0)
+		m.set_shader_parameter("detail_strength", 0.90)
+	else:
+		m.set_shader_parameter("shading_mode", 0)
+		m.set_shader_parameter("wrap_amount", 0.42)
+		m.set_shader_parameter("shadow_band_threshold", 0.05)
+		m.set_shader_parameter("shadow_band_softness", 0.26)
+		m.set_shader_parameter("shadow_tint", Color(0.40, 0.46, 0.70))
+		m.set_shader_parameter("shadow_floor", 0.38)
+		m.set_shader_parameter("sun_strength", 0.85)
+		m.set_shader_parameter("rim_strength", 0.08)
+		m.set_shader_parameter("rim_power", 3.6)
+		m.set_shader_parameter("spec_strength", 0.0)
+		m.set_shader_parameter("detail_strength", 0.95)
 	if EMISSIVE.has(mat_name):
 		m.set_shader_parameter("emission_color", col)
 		m.set_shader_parameter("emission_energy", EMISSIVE[mat_name])
@@ -280,17 +352,104 @@ func face_material() -> ShaderMaterial:
 	return m
 
 
+# ------------------------------------------------------------------ face anim
+func set_expression(expr: String) -> void:
+	_expression = expr
+	_apply_face_state()
+
+
+func set_talking(active: bool) -> void:
+	_talking = active
+	_talk_t = 0.0
+	_talk_step = 0
+	_apply_face_state()
+
+
+func _apply_face_state() -> void:
+	if _face_mat == null or dna == null:
+		return
+	var eyes_name := dna.eyes
+	var brows_name := dna.brows
+	var mouth_name := dna.mouth
+	match _expression:
+		"pleased":
+			mouth_name = "grin" if dna.mouth == "smile" else "smile"
+		"stern":
+			brows_name = "furrowed"
+			mouth_name = "stoic"
+		"hostile":
+			brows_name = "furrowed"
+			mouth_name = "frown"
+			eyes_name = "stern" if dna.eyes != "slit" else "slit"
+
+	if _is_blinking and _tex("eyes/_blink_top") != null:
+		_face_mat.set_shader_parameter("eye_base", _tex("eyes/_blink_base"))
+		_face_mat.set_shader_parameter("eye_iris", _tex("eyes/_blink_iris"))
+		_face_mat.set_shader_parameter("eye_top", _tex("eyes/_blink_top"))
+	else:
+		for part in ["base", "iris", "top"]:
+			_face_mat.set_shader_parameter("eye_" + part, _tex("eyes/%s_%s" % [eyes_name, part]))
+
+	_face_mat.set_shader_parameter("brows", _tex("brows/" + brows_name))
+	if dna.muzzle != "":
+		_face_mat.set_shader_parameter("mouth", null)
+	elif _talking:
+		var talk_mouth := mouth_name
+		if _talk_step % 7 == 6:
+			talk_mouth = mouth_name
+		else:
+			var step_idx := _talk_step % 4
+			if step_idx == 1 or step_idx == 3:
+				talk_mouth = "_talk_half" if _tex("mouths/_talk_half") != null else mouth_name
+			elif step_idx == 2:
+				talk_mouth = "open"
+		_face_mat.set_shader_parameter("mouth", _tex("mouths/" + talk_mouth))
+	else:
+		_face_mat.set_shader_parameter("mouth", _tex("mouths/" + mouth_name))
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or not enable_face_anim or _face_mat == null or dna == null:
+		return
+	var dirty := false
+	if _is_blinking:
+		_blink_left -= delta
+		if _blink_left <= 0.0:
+			_is_blinking = false
+			_blink_timer = 0.18 if _face_rng.randf() < 0.15 else _face_rng.randf_range(2.6, 5.4)
+			dirty = true
+	else:
+		_blink_timer -= delta
+		if _blink_timer <= 0.0:
+			_is_blinking = true
+			_blink_left = 0.11
+			dirty = true
+
+	if _talking:
+		_talk_t += delta
+		if _talk_t >= 0.13:
+			_talk_t -= 0.13
+			_talk_step += 1
+			dirty = true
+
+	if dirty:
+		_apply_face_state()
+
+
 # ------------------------------------------------------------------ animation
 func play(anim_name: String, blend: float = 0.15) -> void:
 	if _anim == null:
+		set_talking(false)
 		return
 	if not _anim.has_animation(anim_name):
 		# the ps2 cores ship Idle and Talk only so far: anything else falls back to Idle
 		if not _anim.has_animation("Idle"):
+			set_talking(false)
 			return
 		anim_name = "Idle"
 	_anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	_anim.play(anim_name, blend)
+	set_talking(anim_name == "Talk")
 
 
 func animations() -> PackedStringArray:
@@ -299,3 +458,8 @@ func animations() -> PackedStringArray:
 
 func skeleton() -> Skeleton3D:
 	return _skeleton
+
+
+static func clear_caches() -> void:
+	_mesh_cache.clear()
+	_tex_cache.clear()

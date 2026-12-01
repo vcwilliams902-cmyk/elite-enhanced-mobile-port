@@ -54,10 +54,18 @@ func set_archetype(type_id: String) -> void:
 		counterweight_ring.visible = is_oneill
 	if orbital_infra != null:
 		orbital_infra.visible = is_oneill
-	for k in _alt_exteriors.keys():
-		var node := _alt_exteriors[k] as Node3D
-		if node != null:
-			node.visible = (String(k) == key)
+	for k in _alt_exteriors.keys().duplicate():
+		if String(k) == key:
+			var keep_node := _alt_exteriors[k] as Node3D
+			if keep_node != null:
+				keep_node.visible = true
+		else:
+			var old_node := _alt_exteriors[k] as Node3D
+			if old_node != null and is_instance_valid(old_node):
+				if old_node.get_parent() != null:
+					old_node.get_parent().remove_child(old_node)
+				old_node.queue_free()
+			_alt_exteriors.erase(k)
 	if not is_oneill and not _alt_exteriors.has(key):
 		var packed := load(String(ALT_SCENE_PATHS[key])) as PackedScene
 		if packed != null and spinning_drum != null:

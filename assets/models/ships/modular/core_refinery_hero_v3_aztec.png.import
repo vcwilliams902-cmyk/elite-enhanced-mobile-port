@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5p47bgxmno7x"
-path="res://.godot/imported/core_refinery_hero_v3_aztec.png-d9ed7d8ce633e63ba416d7e4607e7444.ctex"
+path.s3tc="res://.godot/imported/core_refinery_hero_v3_aztec.png-d9ed7d8ce633e63ba416d7e4607e7444.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "a6bcd5339a5753134bbaa6b364ff8608"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/core_refinery_hero_v3_aztec.png"
-dest_files=["res://.godot/imported/core_refinery_hero_v3_aztec.png-d9ed7d8ce633e63ba416d7e4607e7444.ctex"]
+dest_files=["res://.godot/imported/core_refinery_hero_v3_aztec.png-d9ed7d8ce633e63ba416d7e4607e7444.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

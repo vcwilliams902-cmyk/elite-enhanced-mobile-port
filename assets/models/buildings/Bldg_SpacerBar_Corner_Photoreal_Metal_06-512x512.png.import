@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbvwofd7ng60t"
-path="res://.godot/imported/Bldg_SpacerBar_Corner_Photoreal_Metal_06-512x512.png-c152932a5c94d0f4dc99ee1e3600b392.ctex"
+path.s3tc="res://.godot/imported/Bldg_SpacerBar_Corner_Photoreal_Metal_06-512x512.png-c152932a5c94d0f4dc99ee1e3600b392.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "6f2f9c6304886fce9b24e4a8fe91c8ee"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_SpacerBar_Corner_Photoreal_Metal_06-512x512.png"
-dest_files=["res://.godot/imported/Bldg_SpacerBar_Corner_Photoreal_Metal_06-512x512.png-c152932a5c94d0f4dc99ee1e3600b392.ctex"]
+dest_files=["res://.godot/imported/Bldg_SpacerBar_Corner_Photoreal_Metal_06-512x512.png-c152932a5c94d0f4dc99ee1e3600b392.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccvou76xbl6by"
-path="res://.godot/imported/Box_16-256x256.png-f9624ba8e43ebc083b04a0e33d71f185.ctex"
+path.s3tc="res://.godot/imported/Box_16-256x256.png-f9624ba8e43ebc083b04a0e33d71f185.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/SBS Textures/SBS - Tiny Texture Pack 3 - Medium/256x256/Box/Box_16-256x256.png"
-dest_files=["res://.godot/imported/Box_16-256x256.png-f9624ba8e43ebc083b04a0e33d71f185.ctex"]
+dest_files=["res://.godot/imported/Box_16-256x256.png-f9624ba8e43ebc083b04a0e33d71f185.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

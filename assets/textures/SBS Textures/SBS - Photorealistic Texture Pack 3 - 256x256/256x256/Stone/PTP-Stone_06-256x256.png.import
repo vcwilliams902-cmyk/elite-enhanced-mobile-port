@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drj87t55in07u"
-path="res://.godot/imported/PTP-Stone_06-256x256.png-f45960cd6c4ca2f8b2764c6f3c923ed8.ctex"
+path.s3tc="res://.godot/imported/PTP-Stone_06-256x256.png-f45960cd6c4ca2f8b2764c6f3c923ed8.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/SBS Textures/SBS - Photorealistic Texture Pack 3 - 256x256/256x256/Stone/PTP-Stone_06-256x256.png"
-dest_files=["res://.godot/imported/PTP-Stone_06-256x256.png-f45960cd6c4ca2f8b2764c6f3c923ed8.ctex"]
+dest_files=["res://.godot/imported/PTP-Stone_06-256x256.png-f45960cd6c4ca2f8b2764c6f3c923ed8.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

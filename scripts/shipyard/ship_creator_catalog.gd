@@ -14,6 +14,20 @@ extends RefCounted
 const C := 0.25  # 0.25m fallback kit-block resolution
 const MODULAR_DIR := "res://assets/models/ships/modular/"
 
+static var _canonical_tex_cache: Dictionary = {}
+static var _livery_mat_cache: Dictionary = {}
+static var _strobe_meshes: Dictionary = {}
+static var _strobe_mats: Dictionary = {}
+static var _plume_mat: StandardMaterial3D = null
+
+
+static func clear_caches() -> void:
+	_canonical_tex_cache.clear()
+	_livery_mat_cache.clear()
+	_strobe_meshes.clear()
+	_strobe_mats.clear()
+	_plume_mat = null
+
 ## Real-world scale multipliers per weight class (base GLB hull ~22-35 m):
 ##   FIGHTER / SHUTTLE  -> ~35-42 m  (Space Shuttle Orbiter scale)
 ##   CORVETTE / FRIGATE -> ~65-125 m (Corvette / Defiant scale)
@@ -575,38 +589,86 @@ static func _instantiate_glb(path: String, node_name: String) -> Node3D:
 	return inst
 
 
+static func _canonical_ship_tex(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	var p := tex.resource_path
+	if p == "":
+		return tex
+	const SUFFIX_MAP := [
+		["_hero_v3_aztec_normal.png", "res://assets/models/ships/hero_v3_aztec_normal.png"],
+		["_hero_v3_aztec_rough.png", "res://assets/models/ships/hero_v3_aztec_rough.png"],
+		["_hero_v3_aztec.png", "res://assets/models/ships/hero_v3_aztec.png"],
+		["_dark_plate_normal.png", "res://assets/models/ships/dark_plate_normal.png"],
+		["_dark_plate_rough.png", "res://assets/models/ships/dark_plate_rough.png"],
+		["_dark_plate.png", "res://assets/models/ships/dark_plate.png"],
+		["_hero_ship_aztec_normal.png", "res://assets/models/ships/hero_ship_aztec_normal.png"],
+		["_hero_ship_aztec_rough.png", "res://assets/models/ships/hero_ship_aztec_rough.png"],
+		["_hero_ship_aztec.png", "res://assets/models/ships/hero_ship_aztec.png"],
+	]
+	for pair: Array in SUFFIX_MAP:
+		if p.ends_with(String(pair[0])):
+			var canon := String(pair[1])
+			if p == canon:
+				return tex
+			if _canonical_tex_cache.has(canon):
+				return _canonical_tex_cache[canon] as Texture2D
+			if ResourceLoader.exists(canon):
+				var loaded := load(canon) as Texture2D
+				if loaded != null:
+					_canonical_tex_cache[canon] = loaded
+					return loaded
+			return tex
+	return tex
+
+
 static func _apply_livery_recursive(node: Node, liv: Dictionary) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
+			var liv_id := String(liv.get("id", (liv.get("c_pri", Color.WHITE) as Color).to_html()))
 			for si in range(mi.mesh.get_surface_count()):
 				var orig := mi.get_active_material(si)
 				if not (orig is StandardMaterial3D):
 					continue
-				var mname := orig.resource_name
-				var dup: StandardMaterial3D = null
+				var sm := orig as StandardMaterial3D
+				var mname := sm.resource_name
+				var is_livery := mname in ["HS_Aztec_Primary", "HS_Aztec_Accent", "HS_Aztec_Secondary", "HS_Alcubierre_Cyan", "HS_Bussard_Red"]
+				var alb := _canonical_ship_tex(sm.albedo_texture)
+				var nrm := _canonical_ship_tex(sm.normal_texture)
+				var rgh := _canonical_ship_tex(sm.roughness_texture)
+				var remapped := (alb != sm.albedo_texture) or (nrm != sm.normal_texture) or (rgh != sm.roughness_texture)
+				if not is_livery and not remapped:
+					continue
+				var alb_p := alb.resource_path if alb != null else ""
+				var nrm_p := nrm.resource_path if nrm != null else ""
+				var rgh_p := rgh.resource_path if rgh != null else ""
+				var key := "%s|%s|%s|%s|%s" % [liv_id if is_livery else "shared", mname, alb_p, nrm_p, rgh_p]
+				if _livery_mat_cache.has(key):
+					mi.set_surface_override_material(si, _livery_mat_cache[key] as Material)
+					continue
+				var dup := sm.duplicate() as StandardMaterial3D
+				if remapped:
+					dup.albedo_texture = alb
+					dup.normal_texture = nrm
+					dup.roughness_texture = rgh
 				match mname:
 					"HS_Aztec_Primary":
-						dup = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 						dup.albedo_color = liv.get("c_pri", Color.WHITE)
 					"HS_Aztec_Accent":
-						dup = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 						dup.albedo_color = liv.get("c_acc", Color(0.78, 0.16, 0.15))
 					"HS_Aztec_Secondary":
-						dup = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 						dup.albedo_color = liv.get("c_sec", Color(0.78, 0.82, 0.88))
 					"HS_Alcubierre_Cyan":
-						dup = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 						var cc: Color = liv.get("c_coil", Color(0.28, 0.90, 1.0))
 						dup.albedo_color = cc
 						dup.emission = cc
 					"HS_Bussard_Red":
-						dup = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 						var cb: Color = liv.get("c_bussard", Color(0.95, 0.12, 0.08))
 						dup.albedo_color = cb
 						dup.emission = cb
-				if dup != null:
-					mi.set_surface_override_material(si, dup)
+				_livery_mat_cache[key] = dup
+				mi.set_surface_override_material(si, dup)
 	for child in node.get_children():
 		_apply_livery_recursive(child, liv)
 
@@ -627,21 +689,28 @@ static func _add_human_scale_details(root: Node3D, hs: Vector3) -> void:
 	]
 	for sp: Dictionary in specs:
 		var mi := MeshInstance3D.new()
-		mi.name = String(sp["name"])
-		var sph := SphereMesh.new()
-		sph.radius = float(sp["r"])
-		sph.height = float(sp["r"]) * 2.0
-		sph.radial_segments = 10
-		sph.rings = 6
-		mi.mesh = sph
-		var mat := StandardMaterial3D.new()
-		var c: Color = sp["col"]
-		mat.albedo_color = c
-		mat.emission_enabled = true
-		mat.emission = c
-		mat.emission_energy_multiplier = 3.2
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mi.material_override = mat
+		var sname := String(sp["name"])
+		mi.name = sname
+		var rad := float(sp["r"])
+		var rkey := roundi(rad * 100.0)
+		if not _strobe_meshes.has(rkey):
+			var sph := SphereMesh.new()
+			sph.radius = rad
+			sph.height = rad * 2.0
+			sph.radial_segments = 10
+			sph.rings = 6
+			_strobe_meshes[rkey] = sph
+		mi.mesh = _strobe_meshes[rkey] as Mesh
+		if not _strobe_mats.has(sname):
+			var mat := StandardMaterial3D.new()
+			var c: Color = sp["col"]
+			mat.albedo_color = c
+			mat.emission_enabled = true
+			mat.emission = c
+			mat.emission_energy_multiplier = 3.2
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_strobe_mats[sname] = mat
+		mi.material_override = _strobe_mats[sname] as Material
 		mi.position = sp["pos"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		strobes.add_child(mi)
@@ -650,15 +719,16 @@ static func _add_human_scale_details(root: Node3D, hs: Vector3) -> void:
 	var plumes := Node3D.new()
 	plumes.name = "ShipEnginePlumes"
 	root.add_child(plumes)
-	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_color = Color(0.45, 0.92, 1.0, 0.42)
-	p_mat.emission_enabled = true
-	p_mat.emission = Color(0.38, 0.90, 1.0)
-	p_mat.emission_energy_multiplier = 2.6
-	p_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	p_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	p_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	p_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _plume_mat == null:
+		_plume_mat = StandardMaterial3D.new()
+		_plume_mat.albedo_color = Color(0.45, 0.92, 1.0, 0.42)
+		_plume_mat.emission_enabled = true
+		_plume_mat.emission = Color(0.38, 0.90, 1.0)
+		_plume_mat.emission_energy_multiplier = 2.6
+		_plume_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_plume_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_plume_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_plume_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var plume_defs := [
 		{"name": "PlumeMain", "pos": Vector3(0.0, -8.35 * hs.y, 0.0), "r": 2.05 * hs.x, "len": 5.5},
@@ -676,7 +746,7 @@ static func _add_human_scale_details(root: Node3D, hs: Vector3) -> void:
 		cm.height = float(pd["len"])
 		cm.radial_segments = 16
 		cone.mesh = cm
-		cone.material_override = p_mat
+		cone.material_override = _plume_mat
 		cone.position = Vector3(0.0, -float(pd["len"]) * 0.5, 0.0)
 		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(cone)

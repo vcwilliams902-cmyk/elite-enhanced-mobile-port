@@ -76,6 +76,16 @@ func _run() -> void:
 	await RenderingServer.frame_post_draw
 	get_root().get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT + "lineup.png"))
 
+	# close-up of the front-row center pair (male + female)
+	cam.fov = 30
+	cam.position = Vector3(0.0, 1.48, 1.55)
+	cam.look_at(Vector3(0.0, 1.42, 0.0))
+	for f in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	get_root().get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT + "closeup.png"))
+	cam.fov = 40
+
 	# side view of the walkers mid-stride, everyone else hidden
 	for c in stage.get_children():
 		if c is ModularNPC and not (c as ModularNPC).initial_anim == "Walk":

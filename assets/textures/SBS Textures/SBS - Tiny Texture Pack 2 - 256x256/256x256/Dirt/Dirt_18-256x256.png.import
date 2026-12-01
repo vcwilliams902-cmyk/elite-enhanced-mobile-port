@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq66vibt52fw6"
-path="res://.godot/imported/Dirt_18-256x256.png-e3b8193d43d0203efd15c87fb0fe61ef.ctex"
+path.s3tc="res://.godot/imported/Dirt_18-256x256.png-e3b8193d43d0203efd15c87fb0fe61ef.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/SBS Textures/SBS - Tiny Texture Pack 2 - 256x256/256x256/Dirt/Dirt_18-256x256.png"
-dest_files=["res://.godot/imported/Dirt_18-256x256.png-e3b8193d43d0203efd15c87fb0fe61ef.ctex"]
+dest_files=["res://.godot/imported/Dirt_18-256x256.png-e3b8193d43d0203efd15c87fb0fe61ef.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2w677nb3si33"
-path="res://.godot/imported/Bldg_AkibaPencil_Photoreal_Tile_02-512x512.png-c2e7bf17410424affce6277e023d5ec1.ctex"
+path.s3tc="res://.godot/imported/Bldg_AkibaPencil_Photoreal_Tile_02-512x512.png-c2e7bf17410424affce6277e023d5ec1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fbf9b989e55c6fc4343447403712460d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_AkibaPencil_Photoreal_Tile_02-512x512.png"
-dest_files=["res://.godot/imported/Bldg_AkibaPencil_Photoreal_Tile_02-512x512.png-c2e7bf17410424affce6277e023d5ec1.ctex"]
+dest_files=["res://.godot/imported/Bldg_AkibaPencil_Photoreal_Tile_02-512x512.png-c2e7bf17410424affce6277e023d5ec1.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

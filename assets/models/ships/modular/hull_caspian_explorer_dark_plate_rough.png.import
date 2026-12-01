@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnlmyrgbo5nmq"
-path="res://.godot/imported/hull_caspian_explorer_dark_plate_rough.png-b3f8b94c3a8d21e5d764e3fcae08d3f9.ctex"
+path.s3tc="res://.godot/imported/hull_caspian_explorer_dark_plate_rough.png-b3f8b94c3a8d21e5d764e3fcae08d3f9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "009a65207a7dac7b240cdd1d6f12e4a6"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_caspian_explorer_dark_plate_rough.png"
-dest_files=["res://.godot/imported/hull_caspian_explorer_dark_plate_rough.png-b3f8b94c3a8d21e5d764e3fcae08d3f9.ctex"]
+dest_files=["res://.godot/imported/hull_caspian_explorer_dark_plate_rough.png-b3f8b94c3a8d21e5d764e3fcae08d3f9.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -9,7 +9,7 @@ extends Control
 ## active subspace hails set `live_tx = true` for animated talking comms.
 
 const VIRTUAL_SIZE := 256.0
-const VIEWPORT_RES := Vector2i(256, 256)
+const VIEWPORT_RES := Vector2i(128, 128)
 
 const FACTION_BACKDROPS := {
 	"TERRAN": {
@@ -70,6 +70,9 @@ var _cam: Camera3D
 var _rim_light: DirectionalLight3D
 var _npc: ModularNPC
 var _fg_layer: Control
+var _baked_rect: TextureRect
+var _bake_gen: int = 0
+var _paused: bool = false
 
 
 func _init() -> void:
@@ -116,23 +119,52 @@ func set_profile(p_profile: Dictionary, p_faction_id: String = "") -> void:
 
 func set_expression(p_expression: String) -> void:
 	expression = p_expression
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		if _viewport == null:
+			_ensure_3d_stage()
+			_rebuild_npc()
+			return
 	if _npc != null:
+		_npc.set_expression(expression)
 		_npc.play_animation("Talk" if (live_tx or expression == "pleased") else "Idle")
-	if _viewport != null and not live_tx:
+		if _npc.avatar() != null:
+			_npc.avatar().enable_face_anim = live_tx
+	if _viewport != null and not live_tx and not _paused:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_bake_gen += 1
+		_bake_and_release_stage(_bake_gen)
 
 
 func set_live_tx(active: bool) -> void:
 	live_tx = active
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		if live_tx and _viewport == null:
+			_ensure_3d_stage()
+			_rebuild_npc()
 	if _viewport != null:
-		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if _paused else (SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE)
 	if _npc != null:
 		_npc.play_animation("Talk" if live_tx else "Idle")
+		if _npc.avatar() != null:
+			_npc.avatar().enable_face_anim = live_tx
+	if live_tx:
+		_bake_gen += 1
+	elif not _paused and is_inside_tree() and DisplayServer.get_name() != "headless" and _viewport != null:
+		_bake_gen += 1
+		_bake_and_release_stage(_bake_gen)
 	if _fg_layer != null:
 		_fg_layer.queue_redraw()
 
 
+func set_paused(paused: bool) -> void:
+	_paused = paused
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if _paused else (SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE)
+
+
 func _ensure_3d_stage() -> void:
+	if _baked_rect != null:
+		_baked_rect.visible = false
 	if _viewport != null:
 		return
 	_vp_container = SubViewportContainer.new()
@@ -147,8 +179,8 @@ func _ensure_3d_stage() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.size = VIEWPORT_RES
-	_viewport.msaa_3d = Viewport.MSAA_4X
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if _paused else (SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE)
 	_vp_container.add_child(_viewport)
 
 	# Portrait lighting: warm studio key + faction-tinted rim light + soft ambient fill
@@ -198,6 +230,7 @@ func _rebuild_npc() -> void:
 	_npc.body_type = "female" if bool(profile.get("is_female", false)) else "male"
 	_npc.initial_anim = "Talk" if live_tx else "Idle"
 	_viewport.add_child(_npc)
+	_npc.set_expression(expression)
 
 	# Hide ground contact shadow inside portrait bust viewport
 	var sh := _npc.get_node_or_null("ContactBlobShadow")
@@ -208,15 +241,55 @@ func _rebuild_npc() -> void:
 	var h_scale := float(profile.get("h_scale", 1.0))
 	var head_y := 1.67 * h_scale
 	var av := _npc.avatar()
+	if av != null:
+		av.enable_face_anim = live_tx
 	if av != null and av.skeleton() != null:
 		var sk := av.skeleton()
 		var hb := sk.find_bone("Head")
 		if hb >= 0:  # frame on the real head: the base of the Head bone plus half a head
-			head_y = (sk.get_bone_global_rest(hb).origin.y + 0.09) * _npc.scale.y
-	_cam.position = Vector3(0.11, head_y + 0.02, 1.24)
-	_cam.look_at(Vector3(0.0, head_y - 0.05, 0.0), Vector3.UP)
+			head_y = (sk.get_bone_global_rest(hb).origin.y + 0.11) * _npc.scale.y
+	_cam.position = Vector3(0.11, head_y + 0.01, 1.34)
+	_cam.look_at(Vector3(0.0, head_y - 0.04, 0.0), Vector3.UP)
 
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if _paused else (SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE)
+	_bake_gen += 1
+	if not live_tx and not _paused and is_inside_tree() and DisplayServer.get_name() != "headless":
+		_bake_and_release_stage(_bake_gen)
+
+
+func _bake_and_release_stage(gen: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await get_tree().process_frame
+	if not is_inside_tree() or gen != _bake_gen or live_tx or _paused or _viewport == null:
+		return
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree() or gen != _bake_gen or live_tx or _paused or _viewport == null:
+		return
+	var vp_tex := _viewport.get_texture()
+	var img := vp_tex.get_image() if vp_tex != null else null
+	if img != null and not img.is_empty():
+		if _baked_rect == null:
+			_baked_rect = TextureRect.new()
+			_baked_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_baked_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_baked_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_baked_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			add_child(_baked_rect)
+			move_child(_baked_rect, 0)
+		_baked_rect.texture = ImageTexture.create_from_image(img)
+		_baked_rect.visible = true
+	_teardown_3d_stage()
+
+
+func _teardown_3d_stage() -> void:
+	if _vp_container != null:
+		_vp_container.queue_free()
+		_vp_container = null
+	_viewport = null
+	_cam = null
+	_rim_light = null
+	_npc = null
 
 
 ## Build a portrait Control directly from a seed and ModularNPC parameters.

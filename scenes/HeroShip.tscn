@@ -1,14 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/hero_ship.gd" id="1_hero_ship"]
-[ext_resource type="PackedScene" path="res://assets/models/hero_ship.glb" id="2_ship_glb"]
 
 [node name="HeroShip" type="Node3D"]
 script = ExtResource("1_hero_ship")
 
 [node name="ShipVisualRoot" type="Node3D" parent="."]
-
-[node name="HeroShipModel" parent="ShipVisualRoot" instance=ExtResource("2_ship_glb")]
 
 [node name="ChaseCamera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.990268, 0.139173, 0, -0.139173, 0.990268, 0, 10.5, 34)

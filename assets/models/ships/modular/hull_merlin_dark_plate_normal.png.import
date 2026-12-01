@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnj3ol23wi6sn"
-path="res://.godot/imported/hull_merlin_dark_plate_normal.png-5ee783c385407f5898a3371dde1c35cc.ctex"
+path.s3tc="res://.godot/imported/hull_merlin_dark_plate_normal.png-5ee783c385407f5898a3371dde1c35cc.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5b2bd7c7517c93db3d4de9cce0e70b3b"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/ships/modular/hull_merlin_dark_plate_normal.png"
-dest_files=["res://.godot/imported/hull_merlin_dark_plate_normal.png-5ee783c385407f5898a3371dde1c35cc.ctex"]
+dest_files=["res://.godot/imported/hull_merlin_dark_plate_normal.png-5ee783c385407f5898a3371dde1c35cc.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs0m6i2mc1iou"
-path="res://.godot/imported/Plant_16-256x256.png-0b881662c96f4391a8ed3d07a6fcdd09.ctex"
+path.s3tc="res://.godot/imported/Plant_16-256x256.png-0b881662c96f4391a8ed3d07a6fcdd09.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/SBS Textures/SBS - Photorealistic Texture Pack 2 - 256x256/256x256/Plant/Plant_16-256x256.png"
-dest_files=["res://.godot/imported/Plant_16-256x256.png-0b881662c96f4391a8ed3d07a6fcdd09.ctex"]
+dest_files=["res://.godot/imported/Plant_16-256x256.png-0b881662c96f4391a8ed3d07a6fcdd09.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

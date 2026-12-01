@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmxpjn6sjnwes"
-path="res://.godot/imported/station_outpost_dark_plate.png-f5a0a225045e889e0cf262827f349e06.ctex"
+path.s3tc="res://.godot/imported/station_outpost_dark_plate.png-f5a0a225045e889e0cf262827f349e06.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "06a750fe1bf3f827095478b8b38e2430"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations/station_outpost_dark_plate.png"
-dest_files=["res://.godot/imported/station_outpost_dark_plate.png-f5a0a225045e889e0cf262827f349e06.ctex"]
+dest_files=["res://.godot/imported/station_outpost_dark_plate.png-f5a0a225045e889e0cf262827f349e06.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

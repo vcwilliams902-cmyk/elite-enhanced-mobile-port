@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyfekidlng61y"
-path="res://.godot/imported/Bldg_KonbiniShop_Photoreal_Tile_05-512x512.png-313d5c521284892a23e9fbfbf8e3e9ba.ctex"
+path.s3tc="res://.godot/imported/Bldg_KonbiniShop_Photoreal_Tile_05-512x512.png-313d5c521284892a23e9fbfbf8e3e9ba.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "85862dee7c0dfb50a82b35bcdb5f1625"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_KonbiniShop_Photoreal_Tile_05-512x512.png"
-dest_files=["res://.godot/imported/Bldg_KonbiniShop_Photoreal_Tile_05-512x512.png-313d5c521284892a23e9fbfbf8e3e9ba.ctex"]
+dest_files=["res://.godot/imported/Bldg_KonbiniShop_Photoreal_Tile_05-512x512.png-313d5c521284892a23e9fbfbf8e3e9ba.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bui7qhe6fusnh"
-path="res://.godot/imported/Bldg_SpacerBar_Corner_Wall_02-256x256.png-79227d3ac12022b2ab0bbfbdd32251ee.ctex"
+path.s3tc="res://.godot/imported/Bldg_SpacerBar_Corner_Wall_02-256x256.png-79227d3ac12022b2ab0bbfbdd32251ee.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "bd56c4ef83e6bbf55cd61169b7ce0f8d"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/buildings/Bldg_SpacerBar_Corner_Wall_02-256x256.png"
-dest_files=["res://.godot/imported/Bldg_SpacerBar_Corner_Wall_02-256x256.png-79227d3ac12022b2ab0bbfbdd32251ee.ctex"]
+dest_files=["res://.godot/imported/Bldg_SpacerBar_Corner_Wall_02-256x256.png-79227d3ac12022b2ab0bbfbdd32251ee.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
