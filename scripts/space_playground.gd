@@ -46,7 +46,7 @@ enum Zone { FLIGHT, PROMENADE, SHIP }
 
 ## Off: docking opens the station menu (Elite style) and the promenade is not walked. The walking code is all still
 ## here; set this back to true to bring the on-foot station and boarding ramp back.
-const WALKABLE_INTERIORS := false
+const WALKABLE_INTERIORS := true
 
 @onready var ship: HeroShip = $HeroShip
 @onready var sector_root: Node3D = $SectorRoot
@@ -122,6 +122,17 @@ var _dock_stop: bool = false
 var _orbit_t: float = 0.0
 var _sun_state: int = SunRules.Heat.SAFE
 var _sun_burn_acc: float = 0.0
+var _scoop_accum_t: float = 0.0
+var _scoop_active: bool = false
+var _scoop_rate_now: float = 0.0
+var _scoop_toast_cd: float = 0.0
+var _customs_scanned_this_approach: bool = false
+var _customs_scan_t: float = 0.0
+var _customs_scan_dur: float = 0.0
+var _hail_ui: HailUI = null
+var _active_encounter: Dictionary = {}
+var _encounter_cd: float = 85.0
+var _encounter_rng := RandomNumberGenerator.new()
 var _toast_timer: float = 0.0
 var _ship_log_open: bool = false
 var _has_station: bool = true
@@ -151,6 +162,7 @@ var _bar_hull: SpaceUI.InstrumentBar
 var _bar_shld: SpaceUI.InstrumentBar
 var _bar_cap: SpaceUI.InstrumentBar
 var _bar_spool: SpaceUI.InstrumentBar
+var _lbl_pips: Label
 var _lbl_flags: Label
 var _radar: SpaceUI.OrbitalRadarWidget
 var _speedo: SpaceUI.SpeedoWidget
@@ -339,7 +351,8 @@ func _exit_to_promenade() -> void:
 	if not ship.docked:
 		_show_toast("NOT DOCKED — SETTLE ON BERTH A-1 TO DISEMBARK ([L] AUTO-DOCK)", 3.5)
 		return
-	if not WALKABLE_INTERIORS:
+	var hull_id := String(GameState.ship_loadout().get("hull", ShipHulls.STARTER))
+	if not WALKABLE_INTERIORS or not ShipHulls.is_walkable_hull(hull_id):
 		_open_station_menu()
 		return
 	_begin_transition("promenade", 0)
@@ -354,6 +367,9 @@ func _open_station_menu() -> void:
 		_station_menu.name = "StationMenu"
 		add_child(_station_menu)
 		_station_menu.host_sync = func() -> void:
+			var hull_id := String(GameState.ship_loadout().get("hull", ShipHulls.STARTER))
+			if ship.sync_hull_model(hull_id) and combat != null:
+				combat.sync_turret_mounts()
 			if ship.ship_refs is Dictionary and not (ship.ship_refs as Dictionary).is_empty():
 				HeroShipBuilder.sync_from_game_state(ship.ship_refs)
 			_autosave()  # every deal at the station is kept, as Continue opens here
@@ -610,6 +626,13 @@ func _sit_down() -> void:
 
 ## Out of the chair to stand beside it. The ship keeps flying if its autopilot is on.
 func _stand_up() -> void:
+	var hull_id := String(GameState.ship_loadout().get("hull", ShipHulls.STARTER))
+	if not ShipHulls.is_walkable_hull(hull_id):
+		if ship.docked:
+			_open_station_menu()
+		else:
+			_show_toast("NO WALKABLE INTERIOR ON %s" % String(ShipHulls.get_hull(hull_id)["name"]).to_upper(), 2.5)
+		return
 	if ship.is_starter_ship:
 		if _zone_busy:
 			return
@@ -1087,14 +1110,25 @@ func _check_gate_crossings() -> void:
 	_gate_local_prev = now
 
 
-## Through the vortex: the screen floods with the far star's colour, the system is swapped while it is covered, and
-## it clears on the far side with the ship coasting out of that system's gate home.
-func _start_jump(dest: String) -> void:
+## Through the vortex (or FSD hyperspace jump): the screen floods with the far star's colour, the system is
+## swapped while it is covered, and it clears on the far side.
+func _start_jump(dest: String, via_drive: bool = false) -> void:
 	var here := String(_solar.system["name"])
-	var need := Economy.jump_fuel_pct(StarSystems.distance_ly(_stars, here, dest))
-	if GameState.fuel_pct < need:
-		_show_toast("NOT ENOUGH FUEL FOR %s — NEEDS %d%%, HAVE %d%%" % [StarSystems.system_label(dest).to_upper(), need, GameState.fuel_pct], 4.0, "warn")
-		return
+	var dist_ly := StarSystems.distance_ly(_stars, here, dest)
+	var drive_pct := GameState.drive_jump_fuel_pct(dist_ly)
+	var need: int
+	if via_drive:
+		var prob := GameState.drive_jump_problem(dest, _stars)
+		if prob != "":
+			_show_toast("JUMP ABORTED — %s" % prob, 4.0, "warn")
+			return
+		need = drive_pct
+	else:
+		var gate_pct := Economy.jump_fuel_pct(dist_ly)
+		need = mini(gate_pct, drive_pct) if drive_pct > 0 else gate_pct
+		if GameState.fuel_pct < need:
+			_show_toast("NOT ENOUGH FUEL FOR %s — NEEDS %d%%, HAVE %d%%" % [StarSystems.system_label(dest).to_upper(), need, GameState.fuel_pct], 4.0, "warn")
+			return
 	GameState.fuel_pct -= need
 	_jumping = true
 	var star := StarSystems.find_star(_stars, dest)
@@ -1110,7 +1144,8 @@ func _start_jump(dest: String) -> void:
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(rect)
 	var lbl := SpaceUI.make_hud_label(28, SpaceUI.COL_AMBER_HI, true)
-	lbl.text = "JUMP // %s\n%.2f LY" % [StarSystems.system_label(dest).to_upper(), StarSystems.distance_ly(_stars, here, dest)]
+	var tag := "HYPERSPACE JUMP" if via_drive else "JUMP"
+	lbl.text = "%s // %s\n%.2f LY" % [tag, StarSystems.system_label(dest).to_upper(), dist_ly]
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1120,7 +1155,7 @@ func _start_jump(dest: String) -> void:
 	var tw := layer.create_tween()
 	tw.tween_property(rect, "color:a", 1.0, JUMP_FADE_IN_S)
 	tw.parallel().tween_property(lbl, "modulate:a", 1.0, JUMP_FADE_IN_S)
-	tw.tween_callback(_jump_to.bind(dest))
+	tw.tween_callback(_jump_to.bind(dest, false, via_drive))
 	tw.tween_interval(JUMP_HOLD_S)
 	tw.tween_callback(func() -> void: Sfx.play("sc_drop", -3.0))
 	tw.tween_property(rect, "color:a", 0.0, JUMP_FADE_OUT_S)
@@ -1132,13 +1167,16 @@ func _start_jump(dest: String) -> void:
 
 
 ## Swap to another system and put the ship just out of its gate back to where it came from, heading in.
-func _jump_to(dest: String, restoring: bool = false) -> void:
+func _jump_to(dest: String, restoring: bool = false, via_drive: bool = false) -> void:
 	var from := String(_solar.system["name"])
 	var def := StarSystems.describe(dest, _stars)
 	if def.is_empty():
 		return
 	GameState.current_system = dest
 	combat.clear()
+	_customs_scanned_this_approach = false
+	_customs_scan_t = 0.0
+	_customs_scan_dur = 0.0
 	if not restoring:
 		GameState.market_day += 1
 	_solar.rebuild(def)
@@ -1176,7 +1214,7 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 		_sector_s = 1.0
 	var spect := String(def["star"].get("spect", "G"))
 	sun.light_color = Color.WHITE if home else Color.WHITE.lerp(StarSystems.star_color(spect), 0.45)
-	var back := _gates.gate_to(from)
+	var back := -1 if via_drive else _gates.gate_to(from)
 	var at: Vec3D
 	var facing: Vector3
 	if back >= 0:
@@ -1197,12 +1235,16 @@ func _jump_to(dest: String, restoring: bool = false) -> void:
 	_locate_ship()
 	GameState.advance_route()
 	var next_hop := GameState.next_route_hop()
+	GameState.jump_destination = next_hop
 	if next_hop != "":
 		_target_gate_to(next_hop)
-	var where := "HOME TO SOL" if home else "ARRIVED IN %s" % String(def["label"]).to_upper()
+	var is_fr := Frontier.is_frontier(dest)
+	var where := "HOME TO SOL" if home else ("FRONTIER // %s" % String(def["label"]).to_upper() if is_fr else "ARRIVED IN %s" % String(def["label"]).to_upper())
 	var extra := ""
 	if next_hop != "":
-		extra = " · ROUTE NEXT: %s" % StarSystems.system_label(next_hop).to_upper()
+		extra = " · ROUTE NEXT: %s ([J] JUMP)" % StarSystems.system_label(next_hop).to_upper()
+	elif is_fr:
+		extra = " — UNCHARTED ([H] SCAN · [M] MAP)"
 	elif _has_station and not home:
 		extra = " · BASE: %s ([T] DOCK · [M] MAP)" % GameState.station_name.to_upper()
 	else:
@@ -1382,7 +1424,7 @@ func _update_cruise_target() -> void:
 		ship.cruise_stop_m = DOCK_STOP_M
 
 
-## Draw the system around the ship, and the Sun's heat.
+## Draw the system around the ship, the Sun's heat, and star fuel scooping.
 func _update_solar(delta: float) -> void:
 	if _solar == null:
 		return
@@ -1391,7 +1433,7 @@ func _update_solar(delta: float) -> void:
 	_gates.draw_view(_sol_to_world)
 	_solar.draw_view(_sol_to_world, _station_rel().length() + STATION_REACH_M if _far and sector_root.visible else 0.0)
 
-	# Heat applies only to a ship out in space. Docked, it is in the station, far from the Sun.
+	# Heat & scooping apply only to a ship out in space. Docked, it is in the station, far from the Sun.
 	var in_space := _zone_kind == Zone.FLIGHT and not ship.docked
 	var dist: float = _solar.bodies[0]["dist"]
 	var state := SunRules.heat_state(dist, _solar.sun_radius) if in_space else SunRules.Heat.SAFE
@@ -1401,7 +1443,9 @@ func _update_solar(delta: float) -> void:
 			_show_toast("SUN HEAT: hull temperature rising. Turn away.", SOL_HULL_BURN_TOAST_S, "warn")
 		elif state == SunRules.Heat.BURNING:
 			_show_toast("SUN BURN: hull is taking damage. Get out!", SOL_HULL_BURN_TOAST_S, "warn")
-	var burn := SunRules.burn_dps(dist, _solar.sun_radius) if in_space else 0.0
+	var st := GameState.ship_stats()
+	var heat_eff := float(st.get("heat_eff", 1.0))
+	var burn := SunRules.effective_burn_dps(dist, _solar.sun_radius, heat_eff) if in_space else 0.0
 	if burn > 0.0:
 		_sun_burn_acc += burn * delta
 		var whole := int(_sun_burn_acc)
@@ -1409,16 +1453,85 @@ func _update_solar(delta: float) -> void:
 			GameState.hull_hp = maxi(0, GameState.hull_hp - whole)
 			_sun_burn_acc -= float(whole)
 
+	_scoop_toast_cd = maxf(0.0, _scoop_toast_cd - delta)
+	var scoop_tps := float(st.get("scoop_tps", 0.0))
+	var spect := String((_solar.system.get("star", {}) as Dictionary).get("spect", "G"))
+	var rate := SunRules.scoop_rate_tps(dist, _solar.sun_radius, scoop_tps, spect) if (in_space and GameState.fuel_pct < 100) else 0.0
+	_scoop_active = rate > 0.0001
+	_scoop_rate_now = rate
+	if _scoop_active:
+		var cap_t := maxf(0.1, float(st.get("fuel_cap_t", 2.0)))
+		_scoop_accum_t += rate * delta
+		var one_pct_t := cap_t * 0.01
+		if _scoop_accum_t >= one_pct_t:
+			var pct_gain := int(_scoop_accum_t / one_pct_t)
+			_scoop_accum_t -= float(pct_gain) * one_pct_t
+			GameState.fuel_pct = mini(100, GameState.fuel_pct + pct_gain)
+			Sfx.play("scoop_tick", -14.0, 1.0 + float(GameState.fuel_pct) * 0.003)
+			if GameState.fuel_pct >= 100:
+				_show_toast("FUEL SCOOPING COMPLETE — TANK 100%", 3.0, "chime")
+				_scoop_accum_t = 0.0
+			elif _scoop_toast_cd <= 0.0:
+				_scoop_toast_cd = 2.0
+				_show_toast("FUEL SCOOPING: +%.2f T/S · FUEL %d%%" % [rate, GameState.fuel_pct], 2.0, "chime")
+	else:
+		_scoop_accum_t = 0.0
 
-## Drop out of a jump outside the Sun. Only from open space: the ship has to leave the station first.
+
+## Engage the Jump Drive to jump to the plotted/locked star system. Only from open space.
 func _jump_into_system() -> void:
-	if _zone_kind != Zone.FLIGHT:
+	if _zone_kind != Zone.FLIGHT or _jumping:
 		return
 	if ship.docked or ship.region != StationFlightVolume.Region.SPACE:
-		_show_toast("Leave the station before jumping.", 2.5)
+		_show_toast("Leave the station before engaging the Jump Drive.", 2.5, "warn")
 		return
-	_put_ship_at(Vec3D.new().plus(SunRules.jump_in_position(_solar.sun_radius)))
-	_show_toast("JUMP: arrived outside the Sun.", 3.0)
+	var dest := GameState.jump_destination if GameState.jump_destination != "" else GameState.next_route_hop()
+	if dest == "" or dest == GameState.current_system:
+		_show_toast("NO JUMP TARGET — OPEN GALAXY MAP [M] TO PLOT A ROUTE", 3.5)
+		return
+	_start_jump(dest, true)
+
+
+## Discovery Scanner ("Honk"): catalogues bodies in range and banks Universal Cartographics survey data.
+func _run_discovery_scan() -> void:
+	if _zone_kind != Zone.FLIGHT or ship.docked:
+		return
+	var res := GameState.record_system_scan(_solar.system)
+	if not bool(res.get("ok", false)):
+		_show_toast(String(res.get("error", "SCAN FAILED")), 3.0, "warn")
+		return
+	Sfx.play("honk", -5.0, 1.0)
+	if bool(res.get("already", false)):
+		_show_toast("SYSTEM ALREADY SURVEYED (%d BODIES)" % int(res["bodies"]), 3.0)
+	else:
+		var tag := "FRONTIER DISCOVERY" if bool(res.get("frontier", false)) else "SYSTEM SURVEYED"
+		_show_toast("%s: %d BODIES CATALOGUED (+%d CR DATA)" % [tag, int(res["bodies"]), int(res["value"])], 4.5, "chime")
+
+
+## Surface Survey Probe: maps the locked planet/moon/comet when in close orbital range.
+func _launch_survey_probe() -> void:
+	if _zone_kind != Zone.FLIGHT or ship.docked:
+		return
+	if waypoints.is_empty() or active_wp_idx < 0 or active_wp_idx >= waypoints.size():
+		return
+	var wp: Dictionary = waypoints[active_wp_idx]
+	if not wp.has("body"):
+		_show_toast("LOCK A PLANET OR MOON [B] TO LAUNCH SURVEY PROBE", 3.0, "warn")
+		return
+	var body_name := String(wp["body"])
+	var b := _solar.body(body_name)
+	if b.is_empty():
+		return
+	var max_probe_dist := maxf(SolarNav.stop_distance(float(b["r"]), bool(b["star"])) * 2.5, float(b["r"]) * 6.0)
+	if float(b["dist"]) > max_probe_dist:
+		_show_toast("TOO FAR TO PROBE %s (%s / MAX %s)" % [body_name.to_upper(), SpaceUI.format_dist(float(b["dist"])), SpaceUI.format_dist(max_probe_dist)], 3.5, "warn")
+		return
+	var res := GameState.record_body_probe(GameState.current_system, body_name, b.get("def", {}))
+	if not bool(res.get("ok", false)):
+		_show_toast(String(res.get("error", "PROBE FAILED")), 3.0, "warn")
+		return
+	Sfx.play("probe", -4.0, 1.0)
+	_show_toast("PROBE MAPPED %s (+%d CR DATA · %d PROBES LEFT)" % [body_name.to_upper(), int(res["value"]), GameState.probes], 4.0, "chime")
 
 
 ## Put the ship at rest at a place in the Sol frame, far from the station.
@@ -1861,6 +1974,9 @@ func _build_flight_hud() -> void:
 	sys_bars.add_child(_bar_shld)
 	sys_bars.add_child(_bar_cap)
 	sys_bars.add_child(_bar_spool)
+	_lbl_pips = SpaceUI.make_label(11, SpaceUI.COL_AMBER_HI, true)
+	_lbl_pips.text = "SYS ■■□□  ENG ■■□□  WEP ■■□□"
+	sys_bars.add_child(_lbl_pips)
 	sys_card.add_content(sys_bars)
 	tr_box.add_child(sys_card)
 
@@ -2060,7 +2176,9 @@ func _set_walk_mode(enabled: bool) -> void:
 		walk_player.custom_up_node = ship.ship_visual_root
 		walk_player.zero_g_active = false
 		walk_player.ladder_count = 0
-		var walk_spawn := Vector3(0.0, 1.18, -5.8) if ship.is_starter_ship else Vector3(0.0, 14.65, 0.3)
+		var walk_spawn := Vector3(0.0, 14.65, 0.3)
+		if ship.is_starter_ship:
+			walk_spawn = ship.ship_model.get_meta("walk_spawn", Vector3(0.0, 4.05, -5.0)) if ship.ship_model != null else Vector3(0.0, 4.05, -5.0)
 		walk_player.global_position = ship.ship_visual_root.global_transform * walk_spawn
 		walk_player.velocity = Vector3.ZERO
 		walk_player.yaw = 0.0
@@ -2087,9 +2205,10 @@ func _nearest_interior_station() -> String:
 		return ""
 	var local_p := ship.ship_visual_root.global_transform.affine_inverse() * walk_player.global_position
 	if ship.is_starter_ship:
-		if local_p.distance_to(Vector3(0.0, 1.05, -7.45)) <= 3.0:
+		var helm_p: Vector3 = ship.ship_model.get_meta("helm_pos", Vector3(0.0, 4.05, -6.5)) if ship.ship_model != null else Vector3(0.0, 4.05, -6.5)
+		if local_p.distance_to(helm_p) <= 3.2:
 			return "ship_helm"
-		if local_p.distance_to(Vector3(0.0, 1.05, -1.5)) <= 2.8:
+		if local_p.distance_to(Vector3(0.0, 1.05, 0.0)) <= 2.8:
 			return "ship_log"
 		return ""
 	if local_p.distance_to(Vector3(0.0, 15.3, -1.2)) <= 3.0:
@@ -2137,6 +2256,7 @@ func _open_galaxy_map(open_system_directly: bool = false) -> void:
 		_galaxy_map.overlay_mode = true
 		_galaxy_map.closed.connect(_close_galaxy_map)
 		_galaxy_map.route_targeted.connect(_on_galaxy_route_targeted)
+		_galaxy_map.drive_jump_targeted.connect(_on_galaxy_drive_jump_targeted)
 		_galaxy_map.body_targeted.connect(_on_system_body_targeted)
 		_galaxy_map_layer.add_child(_galaxy_map)
 	_galaxy_map.visible = true
@@ -2178,9 +2298,10 @@ func _toggle_pause_menu(open: bool) -> void:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.text = (
 			"FLIGHT:  [W/S] Throttle  ·  [A/D] Strafe  ·  [Space/C] Up/Down  ·  [Q/E] Roll  ·  [Arrows] Pitch/Yaw\n"
-			+ "         [Z] Toggle Mouse Aim  ·  [1/2/3] Gear  ·  [L] Auto-Launch / Dock\n"
-			+ "         [O] Cruise  ·  [J] Jump  ·  [M] Galaxy Map  ·  [K] System Map\n"
-			+ "         [N/T] Target  ·  [R] Lock Hostile  ·  [X / Left Mouse] Fire  ·  [G] Combat Assist  ·  [V] Camera\n\n"
+			+ "         [Z] Mouse Aim  ·  [1/2/3] Gear  ·  [4/5/6/7] Pips (SYS/ENG/WEP/BAL)\n"
+			+ "         [O] Cruise  ·  [J] Hyperspace Jump  ·  [M] Galaxy Map  ·  [K] System Map  ·  [L] Auto-Dock\n"
+			+ "         [N/T] Target  ·  [B] Planets/Gates  ·  [H] System Scan  ·  [P] Survey Probe  ·  [V] Camera\n"
+			+ "COMBAT:  [R] Lock Hostile  ·  [X / LMB] Fire  ·  [Y] Seeker Missile  ·  [8/9/0] Chaff/SCB/Sink  ·  [G] Assist\n\n"
 			+ "DOCKED:  [E / Y] Station Services  ·  [L] Auto-Launch\n"
 			+ "ON FOOT: [U] Walk Ship / Resume Helm  ·  [G] Zero-G  ·  [E] Interact"
 		)
@@ -2277,8 +2398,15 @@ func _resume_from_last_dock() -> void:
 
 
 func _on_galaxy_route_targeted(next_hop: String) -> void:
+	GameState.jump_destination = next_hop
 	if _target_gate_to(next_hop):
-		_show_toast("ROUTE LOCKED: GATE %s — PRESS [O] TO CRUISE" % StarSystems.system_label(next_hop).to_upper(), 4.0, "select")
+		_show_toast("ROUTE LOCKED: %s — [O] CRUISE TO GATE · OR [J] HYPERSPACE JUMP" % StarSystems.system_label(next_hop).to_upper(), 4.5, "select")
+
+
+func _on_galaxy_drive_jump_targeted(next_hop: String) -> void:
+	GameState.jump_destination = next_hop
+	if _gates.gate_to(next_hop) < 0:
+		_show_toast("FSD TARGET LOCKED: %s — PRESS [J] IN OPEN SPACE TO JUMP" % StarSystems.system_label(next_hop).to_upper(), 4.5, "select")
 
 
 func _on_system_body_targeted(target_kind: String, target_name: String) -> void:
@@ -2304,6 +2432,8 @@ func _on_system_body_targeted(target_kind: String, target_name: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if station_menu_open():
 		return  # the station menu takes its own input
+	if _hail_ui != null and _hail_ui.is_open:
+		return  # the subspace hail modal takes its own input
 	if _pause_open and (event.is_action_pressed("ui_cancel") or event.is_action_pressed(GameInput.PAUSE)):
 		_toggle_pause_menu(false)
 		get_viewport().set_input_as_handled()
@@ -2316,6 +2446,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			and not walking_interior and not _pause_open and not _galaxy_map_open and not _ship_log_open:
 		_open_station_menu()
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventJoypadButton and event.pressed and _zone_kind == Zone.FLIGHT and not ship.docked \
+			and not walking_interior and not _pause_open and not _galaxy_map_open and not _ship_log_open:
+		match (event as InputEventJoypadButton).button_index:
+			JOY_BUTTON_DPAD_LEFT:
+				if ship.pips.allocate("sys"):
+					Sfx.ui("blip")
+			JOY_BUTTON_DPAD_UP:
+				if ship.pips.allocate("eng"):
+					Sfx.ui("blip")
+			JOY_BUTTON_DPAD_RIGHT:
+				if ship.pips.allocate("wep"):
+					Sfx.ui("blip")
+			JOY_BUTTON_DPAD_DOWN:
+				ship.pips.reset()
+				Sfx.ui("blip_down")
+			JOY_BUTTON_LEFT_SHOULDER:
+				combat.lock_next()
+			JOY_BUTTON_RIGHT_SHOULDER:
+				if combat.has_method("trigger_missile_fire"):
+					combat.call("trigger_missile_fire")
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
@@ -2383,10 +2534,38 @@ func _unhandled_input(event: InputEvent) -> void:
 			_exit_to_promenade()
 		KEY_J:
 			_jump_into_system()
+		KEY_H:
+			_run_discovery_scan()
+		KEY_P:
+			_launch_survey_probe()
 		KEY_R:
 			combat.lock_next()
 		KEY_G:
 			combat.toggle_assist()
+		KEY_4:
+			if ship.pips.allocate("sys"):
+				Sfx.ui("blip")
+		KEY_5:
+			if ship.pips.allocate("eng"):
+				Sfx.ui("blip")
+		KEY_6:
+			if ship.pips.allocate("wep"):
+				Sfx.ui("blip")
+		KEY_7:
+			ship.pips.reset()
+			Sfx.ui("blip_down")
+		KEY_8:
+			if not ship.docked:
+				combat.trigger_chaff()
+		KEY_9:
+			if not ship.docked:
+				combat.trigger_shield_cell()
+		KEY_0:
+			if not ship.docked:
+				combat.trigger_heatsink()
+		KEY_Y:
+			if not ship.docked:
+				combat.trigger_missile_fire()
 		KEY_F6:
 			var ufo_id: String = ShipArchetypes.UFO_IDS[combat.hostiles.size() % ShipArchetypes.UFO_IDS.size()]
 			var spawned := combat.spawn_saucer(Vector3(260.0, 90.0, -1800.0), 0, ufo_id)
@@ -2467,6 +2646,8 @@ func _physics_process(delta: float) -> void:
 	if asteroid_field != null:
 		asteroid_field.step(delta, _ship_sol, _sol_to_world, _zone_kind == Zone.FLIGHT and not ship.docked)
 	combat.step(delta)
+	_step_customs_scan(delta)
+	_step_encounters(delta)
 
 	# 2. Update station clearance & autopilot target in current render coords
 	ship.station_clearance_m = _compute_station_clearance(station_ext.to_station(ship.global_position))
@@ -2491,6 +2672,108 @@ func _physics_process(delta: float) -> void:
 			p.z = fposmod(p.z + DUST_HALF, DUST_HALF * 2.0) - DUST_HALF
 			_dust_positions[i] = p
 			mm.set_instance_transform(i, Transform3D(dust_basis, p))
+
+
+func _step_encounters(delta: float) -> void:
+	if _zone_kind != Zone.FLIGHT or ship.docked or walking_interior or _pause_open or _galaxy_map_open or _ship_log_open or _jumping:
+		return
+	if ship.autopilot != HeroShip.AutopilotMode.MANUAL:
+		return
+	if _hail_ui != null and _hail_ui.is_open:
+		return
+	if not combat.hostiles.is_empty():
+		return
+	if _has_station and _station_rel().length() < 16000.0:
+		return
+	_encounter_cd -= delta
+	if _encounter_cd <= 0.0:
+		_encounter_cd = randf_range(80.0, 125.0)
+		trigger_encounter("")
+
+
+## Trigger a Star Trek / Freelancer subspace hail encounter (random or forced_kind).
+func trigger_encounter(forced_kind: String = "") -> void:
+	if _hail_ui == null:
+		_hail_ui = HailUI.new()
+		_hail_ui.name = "HailUI"
+		add_child(_hail_ui)
+		_hail_ui.choice_picked.connect(_on_hail_choice_picked)
+	if _encounter_rng.seed == 0:
+		_encounter_rng.randomize()
+	_active_encounter = Encounters.roll_encounter(GameState.current_system, GameState.total_cargo(), _encounter_rng, forced_kind)
+	ship.pilot_active = false
+	Sfx.play("hail", -5.0, 1.0)
+	_hail_ui.open(_active_encounter)
+
+
+func _on_hail_choice_picked(idx: int) -> void:
+	ship.pilot_active = not walking_interior and not _pause_open
+	if _active_encounter.is_empty():
+		return
+	var res := Encounters.resolve_choice(_active_encounter, idx, GameState)
+	_active_encounter.clear()
+	var msg := String(res.get("toast", ""))
+	if msg != "":
+		_show_toast(msg, 4.5, String(res.get("tone", "")))
+	var hostiles_n := int(res.get("spawn_hostiles", 0))
+	if hostiles_n > 0:
+		combat.spawn_arrival_patrol(hostiles_n)
+	var salvage: Array = res.get("spawn_salvage", [])
+	if not salvage.is_empty() and asteroid_field != null:
+		var fwd := -ship.global_transform.basis.z
+		for i in salvage.size():
+			var off := fwd * (320.0 + float(i) * 45.0) + Vector3(randf_range(-60.0, 60.0), randf_range(-30.0, 30.0), 0.0)
+			asteroid_field.spawn_chunk(_ship_sol.plus(_sol_to_world.inverse() * off), String(salvage[i]), Vector3.ZERO)
+
+
+func _step_customs_scan(delta: float) -> void:
+	if not _has_station or _zone_kind != Zone.FLIGHT or ship.docked:
+		_customs_scan_t = 0.0
+		_customs_scan_dur = 0.0
+		if ship.docked:
+			_customs_scanned_this_approach = false
+		return
+	var params := Crime.scan_params(GameState.current_system)
+	var range_m := float(params["range_m"])
+	var chance := float(params["chance"])
+	if range_m <= 0.0 or chance <= 0.0:
+		_customs_scan_t = 0.0
+		return
+	var dist := _station_rel().length()
+	if dist > range_m * 1.5:
+		_customs_scanned_this_approach = false
+		_customs_scan_t = 0.0
+		_customs_scan_dur = 0.0
+		return
+	var silent_cool := combat != null and combat.has_method("is_silent_cool") and bool(combat.call("is_silent_cool"))
+	if _customs_scan_dur > 0.0:
+		if silent_cool or dist > range_m * 1.3:
+			_customs_scan_t = 0.0
+			_customs_scan_dur = 0.0
+			_show_toast("CUSTOMS SCAN BROKEN — SIGNATURE LOST", 2.5, "chime")
+			return
+		_customs_scan_t += delta
+		if _customs_scan_t >= _customs_scan_dur:
+			_customs_scan_t = 0.0
+			_customs_scan_dur = 0.0
+			var illegal := Crime.contraband_in_hold(GameState.current_system, GameState.cargo)
+			if illegal.is_empty():
+				_show_toast("CUSTOMS SCAN COMPLETE — MANIFEST CLEAR", 3.0)
+			else:
+				var fine := Crime.compute_fine(GameState.current_system, illegal, GameState.market_day)
+				var fac := String(GalaxyNetwork.system_info(GameState.current_system).get("faction", "TERRAN"))
+				GameState.add_fine(fac, fine)
+				GameState.adjust_faction_rep(fac, -8)
+				Sfx.play("warn", -3.0, 0.9)
+				_show_toast("CONTRABAND DETECTED — FINED %d CR (%s)" % [fine, fac], 5.0, "warn")
+		return
+	if not _customs_scanned_this_approach and not silent_cool and not ship.departing and dist <= range_m:
+		_customs_scanned_this_approach = true
+		if randf() <= chance:
+			_customs_scan_dur = float(params["duration_s"])
+			_customs_scan_t = 0.0
+			Sfx.play("scan_warn", -4.0, 1.0)
+			_show_toast("CUSTOMS SCAN DETECTED — %dS (DOCK, BOOST AWAY, OR HEAT SINK [0])" % roundi(_customs_scan_dur), 4.0, "warn")
 
 
 func _resolve_collision() -> void:
@@ -2535,7 +2818,8 @@ func _sync_ship_modules() -> void:
 	var st := GameState.ship_stats()
 	ship.module_thrust = clampf(float(st["thrust_factor"]), 0.3, 1.8)
 	var dist: Dictionary = st.get("dist", {})
-	ship.boost_recharge_k = clampf(float(dist.get("eng_rate", STOCK_ENG_RATE)) / STOCK_ENG_RATE, 0.5, 2.5)
+	var eng_rate := float(dist.get("eng_rate", STOCK_ENG_RATE))
+	ship.boost_recharge_k = ship.pips.boost_recharge_mult(eng_rate) if ship.pips != null else clampf(eng_rate / STOCK_ENG_RATE, 0.5, 2.5)
 
 
 const STOCK_ENG_RATE := 1.2  # a 1E power distributor's engine rate
@@ -2636,6 +2920,8 @@ func _update_flight_hud() -> void:
 	_bar_shld.set_value(GameState.shield_ratio())
 	_bar_cap.set_value(ship.boost_capacitor)
 	_bar_spool.set_value(ship.supercruise_spool, "LOCK" if ship.supercruise_spool >= 0.99 else ("%d%%" % roundi(ship.supercruise_spool * 100.0)))
+	if _lbl_pips != null and ship.pips != null:
+		_lbl_pips.text = ship.pips.summary()
 	var cam_tag := "INTERIOR" if walking_interior else ("BRIDGE" if ship.use_cockpit_cam else "CHASE")
 	var fa_tag := "FA:ON" if ship.flight_assist else "DRIFT"
 	var aim_tag := "AIM:MOUSE" if ship.mouse_aim_enabled else "AIM:KEYS"
@@ -2669,7 +2955,7 @@ func _update_flight_hud() -> void:
 		else:
 			_lbl_controls.text = "E / Y STATION SERVICES · L AUTO-LAUNCH · W LIFT OFF\nV VIEW · ALT LOOK · F3 VIDEO"
 	else:
-		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL\n1/2/3 GEAR · N TARGET · B PLANETS/GATES · O CRUISE · L DOCK\nV VIEW · ALT LOOK · U STAND UP"
+		_lbl_controls.text = "W/S THRUST · A/D/SPC/C STRAFE · ARROWS STEER · Q/E ROLL · 4/5/6/7 PIPS\n1/2/3 GEAR · N/B TARGET · O CRUISE · J JUMP · H SCAN · P PROBE · L DOCK\nR LOCK · X FIRE · Y MISSILE · 8/9/0 CHAFF/SCB/SINK · V VIEW · U STAND"
 
 	# Bottom-Right Speedo
 	_speedo.set_data(

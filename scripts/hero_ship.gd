@@ -13,6 +13,13 @@ signal notice(text: String)  # something the pilot should be told
 
 const BASE_CHASE_FOV := 68.0
 const BASE_COCKPIT_FOV := 74.0
+const STARTER_SHIP_FILE := "res://ships/beowulf.ship"
+
+
+static func _load_hull_mesher() -> Script:
+	if ResourceLoader.exists("res://scripts/ship/ship_hull_mesher.gd"):
+		return load("res://scripts/ship/ship_hull_mesher.gd") as Script
+	return null
 ## 3.8x (2026-11-29, was 1.75): the flown hull now matches the Trek-orientation interior, which was sliced from
 ## hull_wedge.glb at this scale (~102 m long), so you can walk down the stern ramp at the foot of the real ship.
 const SHIP_SCALE := 3.8
@@ -81,6 +88,7 @@ var thrust_scale: float = 1.0
 ## the distributor refills the boost capacitor. Both are 1.0 for the stock starter.
 var module_thrust: float = 1.0
 var boost_recharge_k: float = 1.0
+var pips := PowerPips.new()
 
 var _cam_lag_offset: Vector3 = Vector3.ZERO
 var _cam_lag_roll: float = 0.0
@@ -96,6 +104,7 @@ const CANOPY_FRESNEL_ALPHA_CLEAR := 0.28
 var _canopy_mat: ShaderMaterial = null
 var _canopy_clarity: float = 0.0
 var is_starter_ship: bool = false
+var current_hull_id: String = ShipHulls.STARTER
 ## Starter Corvette's stern ramp + pressure shutter: sealed whenever the ship is off its pad (StarterSternRamp).
 var stern_ramp: StarterSternRamp = null
 ## Starter Corvette's cockpit holograms: 3D scanner + NAV / SHIP panels over the console (fed by SpacePlayground).
@@ -122,52 +131,114 @@ const ORBIT_RECENTER_AFTER_S := 4.0
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(StarportPlazaHub.SHIP_GLB):
-		var starter_scene := load(StarportPlazaHub.SHIP_GLB) as PackedScene
-		if starter_scene != null:
-			is_starter_ship = true
-			if ship_model != null:
-				ship_model.queue_free()
-			ship_model = starter_scene.instantiate() as Node3D
-			ship_model.name = "StarterShipModel"
-			ship_visual_root.transform = Transform3D.IDENTITY
-			ship_visual_root.add_child(ship_model)
-			StarportPlazaHub._apply_v4_vertex_lit(ship_model, "StarterShip_Interior_Lit", 2.2, 0.16)
-			StarportPlazaHub.add_starter_cabin_colliders(ship_model)
-			StarportPlazaHub.attach_alcubierre_rings(ship_model, 1.0)
-			for d in ship_model.find_children("DoorLeaf_*", "Node3D", true, false):
-				var dn := d as Node3D
-				dn.position.x += -1.05 if dn.name.ends_with("_L") else 1.05
-			# Make nose canopy crystal-clear from the pilot seat while keeping subtle glass sheen.
-			for g in ship_model.find_children("*Glass*", "MeshInstance3D", true, false):
-				var mi := g as MeshInstance3D
-				var gm := StandardMaterial3D.new()
-				gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				gm.albedo_color = Color(0.55, 0.82, 0.96, 0.14)
-				gm.roughness = 0.12
-				gm.metallic = 0.15
-				mi.material_override = gm
-			stern_ramp = StarterSternRamp.new()
-			stern_ramp.setup(ship_model, false)
-			cockpit_holo = StarterCockpitHolo.new()
-			ship_model.add_child(cockpit_holo)
-			cockpit_holo.setup_viewscreen(self)
-			cockpit_base_pos = Vector3(0.0, 2.22, -7.15)
-			cockpit_cam.position = cockpit_base_pos
-			cockpit_cam.fov = 76.0
-			cockpit_cam.near = 0.12
-			orbit_target = Vector3(0.0, 2.2, 0.5)
-			orbit_dist = 34.0
-			orbit_dist_min = 12.0
-			orbit_dist_max = 180.0
-			chase_cam.near = 0.2
-			_apply_orbit(0.0)
-			var audio_s := ShipAudio.new()
-			audio_s.name = "ShipAudio"
-			add_child(audio_s)
-			update_cameras()
-			return
+	var gs := get_node_or_null("/root/GameState")
+	var init_hull := String((gs.call("ship_loadout") as Dictionary).get("hull", ShipHulls.STARTER)) if gs != null else ShipHulls.STARTER
+	if not sync_hull_model(init_hull, true):
+		_setup_legacy_hero_model()
+	var audio := ShipAudio.new()
+	audio.name = "ShipAudio"
+	add_child(audio)
+	update_cameras()
 
+
+## Rebuild the flown exterior model to match `hull_id` (starter .ship, custom .ship, or ShipCreatorCatalog GLB).
+func sync_hull_model(hull_id: String, force: bool = false) -> bool:
+	var target_id := hull_id if hull_id != "" else ShipHulls.STARTER
+	if not force and target_id == current_hull_id and ship_model != null and is_instance_valid(ship_model):
+		return true
+	var hull := ShipHulls.get_hull(target_id)
+	var new_model: Node3D = null
+	var walkable_proc := false
+	var creator_id := String(hull.get("creator_id", ""))
+	if target_id == ShipHulls.STARTER and FileAccess.file_exists(STARTER_SHIP_FILE):
+		var ship_res := ShipFile.load_path(STARTER_SHIP_FILE)
+		if (ship_res["errors"] as Array).is_empty():
+			var mesher := _load_hull_mesher()
+			if mesher != null:
+				new_model = mesher.call("build_ship_node", ship_res["hull"], {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": true})
+				walkable_proc = new_model != null
+	elif String(hull.get("source", "")) == "file":
+		var mesher := _load_hull_mesher()
+		if mesher != null:
+			new_model = mesher.call("build_ship_node", hull, {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": true})
+			walkable_proc = new_model != null
+	elif creator_id != "":
+		new_model = ShipCreatorCatalog.build_ship_node({"hull": creator_id, "core": "standard", "drive": "twin_swept", "livery": "coalition"})
+	if new_model == null:
+		return false
+
+	current_hull_id = target_id
+	if ship_model != null and is_instance_valid(ship_model):
+		if ship_model.get_parent() != null:
+			ship_model.get_parent().remove_child(ship_model)
+		ship_model.queue_free()
+	ship_refs.clear()
+	_canopy_mat = null
+	_gear_node = null
+	ship_model = new_model
+	ship_visual_root.transform = Transform3D.IDENTITY
+
+	if walkable_proc:
+		is_starter_ship = true
+		ship_model.name = "StarterShipModel" if target_id == ShipHulls.STARTER else ("ProcShip_%s" % target_id)
+		ship_visual_root.add_child(ship_model)
+		var bounds: AABB = ship_model.get_meta("bounds", AABB())
+		var cockpit: Vector3 = ship_model.get_meta("cockpit_pos", Vector3(0.0, 4.6, -5.5))
+		cockpit_base_pos = Vector3(cockpit.x, bounds.end.y + 0.35, cockpit.z - 2.2)
+		cockpit_cam.position = cockpit_base_pos
+		cockpit_cam.fov = 76.0
+		cockpit_cam.near = 0.12
+		orbit_target = bounds.get_center()
+		orbit_dist = 52.0
+		orbit_dist_min = 20.0
+		orbit_dist_max = 220.0
+		chase_cam.near = 0.2
+		_apply_orbit(0.0)
+	else:
+		is_starter_ship = false
+		ship_model.name = "HullModel_%s" % target_id
+		var cls_scale := ShipCreatorCatalog.class_scale(creator_id)
+		ship_model.rotation_degrees = Vector3(90.0, 180.0, 0.0)
+		ship_model.scale = Vector3.ONE * cls_scale
+		HeroShipBuilder.set_ring_fold(ship_model, _ring_fold)
+		ship_visual_root.add_child(ship_model)
+		var hp_count := (hull.get("hardpoints", []) as Array).size()
+		ship_model.set_meta("weapon_mounts", _procedural_mounts(hp_count, cls_scale))
+		cockpit_base_pos = Vector3(0.0, 2.2 * cls_scale, -5.0 * cls_scale)
+		cockpit_cam.position = cockpit_base_pos
+		cockpit_cam.fov = BASE_COCKPIT_FOV
+		cockpit_cam.near = 0.25
+		orbit_target = Vector3.ZERO
+		orbit_dist = clampf(48.0 * cls_scale, 48.0, 240.0)
+		orbit_dist_min = maxf(24.0, orbit_dist * 0.4)
+		orbit_dist_max = maxf(180.0, orbit_dist * 3.0)
+		chase_cam.near = 0.4
+		_apply_orbit(0.0)
+	update_cameras()
+	return true
+
+
+static func _procedural_mounts(count: int, cls_scale: float) -> Array:
+	var presets := [
+		{"name": "PhaserPort", "pos": Vector3(-5.2, 0.5, -3.5) * cls_scale, "yaw_deg": 28.0},
+		{"name": "PhaserStarboard", "pos": Vector3(5.2, 0.5, -3.5) * cls_scale, "yaw_deg": -28.0},
+		{"name": "PhaserPortAux", "pos": Vector3(-7.0, 0.3, 1.0) * cls_scale, "yaw_deg": 42.0},
+		{"name": "PhaserStarboardAux", "pos": Vector3(7.0, 0.3, 1.0) * cls_scale, "yaw_deg": -42.0},
+		{"name": "PhaserDorsal", "pos": Vector3(0.0, 1.8, -4.5) * cls_scale, "yaw_deg": 0.0},
+	]
+	var out: Array = []
+	var m_scale := clampf(cls_scale * 0.42, 0.65, 1.6)
+	for i in maxi(1, count):
+		var base: Dictionary = (presets[i % presets.size()] as Dictionary).duplicate()
+		if i >= presets.size():
+			base["name"] = "PhaserMount%d" % (i + 1)
+		base["scale"] = m_scale
+		out.append(base)
+	return out
+
+
+func _setup_legacy_hero_model() -> void:
+	current_hull_id = ShipHulls.STARTER
 	# Legacy hero_ship.glb fallback (5-deck octagonal TNG interior)
 	# Orient hero_ship.glb (+Y nose, -Z dorsal canopy) into Godot flight coords (-Z nose, +Y dorsal)
 	# and scale 1.75x so the exterior Corvette hull encloses the full 5-deck octagonal TNG interior!
@@ -190,10 +261,6 @@ func _ready() -> void:
 	_canopy_mat = _find_canopy_material(ship_model)
 	_gear_node = ship_model.get_node_or_null("LandingGear") as Node3D
 	load_blueprint(ShipBlueprint.hero_blueprint())
-	var audio := ShipAudio.new()
-	audio.name = "ShipAudio"
-	add_child(audio)
-	update_cameras()
 
 
 ## Lit panes on the outside of the hull, one per window bay of the Trek interior (2026-11-29), so the window line
@@ -251,6 +318,8 @@ func load_blueprint(data: Dictionary) -> void:
 
 ## Phaser mounts in the ship frame, from the blueprint: [{"name", "pos", "yaw_deg"}].
 func weapon_mounts() -> Array:
+	if ship_model != null and ship_model.has_meta("weapon_mounts"):
+		return ship_model.get_meta("weapon_mounts")
 	if blueprint_grid == null:
 		return []
 	return ShipBlueprint.weapon_mounts(blueprint_grid)
@@ -649,9 +718,13 @@ func _step_manual_flight(
 	strafe_y: float
 ) -> void:
 	# 1. Crisp Freelancer-style rotational response with auto-bank roll
-	var pitch_target := _exp_curve(pitch_in) * 1.15
-	var yaw_target := _exp_curve(yaw_in) * 1.05
-	var roll_target := -_exp_curve(roll_in) * 1.65
+	var gs := get_node_or_null("/root/GameState")
+	var cb: Dictionary = gs.call("crew_bonuses") if (gs != null and gs.has_method("crew_bonuses")) else {}
+	var agil_k := float(cb.get("agility_mult", 1.0))
+	var spool_k := float(cb.get("spool_mult", 1.0))
+	var pitch_target := _exp_curve(pitch_in) * 1.15 * agil_k
+	var yaw_target := _exp_curve(yaw_in) * 1.05 * agil_k
+	var roll_target := -_exp_curve(roll_in) * 1.65 * agil_k
 	if flight_assist and absf(roll_in) < 0.05:
 		roll_target += yaw_target * (-0.36 if chair_frame and CHAIR_FLIPPED else 0.36)
 
@@ -680,7 +753,7 @@ func _step_manual_flight(
 		if fwd_in < -0.5 and sc_throttle <= 0.0 and linear_velocity.length() < 500.0:
 			set_gear(FlightGear.IMPULSE)
 		else:
-			supercruise_spool = move_toward(supercruise_spool, 1.0, delta * 0.5)
+			supercruise_spool = move_toward(supercruise_spool, 1.0, delta * 0.5 * spool_k)
 	else:
 		supercruise_spool = 0.0
 
@@ -702,10 +775,11 @@ func _step_manual_flight(
 			strafe_accel = 80.0
 			max_strafe = 95.0
 		FlightGear.IMPULSE:
-			max_fwd = 2400.0 if boost_active else 1200.0
-			fwd_accel = 780.0 if boost_active else 420.0
-			strafe_accel = 95.0
-			max_strafe = 240.0
+			var eng_k := pips.speed_mult()
+			max_fwd = (2400.0 if boost_active else 1200.0) * eng_k
+			fwd_accel = (780.0 if boost_active else 420.0) * eng_k
+			strafe_accel = 95.0 * eng_k
+			max_strafe = 240.0 * eng_k
 		FlightGear.SUPERCRUISE:
 			# Speed goes by how close things are: slow near the station and planets, very fast in between
 			var cap := supercruise_cap()
@@ -1136,7 +1210,7 @@ func get_max_gear_speed() -> float:
 		FlightGear.DOCKING:
 			return 140.0
 		FlightGear.IMPULSE:
-			return 2400.0 if boost_active else 1200.0
+			return (2400.0 if boost_active else 1200.0) * pips.speed_mult()
 		FlightGear.SUPERCRUISE:
 			return supercruise_cap()
 	return 1200.0

@@ -18,6 +18,7 @@ const NAMES := [
 	"sc_charge", "sc_engage", "sc_drop", "boost",
 	"clamp", "release", "impact",
 	"blip", "blip_down", "select", "chime", "warn",
+	"honk", "probe", "cannon", "missile", "chaff", "scoop_tick", "scan_warn", "hail",
 ]
 
 
@@ -40,6 +41,14 @@ static func make(sound: String) -> AudioStreamWAV:
 		"select": return _blip([1396.9], 0.035)
 		"chime": return _chime()
 		"warn": return _warn()
+		"honk": return _honk()
+		"probe": return _probe()
+		"cannon": return _cannon()
+		"missile": return _missile()
+		"chaff": return _chaff()
+		"scoop_tick": return _blip([1760.0, 2093.0], 0.03)
+		"scan_warn": return _blip([880.0, 659.2, 880.0], 0.07)
+		"hail": return _blip([784.0, 987.8, 1318.5], 0.08)
 	push_warning("SfxSynth: no recipe for '%s'" % sound)
 	return null
 
@@ -309,6 +318,71 @@ static func _warn() -> AudioStreamWAV:
 		var env := minf(1.0, seg / 0.005) * minf(1.0, (0.15 - seg) / 0.01)
 		out[i] = tanh(3.0 * sin(TAU * f * t)) * env
 	return _wav(_normalize(out, 0.5), SHOT_RATE)
+
+
+static func _honk() -> AudioStreamWAV:
+	var n := int(SHOT_RATE * 0.9)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / SHOT_RATE
+		var f := lerpf(165.0, 82.0, minf(1.0, t / 0.55))
+		var env := minf(1.0, t / 0.025) * exp(-t * 3.4)
+		out[i] = tanh(1.8 * (sin(TAU * f * t) + 0.45 * sin(TAU * f * 1.5 * t))) * env
+	return _wav(_fade_tail(_normalize(out, 0.8), 0.06), SHOT_RATE)
+
+
+static func _probe() -> AudioStreamWAV:
+	var n := int(SHOT_RATE * 0.35)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / SHOT_RATE
+		var f := lerpf(420.0, 1480.0, minf(1.0, t / 0.22))
+		var env := minf(1.0, t / 0.006) * exp(-t * 9.0)
+		out[i] = sin(TAU * f * t) * env
+	return _wav(_fade_tail(_normalize(out, 0.65), 0.03), SHOT_RATE)
+
+
+static func _cannon() -> AudioStreamWAV:
+	var rng := _rng(77)
+	var n := int(SHOT_RATE * 0.16)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / SHOT_RATE
+		var f := lerpf(210.0, 58.0, minf(1.0, t / 0.08))
+		var thud := sin(TAU * f * t) * exp(-t * 24.0)
+		var crack := rng.randf_range(-1.0, 1.0) * exp(-t * 48.0) * 0.7
+		out[i] = tanh(1.6 * (thud + crack))
+	return _wav(_fade_tail(_normalize(out, 0.85), 0.02), SHOT_RATE)
+
+
+static func _missile() -> AudioStreamWAV:
+	var rng := _rng(89)
+	var n := int(SHOT_RATE * 0.65)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var svf := [0.0, 0.0]
+	for i in n:
+		var t := float(i) / SHOT_RATE
+		var cutoff := lerpf(420.0, 2200.0, minf(1.0, t / 0.3))
+		var hiss := _svf_band(svf, rng.randf_range(-1.0, 1.0), cutoff, 0.4, SHOT_RATE)
+		var env := minf(1.0, t / 0.015) * exp(-t * 3.8)
+		out[i] = (hiss + 0.3 * sin(TAU * 130.0 * t)) * env
+	return _wav(_fade_tail(_normalize(out, 0.8), 0.05), SHOT_RATE)
+
+
+static func _chaff() -> AudioStreamWAV:
+	var rng := _rng(95)
+	var n := int(SHOT_RATE * 0.28)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / SHOT_RATE
+		var ping := sin(TAU * 2450.0 * t) * 0.25 + sin(TAU * 3120.0 * t) * 0.15
+		out[i] = (rng.randf_range(-1.0, 1.0) * 0.7 + ping) * exp(-t * 14.0)
+	return _wav(_fade_tail(_normalize(out, 0.7), 0.03), SHOT_RATE)
 
 
 # --- Building blocks --------------------------------------------------------------------

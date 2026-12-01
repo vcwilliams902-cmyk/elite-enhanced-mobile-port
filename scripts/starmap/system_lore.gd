@@ -280,8 +280,8 @@ static func population_info(system: String) -> Dictionary:
 
 
 ## Two-sentence system description: curated for anchor systems, Goat-Soup procedural for all others.
-static func blurb(system: String) -> String:
-	if Frontier.is_frontier(system):
+static func blurb(system: String, surveyed: Dictionary = {}) -> String:
+	if Frontier.is_frontier(system) and not Frontier.has_survey_data(system, surveyed):
 		return frontier_stub_text(system)
 	if ANCHOR_LORE.has(system):
 		return String(ANCHOR_LORE[system])
@@ -303,9 +303,30 @@ static func blurb(system: String) -> String:
 
 
 ## Complete system dossier dictionary for Galaxy Map and Terminal Intel screens.
-static func dossier(system: String) -> Dictionary:
+static func dossier(system: String, surveyed: Dictionary = {}) -> Dictionary:
 	if Frontier.is_frontier(system):
-		return frontier_dossier(system)
+		if not Frontier.has_survey_data(system, surveyed):
+			return frontier_dossier(system)
+		var fmeta := Frontier.system_info(system)
+		var srec: Dictionary = surveyed.get(system, {}) if surveyed.get(system, {}) is Dictionary else {}
+		return {
+			"system": system,
+			"label": String(fmeta.get("label", StarSystems.system_label(system))),
+			"station_name": "",
+			"faction": Frontier.FACTION_ID,
+			"security": "UNKNOWN",
+			"economy": "Unclaimed",
+			"tech_level": 0,
+			"government": "None",
+			"government_short": "NONE",
+			"scan_risk": "NONE",
+			"illegal_goods": [] as Array[String],
+			"population": "Uninhabited",
+			"gdp": "None",
+			"bodies": int(srec.get("bodies", 0)),
+			"blurb": blurb(system, surveyed),
+			"uncharted": false,
+		}
 	var meta := GalaxyNetwork.system_info(system)
 	var gov := government_info(system)
 	var pop := population_info(system)

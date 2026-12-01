@@ -45,36 +45,41 @@ var target: Saucer = null
 var heat := 0.0
 var overheated := false
 var fire_override := false             # tests hold the trigger with this
+var fire_missile_override := false
 var kills_this_session := 0
 var assist_on := true                  # combat assist: nose follows the target, ship closes to standoff range
 var pilot_locked := false              # the pilot chose this target (R, or by firing), so assist may fly the nose to it
 var closing_speed := 0.0               # m/s toward the target, for the HUD
+var chaff_timer := 0.0
+var chaff_cd := 0.0
+var scb_cd := 0.0
+var heatsink_cd := 0.0
+var silent_cool_timer := 0.0
+var missile_lock := 0.0
 
 var _here := Vec3D.new()               # where the ship is in the render frame, summed from its own motion
 var _bolts: Array[Dictionary] = []
+var _player_bolts: Array[Dictionary] = []
+var _missiles: Array[Dictionary] = []
 var _blasts: Array[Dictionary] = []
+var _wep_cd: Dictionary = {}
+var _pbolt_mesh: BoxMesh
+var _pbolt_mat: StandardMaterial3D
+var _missile_mesh: BoxMesh
+var _missile_mat: StandardMaterial3D
 var _since_hit := 99.0
 var _bolt_mesh: BoxMesh
 var _bolt_mat: StandardMaterial3D
 var _was_firing := false
 var _hud: CombatHud = null
+var _mounted_hull_id: String = ""
 
 
 func setup(host_node, hero: HeroShip) -> void:
 	host = host_node
 	ship = hero
 	name = "CombatManager"
-	# Mounts come from the ship's block blueprint; the fixed list is the fallback.
-	var mounts: Array = hero.weapon_mounts() if hero.has_method("weapon_mounts") else []
-	if mounts.is_empty():
-		mounts = MOUNTS
-	for m: Dictionary in mounts:
-		var t := PhaserTurret.new()
-		t.name = String(m["name"])
-		t.position = m["pos"]
-		t.rotation.y = deg_to_rad(float(m["yaw_deg"]))
-		ship.add_child(t)
-		turrets.append(t)
+	sync_turret_mounts(true)
 	_bolt_mesh = BoxMesh.new()
 	_bolt_mesh.size = Vector3(0.9, 0.9, 20.0)
 	_bolt_mat = StandardMaterial3D.new()
@@ -82,10 +87,52 @@ func setup(host_node, hero: HeroShip) -> void:
 	_bolt_mat.albedo_color = Color(1.0, 0.18, 0.28)
 	_bolt_mat.emission_enabled = true
 	_bolt_mat.emission = Color(1.0, 0.1, 0.2)
+	_pbolt_mesh = BoxMesh.new()
+	_pbolt_mesh.size = Vector3(0.45, 0.45, 14.0)
+	_pbolt_mat = StandardMaterial3D.new()
+	_pbolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pbolt_mat.albedo_color = Color(1.0, 0.85, 0.35)
+	_pbolt_mat.emission_enabled = true
+	_pbolt_mat.emission = Color(1.0, 0.72, 0.18)
+	_missile_mesh = BoxMesh.new()
+	_missile_mesh.size = Vector3(1.1, 1.1, 6.5)
+	_missile_mat = StandardMaterial3D.new()
+	_missile_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_missile_mat.albedo_color = Color(0.32, 0.96, 1.0)
+	_missile_mat.emission_enabled = true
+	_missile_mat.emission = Color(0.25, 0.88, 1.0)
 	_hud = CombatHud.new()
 	_hud.manager = self
 	add_child(_hud)
 	Sfx.warm(["laser_0", "laser_2", "impact", "warn"])
+
+
+## Rebuild turret mounts whenever the fitted hull changes so multi-hardpoint ships get all their turrets.
+func sync_turret_mounts(force: bool = false) -> void:
+	if ship == null:
+		return
+	var hull_id := String(GameState.ship_loadout().get("hull", ShipHulls.STARTER))
+	if not force and hull_id == _mounted_hull_id and not turrets.is_empty():
+		return
+	_mounted_hull_id = hull_id
+	for t in turrets:
+		if is_instance_valid(t):
+			if t.get_parent() != null:
+				t.get_parent().remove_child(t)
+			t.queue_free()
+	turrets.clear()
+	var mounts: Array = ship.weapon_mounts() if ship.has_method("weapon_mounts") else []
+	if mounts.is_empty():
+		mounts = MOUNTS
+	for m: Dictionary in mounts:
+		var t := PhaserTurret.new()
+		t.name = String(m["name"])
+		t.position = m["pos"]
+		t.rotation.y = deg_to_rad(float(m["yaw_deg"]))
+		if m.has("scale"):
+			t.scale = Vector3.ONE * float(m["scale"])
+		ship.add_child(t)
+		turrets.append(t)
 
 
 ## True while the pilot can fight: in the flight scene and not on the pad.
@@ -150,9 +197,16 @@ func clear() -> void:
 	for b in _bolts:
 		(b["node"] as Node).queue_free()
 	_bolts.clear()
+	for pb in _player_bolts:
+		(pb["node"] as Node).queue_free()
+	_player_bolts.clear()
+	for ms in _missiles:
+		(ms["node"] as Node).queue_free()
+	_missiles.clear()
 	for e in _blasts:
 		(e["node"] as Node).queue_free()
 	_blasts.clear()
+	missile_lock = 0.0
 
 
 ## R: the next hostile, nearest first. If no hostiles are present, cycles mineable asteroids in the active zone.
@@ -175,13 +229,26 @@ func lock_next() -> void:
 
 
 func wants_fire() -> bool:
-	return fire_override or Input.is_key_pressed(KEY_X) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var joy_fire := Input.get_connected_joypads().size() > 0 and Input.is_joy_button_pressed(0, JOY_BUTTON_X)
+	return fire_override or Input.is_key_pressed(KEY_X) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or joy_fire
+
+
+func is_silent_cool() -> bool:
+	return silent_cool_timer > 0.0
 
 
 ## Called every physics frame, after the ship has moved and the system frame has been worked out.
 func step(delta: float) -> void:
 	if host == null:
 		return
+	chaff_timer = maxf(0.0, chaff_timer - delta)
+	chaff_cd = maxf(0.0, chaff_cd - delta)
+	scb_cd = maxf(0.0, scb_cd - delta)
+	heatsink_cd = maxf(0.0, heatsink_cd - delta)
+	silent_cool_timer = maxf(0.0, silent_cool_timer - delta)
+	if silent_cool_timer > 0.0:
+		heat = 0.0
+		overheated = false
 	var live := _active()
 	if live:
 		_here.add(ship.linear_velocity * delta)
@@ -201,15 +268,20 @@ func step(delta: float) -> void:
 	for i in range(hostiles.size() - 1, -1, -1):
 		var s := hostiles[i]
 		s.visible = true
+		s.chaff_spread_mult = 8.0 if chaff_timer > 0.0 else 1.0
 		s.step(delta, here, vel_sol)
 		s.place(to_world, here, ship.global_position)
 		if s.sol.minus(here).length() > FAR_DESPAWN_M:
 			_remove_hostile(s)
 	if target == null or not is_instance_valid(target) or not hostiles.has(target):
 		target = _nearest()
+		missile_lock = 0.0
 	_step_bolts(delta, here, to_world)
+	_step_player_bolts(delta, here, to_world)
+	_step_missiles(delta, here, to_world)
 	_step_blasts(delta, here, to_world)
 	_step_phasers(delta, here, to_world)
+	_step_missile_lock(delta, here, to_world)
 	_update_assist(here, to_world)
 	_regen_shield(delta)
 
@@ -252,9 +324,21 @@ func _stow(delta: float) -> void:
 	for t in turrets:
 		t.show_beam(false)
 		t.stow(delta)
-	heat = maxf(0.0, heat - COOL_PER_S * delta)
+	var cool_k := _wep_cool_k()
+	heat = maxf(0.0, heat - COOL_PER_S * cool_k * delta)
 	if heat < RECOVER_AT:
 		overheated = false
+
+
+func _wep_cool_k() -> float:
+	var st := GameState.ship_stats()
+	var dist: Dictionary = st.get("dist", {})
+	var wep_rate := float(dist.get("wep_rate", 1.6))
+	var heat_eff := float(st.get("heat_eff", 1.0))
+	var k := ship.pips.wep_cool_mult(wep_rate, heat_eff) if (ship != null and ship.pips != null) else 1.0
+	if GameState.has_method("crew_bonuses"):
+		k *= float((GameState.call("crew_bonuses") as Dictionary).get("cool_mult", 1.0))
+	return k
 
 
 func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
@@ -262,7 +346,10 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 	var any_beam := false
 	# Turret i fires hardpoint i's weapon; an empty or unpowered hardpoint leaves its turret idle.
 	var weapons: Array = GameState.ship_stats()["weapons"]
+	var dps_k := float((GameState.call("crew_bonuses") as Dictionary).get("dps_mult", 1.0)) if GameState.has_method("crew_bonuses") else 1.0
 	var heat_rate := 0.0
+	for k in _wep_cd.keys():
+		_wep_cd[k] = maxf(0.0, float(_wep_cd[k]) - delta)
 	var tgt := target
 	if wants_fire() and tgt != null:
 		pilot_locked = true
@@ -273,16 +360,34 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 		for ti in turrets.size():
 			var t := turrets[ti]
 			var w := ShipLoadout.powered_weapon(weapons, ti)
+			var w_kind := String(w.get("kind", ""))
+			var w_mount := String(w.get("mount", "gimbal"))
+			var proj_spd := float(w.get("proj_speed", 0.0))
+			var slot_key := String(w.get("key", ""))
 			var on := false
-			if not w.is_empty() and dist <= float(w["range"]) and t.can_aim(aim):
-				var err := t.aim_toward(aim, delta)
+			var aim_dir := aim
+			if not w.is_empty() and proj_spd > 0.0 and w_mount != "seeker":
+				var lead_rel := rel_world + (tgt.vel - _ship_vel_sol()) * clampf(dist / proj_spd, 0.0, 2.5)
+				if lead_rel.length() > 1.0:
+					aim_dir = lead_rel.normalized()
+			if not w.is_empty() and w_mount != "seeker" and dist <= float(w["range"]) and t.can_aim(aim_dir):
+				var err := t.aim_toward(aim_dir, delta)
 				on = trigger and err < FIRE_CONE and tgt.hp > 0.0
 			else:
 				t.stow(delta)
-			if on:
+			if on and proj_spd > 0.0:
+				t.show_beam(false)
+				var rate := maxf(0.2, float(w.get("fire_rate", 4.0)))
+				if float(_wep_cd.get(slot_key, 0.0)) <= 0.0 and GameState.consume_ammo(slot_key, 1):
+					_wep_cd[slot_key] = 1.0 / rate
+					var per_shot := float(w["dps"]) / rate * dps_k
+					_spawn_player_bolt(t.muzzle.global_position, aim_dir, proj_spd, per_shot, String(w.get("dmg_type", "kinetic")), float(w["range"]))
+					heat_rate += float(w["heat"]) * 0.45
+					Sfx.play("cannon", -9.0, randf_range(0.92, 1.12))
+			elif on:
 				var hit_point := ship.global_position + rel_world - aim * (Saucer.RADIUS_M * 0.8)
 				t.show_beam(true, hit_point, delta)
-				tgt.damage(float(w["dps"]) * delta)
+				tgt.damage(float(w["dps"]) * dps_k * delta)
 				heat_rate += float(w["heat"])
 				any_beam = true
 			else:
@@ -324,16 +429,17 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 		for t in turrets:
 			t.show_beam(false)
 			t.stow(delta)
-	if any_beam:
+	if any_beam or heat_rate > 0.0:
 		# Two stock phasers firing heat the ship at HEAT_PER_S, as before modules.
-		heat = minf(OVERHEAT, heat + HEAT_PER_S * delta * heat_rate / (2.0 * HEAT_PER_S))
+		if silent_cool_timer <= 0.0:
+			heat = minf(OVERHEAT, heat + HEAT_PER_S * delta * heat_rate / (2.0 * HEAT_PER_S))
 		if heat >= OVERHEAT:
 			overheated = true
 			host.call("_show_toast", "PHASERS OVERHEATED — COOLING", 2.5, "warn")
-		if not _was_firing:
+		if any_beam and not _was_firing:
 			Sfx.play("laser_2", -9.0, 0.55)
 	else:
-		heat = maxf(0.0, heat - COOL_PER_S * delta)
+		heat = maxf(0.0, heat - COOL_PER_S * _wep_cool_k() * delta)
 		if heat < RECOVER_AT:
 			overheated = false
 	_was_firing = any_beam
@@ -393,7 +499,10 @@ static func _segment_point_dist(a: Vector3, b: Vector3) -> float:
 
 func _hit_ship() -> void:
 	_since_hit = 0.0
-	GameState.apply_hull_damage(BOLT_DAMAGE)
+	var dmg := BOLT_DAMAGE
+	if GameState.shield_hp > 0 and ship != null and ship.pips != null:
+		dmg = maxi(1, roundi(float(BOLT_DAMAGE) * ship.pips.shield_damage_mult()))
+	GameState.apply_hull_damage(dmg)
 	HeroShipBuilder.sync_from_game_state(ship.ship_refs)
 	Sfx.play("impact", -4.0, randf_range(1.0, 1.25))
 	host.call("_show_toast", "HIT — SHIELDS %d  HULL %d" % [GameState.shield_hp, GameState.hull_hp], 1.2, "")
@@ -402,7 +511,12 @@ func _hit_ship() -> void:
 func _regen_shield(delta: float) -> void:
 	if _since_hit < SHIELD_REGEN_DELAY or GameState.shield_hp >= GameState.shield_max:
 		return
-	_shield_accum += float(GameState.ship_stats().get("shield_regen", SHIELD_REGEN_PER_S)) * delta
+	var st := GameState.ship_stats()
+	var dist: Dictionary = st.get("dist", {})
+	var sys_rate := float(dist.get("sys_rate", 1.2))
+	var pip_k := ship.pips.shield_regen_mult(sys_rate) if (ship != null and ship.pips != null) else 1.0
+	var crew_k := float((GameState.call("crew_bonuses") as Dictionary).get("shield_regen_mult", 1.0)) if GameState.has_method("crew_bonuses") else 1.0
+	_shield_accum += float(st.get("shield_regen", SHIELD_REGEN_PER_S)) * pip_k * crew_k * delta
 	if _shield_accum >= 1.0:
 		var n := int(_shield_accum)
 		_shield_accum -= n
@@ -483,3 +597,230 @@ func screen_point(world: Vector3) -> Variant:
 	if cam == null or cam.is_position_behind(world):
 		return null
 	return cam.unproject_position(world)
+
+
+## Screen point for kinetic lead indicator when a projectile weapon is fitted and target is locked.
+func lead_screen_point() -> Variant:
+	if target == null or not is_instance_valid(target) or ship == null:
+		return null
+	var proj_spd := 0.0
+	for w: Dictionary in GameState.ship_stats()["weapons"]:
+		if bool(w.get("powered", false)) and String(w.get("mount", "")) != "seeker" and float(w.get("proj_speed", 0.0)) > 0.0:
+			proj_spd = float(w["proj_speed"])
+			break
+	if proj_spd <= 0.0:
+		return null
+	var rel_world := target.global_position - ship.global_position
+	var dist := rel_world.length()
+	var lead_pos := target.global_position + (target.vel - _ship_vel_sol()) * clampf(dist / proj_spd, 0.0, 2.5)
+	return screen_point(lead_pos)
+
+
+func has_seeker_fitted() -> bool:
+	for w: Dictionary in GameState.ship_stats()["weapons"]:
+		if bool(w.get("powered", false)) and String(w.get("mount", "")) == "seeker":
+			return true
+	return false
+
+
+func seeker_ammo_left() -> int:
+	var sum := 0
+	for w: Dictionary in GameState.ship_stats()["weapons"]:
+		if bool(w.get("powered", false)) and String(w.get("mount", "")) == "seeker":
+			sum += GameState.ammo_for_slot(String(w["key"]))
+	return sum
+
+
+func _step_missile_lock(delta: float, here: Vec3D, to_world: Basis) -> void:
+	if target == null or not is_instance_valid(target) or not has_seeker_fitted():
+		missile_lock = 0.0
+		return
+	var rel := to_world * target.sol.minus(here)
+	var dist := rel.length()
+	var fwd := -ship.global_transform.basis.z
+	if dist > 2800.0 or dist < 1.0 or fwd.dot(rel / dist) < 0.55:
+		missile_lock = maxf(0.0, missile_lock - delta * 1.4)
+		return
+	missile_lock = minf(1.0, missile_lock + delta * 1.2)
+
+
+func trigger_missile_fire() -> bool:
+	if not _active() or target == null or not is_instance_valid(target):
+		return false
+	var weapons: Array = GameState.ship_stats()["weapons"]
+	var seeker_w := {}
+	for w: Dictionary in weapons:
+		if bool(w.get("powered", false)) and String(w.get("mount", "")) == "seeker":
+			seeker_w = w
+			break
+	if seeker_w.is_empty():
+		host.call("_show_toast", "NO SEEKER MISSILE RACK FITTED", 2.0, "warn")
+		return false
+	if missile_lock < 1.0 and not fire_missile_override:
+		host.call("_show_toast", "ACQUIRING MISSILE LOCK (%d%%)" % roundi(missile_lock * 100.0), 1.5, "")
+		return false
+	var slot_key := String(seeker_w["key"])
+	if not GameState.consume_ammo(slot_key, 1):
+		host.call("_show_toast", "SEEKER MISSILES DEPLETED — REARM AT STATION", 2.5, "warn")
+		return false
+	var dps_k := float((GameState.call("crew_bonuses") as Dictionary).get("dps_mult", 1.0)) if GameState.has_method("crew_bonuses") else 1.0
+	var dmg := float(seeker_w["dps"]) * dps_k
+	var spd := maxf(500.0, float(seeker_w.get("proj_speed", 720.0)))
+	var node := MeshInstance3D.new()
+	node.mesh = _missile_mesh
+	node.material_override = _missile_mat
+	add_child(node)
+	var fwd := -ship.global_transform.basis.z
+	var start_sol := _ship_sol().plus(fwd * 18.0)
+	_missiles.append({
+		"node": node, "sol": start_sol, "vel": fwd * spd + _ship_vel_sol(),
+		"speed": spd, "dmg": dmg, "target": target, "life": 6.5,
+	})
+	Sfx.play("missile", -4.0, 1.0)
+	host.call("_show_toast", "FOX TWO — SEEKER MISSILE AWAY (%d LEFT)" % GameState.ammo_for_slot(slot_key), 2.0, "chime")
+	return true
+
+
+func _spawn_player_bolt(muzzle_world: Vector3, dir: Vector3, spd: float, dmg: float, dmg_type: String, max_range: float) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = _pbolt_mesh
+	node.material_override = _pbolt_mat
+	add_child(node)
+	var start_sol := _ship_sol().plus(muzzle_world - ship.global_position)
+	_player_bolts.append({
+		"node": node, "sol": start_sol, "vel": dir * spd + _ship_vel_sol(),
+		"dmg": dmg, "dmg_type": dmg_type, "life": clampf(max_range / maxf(spd, 100.0), 0.5, 3.0),
+	})
+
+
+func _step_player_bolts(delta: float, here: Vec3D, to_world: Basis) -> void:
+	for i in range(_player_bolts.size() - 1, -1, -1):
+		var b := _player_bolts[i]
+		var sol := b["sol"] as Vec3D
+		var v := b["vel"] as Vector3
+		sol.add(v * delta)
+		b["life"] = float(b["life"]) - delta
+		var hit_s: Saucer = null
+		for s in hostiles:
+			if is_instance_valid(s) and s.hp > 0.0 and s.sol.minus(sol).length() <= s.hit_radius + 8.0:
+				hit_s = s
+				break
+		var node := b["node"] as MeshInstance3D
+		if hit_s != null:
+			hit_s.damage_typed(float(b["dmg"]), String(b["dmg_type"]))
+			node.queue_free()
+			_player_bolts.remove_at(i)
+			continue
+		if float(b["life"]) <= 0.0:
+			node.queue_free()
+			_player_bolts.remove_at(i)
+			continue
+		var rel := sol.minus(here)
+		node.position = ship.global_position + to_world * rel
+		var dir_w := to_world * v.normalized()
+		node.basis = Basis.looking_at(dir_w, Vector3.UP if absf(dir_w.y) < 0.97 else Vector3.RIGHT)
+
+
+func _step_missiles(delta: float, here: Vec3D, to_world: Basis) -> void:
+	for i in range(_missiles.size() - 1, -1, -1):
+		var m := _missiles[i]
+		var sol := m["sol"] as Vec3D
+		var tgt := m["target"] as Saucer
+		var spd := float(m["speed"])
+		var v := m["vel"] as Vector3
+		if tgt != null and is_instance_valid(tgt) and tgt.hp > 0.0:
+			var want := tgt.sol.minus(sol).normalized() * spd
+			v = v.lerp(want, clampf(delta * 6.5, 0.0, 1.0)).normalized() * spd
+		sol.add(v * delta)
+		m["vel"] = v
+		m["life"] = float(m["life"]) - delta
+		var hit_s: Saucer = null
+		for s in hostiles:
+			if is_instance_valid(s) and s.hp > 0.0 and s.sol.minus(sol).length() <= s.hit_radius + 14.0:
+				hit_s = s
+				break
+		var node := m["node"] as MeshInstance3D
+		if hit_s != null:
+			hit_s.damage_typed(float(m["dmg"]), "explosive")
+			_spawn_blast(sol, 26.0)
+			Sfx.play("impact", -4.0, 0.8)
+			node.queue_free()
+			_missiles.remove_at(i)
+			continue
+		if float(m["life"]) <= 0.0:
+			node.queue_free()
+			_missiles.remove_at(i)
+			continue
+		node.position = ship.global_position + to_world * sol.minus(here)
+		var dir_w := to_world * v.normalized()
+		node.basis = Basis.looking_at(dir_w, Vector3.UP if absf(dir_w.y) < 0.97 else Vector3.RIGHT)
+
+
+func _find_utility(kind: String) -> Dictionary:
+	for u: Dictionary in GameState.ship_stats().get("utilities", []):
+		if String(u.get("kind", "")) == kind and bool(u.get("powered", false)):
+			return u
+	return {}
+
+
+func trigger_chaff() -> bool:
+	var u := _find_utility("chaff")
+	if u.is_empty():
+		host.call("_show_toast", "NO CHAFF LAUNCHER FITTED", 2.0, "warn")
+		return false
+	if chaff_cd > 0.0:
+		host.call("_show_toast", "CHAFF RELOADING (%.0fS)" % chaff_cd, 1.5, "")
+		return false
+	var key := String(u["key"])
+	if not GameState.consume_ammo(key, 1):
+		host.call("_show_toast", "CHAFF EMPTY — REARM AT STATION", 2.5, "warn")
+		return false
+	var st: Dictionary = u["stats"]
+	chaff_timer = float(st.get("duration_s", 6.0))
+	chaff_cd = float(st.get("cooldown_s", 10.0))
+	Sfx.play("chaff", -5.0, 1.0)
+	host.call("_show_toast", "CHAFF DEPLOYED (%d LEFT)" % GameState.ammo_for_slot(key), 2.5, "chime")
+	return true
+
+
+func trigger_shield_cell() -> bool:
+	var u := _find_utility("scb")
+	if u.is_empty():
+		host.call("_show_toast", "NO SHIELD CELL BANK FITTED", 2.0, "warn")
+		return false
+	if scb_cd > 0.0:
+		host.call("_show_toast", "SHIELD CELL COOLING (%.0fS)" % scb_cd, 1.5, "")
+		return false
+	var key := String(u["key"])
+	if not GameState.consume_ammo(key, 1):
+		host.call("_show_toast", "SHIELD CELLS EMPTY — REARM AT STATION", 2.5, "warn")
+		return false
+	var st: Dictionary = u["stats"]
+	var gain := maxi(10, roundi(float(GameState.shield_max) * float(st.get("restore_pct", 0.4))))
+	GameState.shield_hp = mini(GameState.shield_max, GameState.shield_hp + gain)
+	scb_cd = float(st.get("cooldown_s", 12.0))
+	Sfx.play("chime", -4.0, 1.0)
+	host.call("_show_toast", "SHIELD CELL BANK: +%d SHIELDS (%d LEFT)" % [gain, GameState.ammo_for_slot(key)], 2.5, "chime")
+	return true
+
+
+func trigger_heatsink() -> bool:
+	var u := _find_utility("heatsink")
+	if u.is_empty():
+		host.call("_show_toast", "NO HEAT SINK LAUNCHER FITTED", 2.0, "warn")
+		return false
+	if heatsink_cd > 0.0:
+		host.call("_show_toast", "HEAT SINK CYCLING (%.0fS)" % heatsink_cd, 1.5, "")
+		return false
+	var key := String(u["key"])
+	if not GameState.consume_ammo(key, 1):
+		host.call("_show_toast", "HEAT SINKS EMPTY — REARM AT STATION", 2.5, "warn")
+		return false
+	var st: Dictionary = u["stats"]
+	heat = 0.0
+	overheated = false
+	silent_cool_timer = float(st.get("cool_s", 8.0))
+	heatsink_cd = float(st.get("cooldown_s", 10.0))
+	Sfx.play("release", -5.0, 1.1)
+	host.call("_show_toast", "HEAT SINK EJECTED — THERMAL SIGNATURE ZERO (%d LEFT)" % GameState.ammo_for_slot(key), 2.5, "chime")
+	return true

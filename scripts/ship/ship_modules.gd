@@ -59,12 +59,15 @@ const JD_MAX_FUEL := {1: 0.5, 2: 0.6, 3: 1.2, 4: 2.0, 5: 3.3, 6: 5.3}
 const JD_LINEAR := {"E": 12.0, "D": 11.0, "C": 9.0, "B": 10.0, "A": 11.0}
 const JD_OPT_GRADE := {"E": 0.8, "D": 0.9, "C": 1.0, "B": 1.25, "A": 1.5}
 
-## Weapons. dps per second of fire, range in metres, heat per second firing, mount "gimbal" or "fixed".
-## Sizes 1..3 scale dps by WEAPON_SIZE_DPS; combat v2 adds the other families.
+## Weapons. dps per second of fire (or per-hit damage for seekers), range in metres, heat per second firing,
+## mount "gimbal" or "seeker", dmg_type "thermal" | "kinetic" | "explosive".
 const WEAPONS := {
-	"phaser": {"name": "Phaser", "mount": "gimbal", "dps": 17.0, "range": 1800.0, "heat": 17.0, "power": 0.50, "mass": 2.0, "cost": 300.0, "tech": 1},
-	"pulse_laser": {"name": "Pulse Laser", "mount": "gimbal", "dps": 24.0, "range": 2000.0, "heat": 19.0, "power": 0.60, "mass": 2.0, "cost": 900.0, "tech": 6},
-	"mil_laser": {"name": "Military Laser", "mount": "gimbal", "dps": 34.0, "range": 2400.0, "heat": 24.0, "power": 0.85, "mass": 2.0, "cost": 2600.0, "tech": 11},
+	"phaser": {"name": "Phaser", "mount": "gimbal", "dmg_type": "thermal", "proj_speed": 0.0, "fire_rate": 0.0, "ammo": 0, "dps": 17.0, "range": 1800.0, "heat": 17.0, "power": 0.50, "mass": 2.0, "cost": 300.0, "tech": 1},
+	"pulse_laser": {"name": "Pulse Laser", "mount": "gimbal", "dmg_type": "thermal", "proj_speed": 0.0, "fire_rate": 0.0, "ammo": 0, "dps": 24.0, "range": 2000.0, "heat": 19.0, "power": 0.60, "mass": 2.0, "cost": 900.0, "tech": 6},
+	"mil_laser": {"name": "Military Laser", "mount": "gimbal", "dmg_type": "thermal", "proj_speed": 0.0, "fire_rate": 0.0, "ammo": 0, "dps": 34.0, "range": 2400.0, "heat": 24.0, "power": 0.85, "mass": 2.0, "cost": 2600.0, "tech": 11},
+	"multicannon": {"name": "Multicannon", "mount": "gimbal", "dmg_type": "kinetic", "proj_speed": 1400.0, "fire_rate": 7.5, "ammo": 240, "dps": 22.0, "range": 2000.0, "heat": 5.5, "power": 0.35, "mass": 2.2, "cost": 550.0, "tech": 3},
+	"cannon": {"name": "Autocannon", "mount": "gimbal", "dmg_type": "kinetic", "proj_speed": 980.0, "fire_rate": 1.1, "ammo": 45, "dps": 28.0, "range": 2200.0, "heat": 9.0, "power": 0.45, "mass": 2.8, "cost": 1200.0, "tech": 7},
+	"missile_rack": {"name": "Seeker Missiles", "mount": "seeker", "dmg_type": "explosive", "proj_speed": 720.0, "fire_rate": 0.45, "ammo": 10, "dps": 65.0, "range": 2800.0, "heat": 14.0, "power": 0.40, "mass": 2.5, "cost": 1400.0, "tech": 6},
 }
 const WEAPON_SIZE_DPS := {1: 1.0, 2: 1.55, 3: 2.3, 4: 3.4}
 
@@ -165,6 +168,8 @@ static func _build() -> void:
 		var w: Dictionary = WEAPONS[fam]
 		for size in range(1, 5):
 			var k := float(WEAPON_SIZE_DPS[size])
+			var base_ammo := int(w.get("ammo", 0))
+			var ammo := roundi(float(base_ammo) * (1.0 + 0.35 * float(size - 1))) if base_ammo > 0 else 0
 			_add({
 				"id": weapon_id(fam, size),
 				"name": "%s %s" % [["", "S", "M", "L", "H"][size], String(w["name"])],
@@ -173,7 +178,16 @@ static func _build() -> void:
 				"mass": float(w["mass"]) * pow(2.0, size - 1),
 				"power": snappedf(float(w["power"]) * k, 0.01),
 				"min_tech": int(w["tech"]) + (size - 1),
-				"stats": {"dps": snappedf(float(w["dps"]) * k, 0.1), "range": float(w["range"]), "heat": float(w["heat"]) * sqrt(k), "mount": String(w["mount"])},
+				"stats": {
+					"dps": snappedf(float(w["dps"]) * k, 0.1),
+					"range": float(w["range"]),
+					"heat": float(w["heat"]) * sqrt(k),
+					"mount": String(w["mount"]),
+					"dmg_type": String(w.get("dmg_type", "thermal")),
+					"proj_speed": float(w.get("proj_speed", 0.0)),
+					"fire_rate": float(w.get("fire_rate", 0.0)),
+					"ammo": ammo,
+				},
 			})
 	# Utility
 	for g: String in GRADES:
@@ -182,6 +196,25 @@ static func _build() -> void:
 			"cost": roundi(400.0 * float(GRADE_COST[g])), "mass": 3.5 * float(GRADE_MASS[g]),
 			"power": snappedf(0.2 * float(GRADE_POWER[g]), 0.01), "min_tech": int(GRADE_TECH[g]),
 			"stats": {"shield_pct": float(BOOSTER_PCT[g])},
+		})
+	_add({
+		"id": "chaff_I", "name": "Chaff Launcher", "slot": "utility", "kind": "chaff", "size": 0, "grade": "I",
+		"cost": 650, "mass": 1.2, "power": 0.15, "min_tech": 3,
+		"stats": {"ammo": 8, "duration_s": 6.0, "cooldown_s": 10.0},
+	})
+	_add({
+		"id": "heatsink_I", "name": "Heat Sink Launcher", "slot": "utility", "kind": "heatsink", "size": 0, "grade": "I",
+		"cost": 750, "mass": 1.3, "power": 0.15, "min_tech": 4,
+		"stats": {"ammo": 4, "cool_s": 8.0, "cooldown_s": 10.0},
+	})
+	for g: String in ["E", "C", "A"]:
+		var scb_ammo := 3 if g == "E" else (4 if g == "C" else 5)
+		var scb_pct := 0.35 if g == "E" else (0.48 if g == "C" else 0.60)
+		_add({
+			"id": "scb_%s" % g, "name": "Shield Cell Bank %s" % g, "slot": "utility", "kind": "scb", "size": 0, "grade": g,
+			"cost": roundi(650.0 * float(GRADE_COST[g])), "mass": 2.4 * float(GRADE_MASS[g]),
+			"power": snappedf(0.28 * float(GRADE_POWER[g]), 0.01), "min_tech": int(GRADE_TECH[g]),
+			"stats": {"ammo": scb_ammo, "restore_pct": scb_pct, "cooldown_s": 12.0},
 		})
 
 

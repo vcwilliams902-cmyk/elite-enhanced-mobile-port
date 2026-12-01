@@ -34,8 +34,14 @@ var sol := Vec3D.new()
 var vel := Vector3.ZERO
 var facing := Basis.IDENTITY    # orientation in the system frame
 var archetype_id := "saucer"
+var role := "fighter"
 var max_hp := MAX_HP
 var hp := MAX_HP
+var max_shield := 0.0
+var shield_hp := 0.0
+var shield_regen := 3.0
+var chaff_spread_mult := 1.0
+var _since_hit := 99.0
 var hit_radius := RADIUS_M
 var cruise_speed := CRUISE
 var strafe_speed := STRAFE_SPEED
@@ -74,8 +80,11 @@ func configure(id: String) -> void:
 	var def := ShipArchetypes.get_def(id)
 	label = String(def["label"])
 	_faction = String(def.get("faction", "UFO"))
+	role = String(def.get("role", "fighter"))
 	max_hp = float(def["hp"])
 	hp = max_hp
+	max_shield = float(def.get("shield", 0.0))
+	shield_hp = max_shield
 	hit_radius = float(def["radius_m"])
 	cruise_speed = float(def["cruise"])
 	strafe_speed = float(def["strafe"])
@@ -163,10 +172,44 @@ func health_ratio() -> float:
 	return clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
 
 
+func shield_ratio() -> float:
+	if max_shield <= 0.0:
+		return 0.0
+	return clampf(shield_hp / maxf(max_shield, 1.0), 0.0, 1.0)
+
+
 func damage(amount: float) -> void:
-	if hp <= 0.0:
+	if max_shield <= 0.0:
+		if hp <= 0.0:
+			return
+		hp -= amount
+		_since_hit = 0.0
+		if hp <= 0.0:
+			hp = 0.0
+			destroyed.emit()
+		elif hp < max_hp * 0.25 and state != &"flee":
+			_set_state(&"flee")
 		return
-	hp -= amount
+	damage_typed(amount, "thermal")
+
+
+## Apply typed weapon damage against shields first, then hull.
+## Thermal excels vs shields (1.3x), Kinetic excels vs hull (1.35x), Explosive hits hull hard (1.25x).
+func damage_typed(amount: float, dmg_type: String = "thermal") -> void:
+	if hp <= 0.0 or amount <= 0.0:
+		return
+	_since_hit = 0.0
+	var rem := amount
+	if shield_hp > 0.0:
+		var s_mult := 1.3 if dmg_type == "thermal" else (0.65 if dmg_type == "kinetic" else 1.0)
+		var eff := rem * s_mult
+		if eff <= shield_hp:
+			shield_hp -= eff
+			return
+		rem *= (1.0 - shield_hp / maxf(eff, 0.001))
+		shield_hp = 0.0
+	var h_mult := 0.85 if dmg_type == "thermal" else (1.35 if dmg_type == "kinetic" else 1.25)
+	hp -= rem * h_mult
 	if hp <= 0.0:
 		hp = 0.0
 		destroyed.emit()
@@ -183,6 +226,10 @@ func _set_state(s: StringName) -> void:
 func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
 	_t += delta
 	_state_t += delta
+	_since_hit += delta
+	if max_shield > 0.0 and _since_hit >= 6.0 and shield_hp < max_shield and hp > 0.0:
+		shield_hp = minf(max_shield, shield_hp + shield_regen * delta)
+	var orbit_r := ORBIT_M * (0.78 if role == "scout" else (1.35 if role == "heavy" else 1.0))
 	var rel := target_sol.minus(sol)
 	var dist := rel.length()
 	var to_target := rel / maxf(dist, 0.001)
@@ -200,7 +247,7 @@ func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
 			if tangent.length() < 0.01:
 				tangent = to_target.cross(Vector3.RIGHT)
 			tangent = tangent.normalized() * _orbit_dir
-			var radial := clampf((dist - ORBIT_M) / 160.0, -1.0, 1.0)
+			var radial := clampf((dist - orbit_r) / 160.0, -1.0, 1.0)
 			want = (tangent + to_target * radial + up * sin(_t * 0.9 + _weave) * 0.35).normalized()
 			if _state_t > _next_strafe:
 				_set_state(&"strafe")
@@ -264,8 +311,8 @@ func _fire_control(delta: float, dist: float, to_target: Vector3, target_sol: Ve
 	var from := sol.plus(facing * muzzle_local)
 	var lead := target_sol.minus(from) + target_vel * (dist / BOLT_SPEED)
 	var dir := lead.normalized()
-	# a little aim error, so it is a dogfight and not a death ray
-	var off := Vector3(_rng.randfn(0.0, 1.0), _rng.randfn(0.0, 1.0), 0.0) * AIM_SPREAD
+	# a little aim error (amplified by player chaff), so it is a dogfight and not a death ray
+	var off := Vector3(_rng.randfn(0.0, 1.0), _rng.randfn(0.0, 1.0), 0.0) * (AIM_SPREAD * chaff_spread_mult)
 	var b := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.97 else Vector3.RIGHT)
 	dir = (b * Vector3(off.x, off.y, -1.0)).normalized()
 	fire.emit(from, dir)

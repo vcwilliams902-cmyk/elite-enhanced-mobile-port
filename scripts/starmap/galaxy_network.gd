@@ -450,3 +450,112 @@ static func find_route(from_star: String, to_star: String, galaxy: Dictionary = 
 		total_ly += seg
 		total_fuel += Economy.jump_fuel_pct(seg)
 	return {"hops": hops, "total_ly": total_ly, "total_fuel": total_fuel}
+
+
+## Galaxy graph extended with the 255 Frontier stars (display & drive-routing; no gate edges added).
+static func all_systems_with_frontier() -> Dictionary:
+	var net := get_galaxy()
+	var systems: Dictionary = (net["systems"] as Dictionary).duplicate()
+	var order: Array[String] = []
+	for n in net["order"]:
+		order.append(String(n))
+	for s: Dictionary in Frontier.frontier_stars():
+		var n := String(s["name"])
+		if systems.has(n):
+			continue
+		systems[n] = Frontier.system_info(n)
+		order.append(n)
+	return {"systems": systems, "order": order, "edges": net["edges"], "links": net["links"]}
+
+
+## Jump-drive Dijkstra route across bubble + Frontier stars. Any two stars within `max_range_ly` (or joined by
+## a direct jump gate) can be hopped directly. Returns {"hops", "total_ly", "total_fuel", "requires_drive"} or {}.
+static func find_drive_route(
+	from_star: String,
+	to_star: String,
+	max_range_ly: float,
+	galaxy: Dictionary = {},
+	fastest: bool = false,
+	jump_drive: Dictionary = {},
+	ship_mass: float = 40.0,
+	fuel_cap_t: float = 2.0
+) -> Dictionary:
+	var g := galaxy if not galaxy.is_empty() else all_systems_with_frontier()
+	var systems: Dictionary = g["systems"]
+	var links: Dictionary = g.get("links", {})
+	if not systems.has(from_star) or not systems.has(to_star):
+		return {}
+	if from_star == to_star:
+		return {"hops": [from_star], "total_ly": 0.0, "total_fuel": 0, "requires_drive": false}
+
+	var keys: Array[String] = []
+	for k in systems.keys():
+		keys.append(String(k))
+	var dist: Dictionary = {from_star: 0.0}
+	var prev: Dictionary = {}
+	var unvisited: Array[String] = keys.duplicate()
+
+	while not unvisited.is_empty():
+		var best_i := -1
+		var best_d := INF
+		for i in unvisited.size():
+			var d := float(dist.get(unvisited[i], INF))
+			if d < best_d:
+				best_d = d
+				best_i = i
+		if best_i < 0 or best_d == INF:
+			break
+		var u := unvisited[best_i]
+		unvisited.remove_at(best_i)
+		if u == to_star:
+			break
+		var pu := systems[u]["pos"] as Vector3
+		var u_links: Array = links.get(u, [])
+		for v in keys:
+			if v == u or not unvisited.has(v):
+				continue
+			var step_ly := pu.distance_to(systems[v]["pos"] as Vector3)
+			var is_gate := u_links.has(v)
+			if step_ly > max_range_ly + 0.001 and not is_gate:
+				continue
+			var fuel_pct := _drive_hop_fuel_pct(step_ly, jump_drive, ship_mass, fuel_cap_t)
+			if fuel_pct < 0 and is_gate:
+				fuel_pct = Economy.jump_fuel_pct(step_ly)
+			if fuel_pct < 0:
+				continue
+			var cost := (100.0 + step_ly * 0.1) if fastest else (float(fuel_pct) + step_ly * 0.05)
+			var alt := best_d + cost
+			if alt < float(dist.get(v, INF)):
+				dist[v] = alt
+				prev[v] = u
+
+	if not prev.has(to_star):
+		return {}
+	var hops: Array[String] = []
+	var cur := to_star
+	while cur != "":
+		hops.push_front(cur)
+		cur = String(prev.get(cur, ""))
+	var total_ly := 0.0
+	var total_fuel := 0
+	var requires_drive := false
+	for i in range(hops.size() - 1):
+		var a := hops[i]
+		var b := hops[i + 1]
+		var seg := (systems[a]["pos"] as Vector3).distance_to(systems[b]["pos"] as Vector3)
+		total_ly += seg
+		var is_gate := (links.get(a, []) as Array).has(b)
+		if not is_gate:
+			requires_drive = true
+		var fp := _drive_hop_fuel_pct(seg, jump_drive, ship_mass, fuel_cap_t)
+		total_fuel += fp if fp >= 0 else Economy.jump_fuel_pct(seg)
+	return {"hops": hops, "total_ly": total_ly, "total_fuel": total_fuel, "requires_drive": requires_drive}
+
+
+static func _drive_hop_fuel_pct(ly: float, jump_drive: Dictionary, ship_mass: float, fuel_cap_t: float) -> int:
+	if jump_drive.is_empty():
+		return Economy.jump_fuel_pct(ly)
+	var t := ShipLoadout.jump_fuel_t(jump_drive, ship_mass, ly)
+	if t < 0.0:
+		return -1
+	return clampi(ceili(t / maxf(0.001, fuel_cap_t) * 100.0 - 0.0001), 1, 100)

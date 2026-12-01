@@ -156,6 +156,18 @@ static func modules_value(lo: Dictionary) -> int:
 	return v
 
 
+## Full value of a loadout: hull cost plus fitted modules.
+static func total_value(lo: Dictionary) -> int:
+	var hull_id := String(lo.get("hull", ShipHulls.STARTER))
+	var h := ShipHulls.get_hull(hull_id)
+	return int(h.get("cost", 0)) + modules_value(lo)
+
+
+## Full price of a hull as it leaves the shipyard with its stock modules.
+static func stock_value(hull_id: String) -> int:
+	return total_value(stock(hull_id))
+
+
 ## Everything the loadout adds up to. cargo_t and fuel_t are what the ship carries now (for mass and range).
 ## Keys: hull, mass, mass_empty, power_out, power_draw, core_powered, powered{key: bool}, hull_max, shield_max,
 ## shield_regen, cargo_cap, fuel_cap_t, scoop_tps, probe_cap, scan_ls, sensor_range, thrust_factor, agility,
@@ -206,7 +218,7 @@ static func stats(lo: Dictionary, cargo_t: float = 0.0, fuel_t: float = -1.0) ->
 		"hull": hull_id, "power_out": power_out, "power_draw": snappedf(draw, 0.01), "core_powered": core_ok,
 		"powered": powered, "hull_max": int(h["hull"]), "shield_max": 0, "shield_regen": 0.0, "cargo_cap": 0,
 		"fuel_cap_t": 0.0, "scoop_tps": 0.0, "probe_cap": 0, "scan_ls": 0, "sensor_range": 4000, "agility": float(h["agility"]),
-		"weapons": [], "dist": {}, "jump": {},
+		"heat_eff": 1.0, "weapons": [], "dist": {}, "jump": {}, "utilities": [],
 	}
 	var shield_base := 0.0
 	var booster := 0.0
@@ -219,6 +231,8 @@ static func stats(lo: Dictionary, cargo_t: float = 0.0, fuel_t: float = -1.0) ->
 		var st: Dictionary = m.get("stats", {})
 		var on := bool(powered.get(key, false))
 		match String(m.get("kind", "")):
+			"power_plant":
+				out["heat_eff"] = float(st.get("heat_eff", 1.0))
 			"cargo":
 				out["cargo_cap"] = int(out["cargo_cap"]) + int(st["cargo_t"])
 			"fuel_tank", "fuel":
@@ -232,6 +246,11 @@ static func stats(lo: Dictionary, cargo_t: float = 0.0, fuel_t: float = -1.0) ->
 			"booster":
 				if on:
 					booster += float(st["shield_pct"])
+			"chaff", "heatsink", "scb":
+				(out["utilities"] as Array).append({
+					"key": key, "id": String(m["id"]), "kind": String(m["kind"]),
+					"powered": on, "stats": st.duplicate(),
+				})
 			"scoop":
 				if on:
 					out["scoop_tps"] = float(out["scoop_tps"]) + float(st["scoop_tps"])
@@ -253,7 +272,9 @@ static func stats(lo: Dictionary, cargo_t: float = 0.0, fuel_t: float = -1.0) ->
 			(out["weapons"] as Array).append({
 				"key": key, "id": String(m["id"]), "kind": String(m["kind"]), "size": int(m["size"]),
 				"dps": float(st["dps"]), "range": float(st["range"]), "heat": float(st["heat"]),
-				"mount": String(st["mount"]), "powered": on,
+				"mount": String(st["mount"]), "dmg_type": String(st.get("dmg_type", "thermal")),
+				"proj_speed": float(st.get("proj_speed", 0.0)), "fire_rate": float(st.get("fire_rate", 0.0)),
+				"ammo": int(st.get("ammo", 0)), "powered": on,
 			})
 	out["shield_max"] = roundi(shield_base * (1.0 + booster))
 	var mass_empty := float(h["mass"]) + mass_mod

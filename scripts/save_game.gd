@@ -115,12 +115,17 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"faction_rep": gs.faction_rep.duplicate(),
 		"market_bought_today": gs.market_bought_today.duplicate(),
 		"hired_crew": gs.hired_crew.duplicate(),
+		"fines": (gs.get("fines") as Dictionary).duplicate(),
 		"rank": String(gs.call("pilot_rank")),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"docked": flight.is_empty(),
 		"flight": flight,
 		"loadout": (gs.call("ship_loadout") as Dictionary).duplicate(true),
+		"module_ammo": (gs.get("module_ammo") as Dictionary).duplicate(),
 		"probes": int(gs.get("probes")),
+		"surveyed_systems": (gs.get("surveyed_systems") as Dictionary).duplicate(true),
+		"unsold_cartographics": (gs.get("unsold_cartographics") as Dictionary).duplicate(true),
+		"exploration_profit_total": int(gs.get("exploration_profit_total")),
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
 		"ship_config": (gs.get("ship_config") as Dictionary).duplicate(true) if gs.get("ship_config") is Dictionary else {},
 	}
@@ -166,7 +171,18 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 		gs.call("set_loadout", ShipLoadout.stock())
 		for pname in (d.get("parts_owned", []) as Array):
 			gs.credits += int(LEGACY_PART_COST.get(String(pname), 0))
+	var ma: Variant = d.get("module_ammo", {})
+	var ammo_out := {}
+	if ma is Dictionary:
+		for ak: String in (ma as Dictionary).keys():
+			ammo_out[ak] = maxi(0, int((ma as Dictionary)[ak]))
+	gs.set("module_ammo", ammo_out)
 	gs.set("probes", int(d.get("probes", 0)))
+	var sv: Variant = d.get("surveyed_systems", {})
+	gs.set("surveyed_systems", (sv as Dictionary).duplicate(true) if sv is Dictionary else {})
+	var uc: Variant = d.get("unsold_cartographics", {})
+	gs.set("unsold_cartographics", (uc as Dictionary).duplicate(true) if uc is Dictionary else {})
+	gs.set("exploration_profit_total", int(d.get("exploration_profit_total", 0)))
 	gs.call("apply_loadout_limits")
 	gs.hull_hp = clampi(int(d.get("hull_hp", gs.hull_hp)), 0, gs.hull_max)
 	gs.shield_hp = clampi(int(d.get("shield_hp", gs.shield_hp)), 0, gs.shield_max)
@@ -201,6 +217,14 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 	if crew is Array:
 		for c in (crew as Array):
 			gs.hired_crew.append(String(c))
+	var fn: Variant = d.get("fines", {})
+	var fines_out := {}
+	if fn is Dictionary:
+		for fk: String in (fn as Dictionary).keys():
+			var amt := int((fn as Dictionary)[fk])
+			if amt > 0:
+				fines_out[fk] = amt
+	gs.set("fines", fines_out)
 	# Elite rules: every save opens docked at its system's station. Older saves made in flight carry a "flight"
 	# entry; it is ignored, so they resume at the station of the system they were made in.
 	var meta := GalaxyNetwork.system_info(gs.current_system)

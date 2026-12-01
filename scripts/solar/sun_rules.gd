@@ -5,6 +5,34 @@ extends RefCounted
 
 enum Heat { SAFE, WARNING, BURNING }
 
+const SCOOP_OUTER_R := 3.6
+const SCOOPABLE_CLASSES := ["O", "B", "A", "F", "G", "K", "M"]
+
+
+## True when this spectral class is main-sequence KGBFOAM and can be fuel-scooped.
+static func is_scoopable(spect: String) -> bool:
+	var cls := spect.strip_edges().substr(0, 1).to_upper()
+	if cls == "":
+		cls = "G"
+	return SCOOPABLE_CLASSES.has(cls)
+
+
+## Fuel scooping rate in tonnes/sec at `dist_m` from a star of radius `sun_r_m`.
+## Ramps smoothly from 0 at SCOOP_OUTER_R to `max_tps` at WARN_R.
+static func scoop_rate_tps(dist_m: float, sun_r_m: float, max_tps: float, spect: String = "G") -> float:
+	if max_tps <= 0.0 or sun_r_m <= 0.0 or not is_scoopable(spect):
+		return 0.0
+	var r := dist_m / sun_r_m
+	if r >= SCOOP_OUTER_R:
+		return 0.0
+	var t := clampf((SCOOP_OUTER_R - r) / maxf(0.01, SCOOP_OUTER_R - SolarBodies.WARN_R), 0.0, 1.0)
+	return max_tps * t
+
+
+## Hull damage per second from star proximity, scaled by power plant heat efficiency.
+static func effective_burn_dps(dist_m: float, sun_r_m: float, heat_eff: float = 1.0) -> float:
+	return burn_dps(dist_m, sun_r_m) * clampf(heat_eff, 0.35, 1.2)
+
 
 ## Distance from the Sun's centre (metres) in, the Sun's radius in, and the heat state out.
 static func heat_state(dist_m: float, sun_r_m: float) -> int:

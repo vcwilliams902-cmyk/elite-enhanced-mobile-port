@@ -105,13 +105,21 @@ func _is_in_starter_ship() -> bool:
 	if not _has_starter_ship() or player == null:
 		return false
 	var local_p := station.parked_ship.global_transform.affine_inverse() * player.global_position
+	if station.parked_ship.has_meta("interior_bounds"):
+		var ib: AABB = (station.parked_ship.get_meta("interior_bounds") as AABB).grow(0.8)
+		return ib.has_point(local_p)
 	return absf(local_p.x) < 3.6 and local_p.y >= 0.4 and local_p.y <= 4.2 and local_p.z >= -11.0 and local_p.z <= 14.5
 
 
 func _board_starter_ship(cabin_z: float = 5.5) -> void:
 	if not _has_starter_ship() or player == null:
 		return
-	var target_world := station.parked_ship.global_transform * Vector3(0.0, 1.18, cabin_z)
+	var local_spawn := Vector3(0.0, 1.18, cabin_z)
+	if station.parked_ship.has_meta("board_spawn") and cabin_z > -4.0:
+		local_spawn = station.parked_ship.get_meta("board_spawn")
+	elif station.parked_ship.has_meta("walk_spawn") and cabin_z <= -4.0:
+		local_spawn = station.parked_ship.get_meta("walk_spawn")
+	var target_world := station.parked_ship.global_transform * local_spawn
 	player.global_position = target_world
 	player.velocity = Vector3.ZERO
 	player.yaw = PI * 0.5
@@ -475,13 +483,15 @@ func _refresh_terminal() -> void:
 			_terminal_shell.set_theme_accent(SpaceUI.COL_SILVER, "LOG-03")
 			_terminal_shell.title_label.text = "SYSTEM INTEL // SHIP LOG & SUBSPACE NEWSWIRE"
 			TradeTerminalUI.build_system_intel(list)
-			var installed_names: Array[String] = []
-			for p in GameState.parts:
-				if bool(p["owned"]):
-					installed_names.append(String(p["name"]))
+			var st := GameState.ship_stats()
+			var hull_name := String(ShipHulls.get_hull(String(st["hull"]))["name"]).to_upper()
+			var w_names: Array[String] = []
+			for w: Dictionary in st["weapons"]:
+				w_names.append(ShipModules.display_name(String(w["id"])))
 			var upg_lbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
 			upg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			upg_lbl.text = "\nINSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else "Stock Coalition Corvette")
+			upg_lbl.text = "\n%s  ·  JUMP %.2f LY  ·  WEAPONS: %s" % [
+				hull_name, float(st["jump_range_ly"]), ", ".join(w_names) if not w_names.is_empty() else "None"]
 			list.add_child(upg_lbl)
 
 		"ship_helm":
@@ -547,7 +557,11 @@ func _current_location_label() -> String:
 	if station.parked_ship != null:
 		var local_p := station.parked_ship.global_transform.affine_inverse() * player.global_position
 		if station.parked_ship.name == "ParkedStarterShip":
-			if absf(local_p.x) < 3.6 and local_p.y >= 0.4 and local_p.y <= 4.2 and local_p.z >= -11.0 and local_p.z <= 14.5:
+			if station.parked_ship.has_meta("interior_bounds"):
+				var ib: AABB = (station.parked_ship.get_meta("interior_bounds") as AABB).grow(0.8)
+				if ib.has_point(local_p):
+					return "BEOWULF // BRIDGE & UPPER DECK" if local_p.y >= 2.6 else "BEOWULF // MAIN DECK"
+			elif absf(local_p.x) < 3.6 and local_p.y >= 0.4 and local_p.y <= 4.2 and local_p.z >= -11.0 and local_p.z <= 14.5:
 				if local_p.z < -4.8:
 					return "STARTER CORVETTE // BRIDGE"
 				if local_p.z < 3.0:

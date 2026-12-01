@@ -45,14 +45,6 @@ static func build_market(list: VBoxContainer, is_docked: bool, on_changed: Calla
 		r_lbl.text = "Market Wire: %s" % String(rumor["headline"])
 		list.add_child(r_lbl)
 
-	var stash_lbl := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, true)
-	stash_lbl.text = "BUILD STASH:  ALLOYS %dT  ·  SILICATES %dT  ·  CORE CRYSTALS %dT" % [
-		int(GameState.build_materials.get("Alloys", 0)),
-		int(GameState.build_materials.get("Silicates", 0)),
-		int(GameState.build_materials.get("Core Crystals", 0)),
-	]
-	list.add_child(stash_lbl)
-
 	if not is_docked:
 		var warn := SpaceUI.make_label(12, SpaceUI.COL_CORAL, true)
 		warn.text = "IN-FLIGHT MANIFEST ONLY — DOCK AT A STATION TO BUY, SELL, OR BANK MATERIALS"
@@ -258,22 +250,6 @@ static func build_market(list: VBoxContainer, is_docked: bool, on_changed: Calla
 				on_changed.call()
 		)
 		acts.add_child(sall)
-
-		# BANK raw material into build_materials stash
-		if is_raw:
-			var bank_btn := Button.new()
-			bank_btn.text = "BANK"
-			bank_btn.disabled = not can_sell
-			SpaceUI.style_button(bank_btn, SpaceUI.COL_SILVER)
-			bank_btn.pressed.connect(func() -> void:
-				var n := GameState.bank_material(item, held)
-				if n > 0:
-					last_feedback = "BANKED %dT %s INTO BUILD STASH (TOTAL: %dT)" % [n, String(item).to_upper(), int(GameState.build_materials[item])]
-					last_feedback_color = SpaceUI.COL_CYAN_HI
-					Sfx.ui("chime")
-					on_changed.call()
-			)
-			acts.add_child(bank_btn)
 
 		row.add_child(acts)
 		list.add_child(row_panel)
@@ -594,6 +570,56 @@ static func build_services(list: VBoxContainer, on_changed: Callable) -> void:
 		)
 		list.add_child(probe_btn)
 
+	var cart_count := GameState.unsold_cartographics.size()
+	if cart_count > 0:
+		var cart_val := Exploration.total_unsold_value(GameState.unsold_cartographics)
+		var cart_btn := Button.new()
+		cart_btn.text = "UNIVERSAL CARTOGRAPHICS: SELL %d SURVEY(S)  (+%s CR)" % [cart_count, SpaceUI.format_int(cart_val)]
+		SpaceUI.style_button(cart_btn, SpaceUI.COL_AMBER, true)
+		cart_btn.pressed.connect(func() -> void:
+			var res := GameState.sell_cartographics()
+			if int(res["payout"]) > 0:
+				last_feedback = "CARTOGRAPHICS SOLD: %d RECORDS (+%s CR)" % [int(res["count"]), SpaceUI.format_int(int(res["payout"]))]
+				last_feedback_color = SpaceUI.COL_GREEN
+				Sfx.ui("chime")
+				on_changed.call()
+		)
+		list.add_child(cart_btn)
+
+	var total_owed := GameState.total_fines()
+	if total_owed > 0:
+		var fine_btn := Button.new()
+		fine_btn.text = "PAY OUTSTANDING FINES  (%s CR)" % SpaceUI.format_int(total_owed)
+		fine_btn.disabled = GameState.credits < total_owed
+		SpaceUI.style_button(fine_btn, SpaceUI.COL_RED, true)
+		fine_btn.pressed.connect(func() -> void:
+			var paid := GameState.pay_fines()
+			if paid > 0:
+				last_feedback = "ALL FINES CLEARED (%s CR PAID)" % SpaceUI.format_int(paid)
+				last_feedback_color = SpaceUI.COL_GREEN
+				Sfx.ui("chime")
+				on_changed.call()
+		)
+		list.add_child(fine_btn)
+
+	var rearm_cost := GameState.restock_cost()
+	if rearm_cost > 0:
+		var rearm_btn := Button.new()
+		rearm_btn.text = "REARM WEAPONS & COUNTERMEASURES  (%s CR)" % SpaceUI.format_int(rearm_cost)
+		rearm_btn.disabled = GameState.credits < rearm_cost
+		SpaceUI.style_button(rearm_btn, SpaceUI.COL_AMBER)
+		rearm_btn.pressed.connect(func() -> void:
+			var cost := GameState.restock_cost()
+			if cost > 0 and GameState.credits >= cost:
+				GameState.credits -= cost
+				GameState.restock_ammo()
+				last_feedback = "ALL ORDNANCE & COUNTERMEASURES REARMED (-%s CR)" % SpaceUI.format_int(cost)
+				last_feedback_color = SpaceUI.COL_GREEN
+				Sfx.ui("chime")
+				on_changed.call()
+		)
+		list.add_child(rearm_btn)
+
 
 ## Pilot rank with progress to the next one, then the installed hardpoints.
 static func build_pilot_status(list: VBoxContainer) -> void:
@@ -625,8 +651,9 @@ static func build_pilot_status(list: VBoxContainer) -> void:
 
 	var how := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, false)
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	how.text = "Points: 12 per kill · 10 per contract · 1 per 400 CR of trade profit.\nKills %d · Contracts %d · Trade profit %s CR" % [
-		GameState.kills, GameState.completed_contracts, SpaceUI.format_int(GameState.trade_profit_total)]
+	how.text = "Points: 12 per kill · 10 per contract · 1 per 400 CR trade/exploration profit.\nKills %d · Contracts %d · Trade %s CR · Survey %s CR (%d systems)" % [
+		GameState.kills, GameState.completed_contracts, SpaceUI.format_int(GameState.trade_profit_total),
+		SpaceUI.format_int(GameState.exploration_profit_total), GameState.surveyed_systems.size()]
 	list.add_child(how)
 
 	var st := GameState.ship_stats()
@@ -638,3 +665,9 @@ static func build_pilot_status(list: VBoxContainer) -> void:
 	upg_lbl.text = "\n%s  ·  JUMP %.2f LY  ·  WEAPONS: %s" % [String(ShipHulls.get_hull(String(st["hull"]))["name"]).to_upper(),
 		float(st["jump_range_ly"]), ", ".join(weapon_names) if not weapon_names.is_empty() else "NONE"]
 	list.add_child(upg_lbl)
+
+	if not GameState.hired_crew.is_empty():
+		var crew_lbl := SpaceUI.make_label(12, SpaceUI.COL_GREEN, false)
+		crew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		crew_lbl.text = "CREW ABOARD: %s  (Active Nav/Eng/Tac bonuses applied)" % ", ".join(GameState.hired_crew)
+		list.add_child(crew_lbl)

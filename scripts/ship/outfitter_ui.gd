@@ -277,8 +277,17 @@ static func describe(id: String) -> String:
 			return "%d PROBES" % int(st["probe_cap"])
 		"booster":
 			return "+%d%% SHIELD" % roundi(float(st["shield_pct"]) * 100.0)
+		"chaff":
+			return "%d CHAFF · %.0fS SCRAMBLE" % [int(st["ammo"]), float(st["duration_s"])]
+		"heatsink":
+			return "%d SINKS · ZERO HEAT" % int(st["ammo"])
+		"scb":
+			return "%d CELLS · +%d%% SHIELD" % [int(st["ammo"]), roundi(float(st["restore_pct"]) * 100.0)]
 	if String(m["slot"]) == "hardpoint":
-		return "%d DPS  ·  %.1f KM  ·  %s" % [roundi(float(st["dps"])), float(st["range"]) / 1000.0, String(st["mount"]).to_upper()]
+		var dtype := String(st.get("dmg_type", "thermal")).to_upper()
+		var ammo := int(st.get("ammo", 0))
+		var ammo_tag := ("  ·  %d AMMO" % ammo) if ammo > 0 else ""
+		return "%d DPS  ·  %.1f KM  ·  %s%s" % [roundi(float(st["dps"])), float(st["range"]) / 1000.0, dtype, ammo_tag]
 	return ""
 
 

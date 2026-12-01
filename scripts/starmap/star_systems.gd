@@ -99,6 +99,8 @@ static func star_mass_sun(star: Dictionary) -> float:
 ## companion stars.
 static func describe(star_name: String, stars: Array[Dictionary] = [], catalog: Dictionary = {}) -> Dictionary:
 	var meta := GalaxyNetwork.system_info(star_name)
+	if meta.is_empty() and Frontier.is_frontier(star_name):
+		meta = Frontier.system_info(star_name)
 	if star_name == HOME:
 		return {
 			"name": HOME, "label": "Sol",

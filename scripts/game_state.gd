@@ -11,8 +11,12 @@ var station_name: String = "Pacifica Station"
 var selected_star: String = "Wolf 359 (7.86 LY — Border Flare)"
 var jump_target_id: String = ""  # starmap id of the chosen destination, from the system map
 var jump_target_name: String = ""
+var jump_destination: String = ""  # locked star name for FSD hyperspace jump ([J])
 var current_system: String = "Sol"  # starmap name of the system the ship is in (see StarSystems)
 var plotted_route: Array[String] = []  # ordered star names from current_system to final destination
+var surveyed_systems: Dictionary = {}   # star_name -> {"scanned": true, "bodies": int, "mapped": Array}
+var unsold_cartographics: Dictionary = {}  # key -> {"system", "label", "kind", "value"}
+var exploration_profit_total: int = 0
 var kills: int = 0  # hostile ships destroyed
 var market_day: int = 0  # moves on every jump; prices drift with it (see Economy)
 var pending_flight: Dictionary = {}  # a saved place in space, for SpacePlayground to put the ship back at
@@ -74,6 +78,7 @@ var build_materials: Dictionary = {
 var active_contracts: Array[Dictionary] = []
 var completed_contracts: int = 0
 var hired_crew: Array[String] = []
+var fines: Dictionary = {}  # faction_id -> credits owed in unpaid customs/crime fines
 
 ## Legacy mission list kept for backward compatibility with older saves/tests.
 var missions: Array[Dictionary] = [
@@ -87,6 +92,7 @@ var parts: Array[Dictionary] = []
 
 ## The ship as fitted: {"hull", "slots", "prio"} (see ShipLoadout). Empty means the stock starter.
 var loadout: Dictionary = {}
+var module_ammo: Dictionary = {}  # slot_key -> remaining ammo (absent = full capacity)
 var probes: int = 0  # survey probes aboard (needs a probe launcher; see ShipModules "probes")
 
 var star_routes: Array[String] = [
@@ -367,7 +373,7 @@ const RANKS := [
 
 
 func rank_score() -> int:
-	return kills * 12 + completed_contracts * 10 + (trade_profit_total / 400)
+	return kills * 12 + completed_contracts * 10 + (trade_profit_total / 400) + (exploration_profit_total / 400)
 
 
 func pilot_rank() -> String:
@@ -554,6 +560,7 @@ func fit_module(key: String, module_id: String) -> String:
 		return p
 	credits -= fit_cost(key, module_id)
 	loadout = ShipLoadout.with_module(ship_loadout(), key, module_id)
+	module_ammo.erase(key)
 	_loadout_rev += 1
 	apply_loadout_limits()
 	return ""
@@ -569,6 +576,132 @@ func set_slot_priority(key: String, prio: int) -> void:
 	apply_loadout_limits()
 
 
+## Net cost to trade in the current ship (hull + modules at SELL_BACK) for a stock `hull_id`.
+## Passive crew bonuses derived from hired department officers.
+func crew_bonuses() -> Dictionary:
+	var agility_mult := 1.0
+	var spool_mult := 1.0
+	var cool_mult := 1.0
+	var shield_regen_mult := 1.0
+	var dps_mult := 1.0
+	var scan_bonus := 1.0
+	for c_raw in hired_crew:
+		var c := String(c_raw)
+		if c.contains("Nav") or c.contains("Helm"):
+			agility_mult = 1.08
+			spool_mult = 1.15
+		elif c.contains("Engineering"):
+			cool_mult = 1.12
+			shield_regen_mult = 1.12
+		elif c.contains("Tactical"):
+			dps_mult = 1.10
+			scan_bonus = 1.15
+	return {
+		"agility_mult": agility_mult,
+		"spool_mult": spool_mult,
+		"cool_mult": cool_mult,
+		"shield_regen_mult": shield_regen_mult,
+		"dps_mult": dps_mult,
+		"scan_bonus": scan_bonus,
+	}
+
+
+func slot_max_ammo(key: String) -> int:
+	var mid := String((ship_loadout()["slots"] as Dictionary).get(key, ""))
+	if mid == "":
+		return 0
+	var m := ShipModules.get_module(mid)
+	return int((m.get("stats", {}) as Dictionary).get("ammo", 0))
+
+
+func ammo_for_slot(key: String) -> int:
+	var cap := slot_max_ammo(key)
+	if cap <= 0:
+		return 0
+	if not module_ammo.has(key):
+		return cap
+	return clampi(int(module_ammo[key]), 0, cap)
+
+
+func consume_ammo(key: String, qty: int = 1) -> bool:
+	var cap := slot_max_ammo(key)
+	if cap <= 0:
+		return true
+	var cur := ammo_for_slot(key)
+	if cur < qty:
+		return false
+	module_ammo[key] = cur - qty
+	return true
+
+
+func restock_cost() -> int:
+	var slots: Dictionary = ship_loadout()["slots"]
+	var total := 0
+	for key: String in slots.keys():
+		var cap := slot_max_ammo(key)
+		if cap <= 0:
+			continue
+		var missing := cap - ammo_for_slot(key)
+		if missing <= 0:
+			continue
+		var m := ShipModules.get_module(String(slots[key]))
+		var kind := String(m.get("kind", ""))
+		var per := 2
+		if kind == "missile_rack":
+			per = 40
+		elif kind in ["chaff", "heatsink", "scb"]:
+			per = 25
+		total += missing * per
+	return total
+
+
+func restock_ammo() -> int:
+	var cost := restock_cost()
+	module_ammo.clear()
+	return cost
+
+
+func buy_ship_cost(hull_id: String) -> int:
+	var trade_in := roundi(float(ShipLoadout.total_value(ship_loadout())) * ShipLoadout.SELL_BACK)
+	return ShipLoadout.stock_value(hull_id) - trade_in
+
+
+## True if the shipyard in this system stocks `hull_id` (system Tech Level).
+func hull_available_here(hull_id: String) -> bool:
+	return ShipHulls.has(hull_id) and Economy.tech_level(current_system) >= ShipHulls.min_tech(hull_id)
+
+
+## Why `hull_id` cannot be bought here and now, or "" if it can.
+func buy_ship_problem(hull_id: String) -> String:
+	if not ShipHulls.has(hull_id):
+		return "UNKNOWN HULL"
+	if String(ship_loadout()["hull"]) == hull_id:
+		return "CURRENT SHIP"
+	if not hull_available_here(hull_id):
+		return "REQ TL %d" % ShipHulls.min_tech(hull_id)
+	var st := ShipLoadout.stats(ShipLoadout.stock(hull_id))
+	if total_cargo() > int(st["cargo_cap"]):
+		return "HOLD TOO FULL"
+	if buy_ship_cost(hull_id) > credits:
+		return "CANNOT AFFORD"
+	return ""
+
+
+## Trade in the current ship for a stock `hull_id`. Returns "" on success, else why not.
+func buy_ship(hull_id: String) -> String:
+	var p := buy_ship_problem(hull_id)
+	if p != "":
+		return p
+	credits -= buy_ship_cost(hull_id)
+	set_loadout(ShipLoadout.stock(hull_id))
+	hull_hp = hull_max
+	shield_hp = shield_max
+	fuel_pct = 100
+	if has_method("restock_ammo"):
+		call("restock_ammo")
+	return ""
+
+
 ## Jump drive: how far one jump reaches now, laden as the ship is.
 func jump_range_ly() -> float:
 	return float(ship_stats()["jump_range_ly"])
@@ -581,6 +714,28 @@ func drive_jump_fuel_pct(ly: float) -> int:
 	if t < 0.0:
 		return -1
 	return clampi(ceili(t / maxf(0.001, float(st["fuel_cap_t"])) * 100.0 - 0.0001), 1, 100)
+
+
+## Why a Jump Drive hyperspace jump to `dest` cannot fire right now, or "" if ready.
+func drive_jump_problem(dest: String, stars: Array[Dictionary] = []) -> String:
+	if dest == "" or dest == current_system:
+		return "NO JUMP TARGET"
+	var st := ship_stats()
+	if (st["jump"] as Dictionary).is_empty():
+		return "JUMP DRIVE UNPOWERED"
+	var list := stars if not stars.is_empty() else StarmapData.load_stars()
+	var ly := StarSystems.distance_ly(list, current_system, dest)
+	if ly <= 0.0:
+		return "UNKNOWN DESTINATION"
+	var reach := float(st["jump_range_ly"])
+	if ly > reach + 0.001:
+		return "OUT OF RANGE (%.1f / %.1f LY)" % [ly, reach]
+	var need := drive_jump_fuel_pct(ly)
+	if need < 0:
+		return "OUT OF RANGE (%.1f / %.1f LY)" % [ly, reach]
+	if fuel_pct < need:
+		return "INSUFFICIENT FUEL (%d%% / %d%%)" % [fuel_pct, need]
+	return ""
 
 
 func hull_ratio() -> float:
@@ -624,3 +779,110 @@ func advance_route() -> void:
 		return
 	if idx > 0:
 		plotted_route = plotted_route.slice(idx)
+
+
+## Perform a system-wide discovery scan ("honk"). Returns {"ok", "already", "bodies", "value", "frontier", "error"}.
+func record_system_scan(system_def: Dictionary) -> Dictionary:
+	var sys_name := String(system_def.get("name", current_system))
+	var scan_ls := int(ship_stats().get("scan_ls", 0))
+	if scan_ls <= 0:
+		return {"ok": false, "error": "NO SURVEY SCANNER FITTED"}
+	var is_fr := Frontier.is_frontier(sys_name)
+	var res := Exploration.system_scan_value(system_def, is_fr, scan_ls)
+	var prev: Dictionary = surveyed_systems.get(sys_name, {}) if surveyed_systems.get(sys_name, {}) is Dictionary else {}
+	var already := bool(prev.get("scanned", false))
+	var mapped: Array = (prev.get("mapped", []) as Array).duplicate()
+	surveyed_systems[sys_name] = {
+		"scanned": true,
+		"bodies": maxi(int(prev.get("bodies", 0)), int(res["bodies"])),
+		"mapped": mapped,
+	}
+	var key := "scan|%s" % sys_name
+	var added_val := 0
+	if not already and not unsold_cartographics.has(key):
+		var bonus := float(crew_bonuses().get("scan_bonus", 1.0)) if has_method("crew_bonuses") else 1.0
+		added_val = roundi(float(res["value"]) * bonus)
+		unsold_cartographics[key] = {
+			"system": sys_name,
+			"label": "%s SYSTEM SCAN" % StarSystems.system_label(sys_name).to_upper(),
+			"kind": "scan",
+			"value": added_val,
+		}
+	return {"ok": true, "already": already, "bodies": int(res["bodies"]), "value": added_val, "frontier": is_fr}
+
+
+## Launch a survey probe onto a celestial body. Returns {"ok", "already", "value", "error"}.
+func record_body_probe(system_name: String, body_name: String, body_def: Dictionary) -> Dictionary:
+	var cap := int(ship_stats().get("probe_cap", 0))
+	if cap <= 0:
+		return {"ok": false, "error": "NO PROBE LAUNCHER FITTED"}
+	if probes <= 0:
+		return {"ok": false, "error": "NO SURVEY PROBES LEFT — RESTOCK AT STATION"}
+	var prev: Dictionary = surveyed_systems.get(system_name, {}) if surveyed_systems.get(system_name, {}) is Dictionary else {}
+	var mapped: Array = (prev.get("mapped", []) as Array).duplicate()
+	if mapped.has(body_name):
+		return {"ok": false, "already": true, "error": "%s ALREADY MAPPED" % body_name.to_upper()}
+	probes -= 1
+	mapped.append(body_name)
+	surveyed_systems[system_name] = {
+		"scanned": bool(prev.get("scanned", false)),
+		"bodies": int(prev.get("bodies", 0)),
+		"mapped": mapped,
+	}
+	var is_fr := Frontier.is_frontier(system_name)
+	var bonus := float(crew_bonuses().get("scan_bonus", 1.0)) if has_method("crew_bonuses") else 1.0
+	var val := roundi(float(Exploration.body_probe_value(body_def, is_fr)) * bonus)
+	var key := "probe|%s|%s" % [system_name, body_name]
+	unsold_cartographics[key] = {
+		"system": system_name,
+		"label": "%s // %s PROBE" % [StarSystems.system_label(system_name).to_upper(), body_name.to_upper()],
+		"kind": "probe",
+		"value": val,
+	}
+	return {"ok": true, "already": false, "value": val}
+
+
+## Sell all pending survey & probe data at Universal Cartographics. Returns {"count", "payout"}.
+func sell_cartographics() -> Dictionary:
+	var count := unsold_cartographics.size()
+	if count <= 0:
+		return {"count": 0, "payout": 0}
+	var payout := Exploration.total_unsold_value(unsold_cartographics)
+	credits += payout
+	exploration_profit_total += payout
+	unsold_cartographics.clear()
+	return {"count": count, "payout": payout}
+
+
+func add_fine(faction_id: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	var fid := faction_id.to_upper()
+	if fid == "":
+		fid = "TERRAN"
+	fines[fid] = int(fines.get(fid, 0)) + amount
+
+
+func total_fines() -> int:
+	var sum := 0
+	for v in fines.values():
+		sum += int(v)
+	return sum
+
+
+## Pay off all fines (or only `faction_id` when given). Returns total paid, or 0 if unaffordable / none.
+func pay_fines(faction_id: String = "") -> int:
+	if faction_id != "":
+		var fid := faction_id.to_upper()
+		var owed := int(fines.get(fid, 0))
+		if owed <= 0 or credits < owed:
+			return 0
+		credits -= owed
+		fines.erase(fid)
+		return owed
+	var total := total_fines()
+	if total <= 0 or credits < total:
+		return 0
+	credits -= total
+	fines.clear()
+	return total

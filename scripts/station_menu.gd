@@ -19,9 +19,9 @@ var _tab_idx := 0
 var _launch_btn: Button
 var _close_btn: Button
 
-const TAB_IDS := ["market", "contracts", "outfitter", "services", "pilot", "commander"]
-const TAB_NAMES := ["MARKET", "CONTRACTS", "OUTFITTER", "SERVICES", "PILOT", "COMMANDER"]
-const TAB_CODES := ["TRD-24", "BBS-09", "OUT-02", "SVC-04", "LOG-03", "CMD-01"]
+const TAB_IDS := ["market", "contracts", "outfitter", "services", "pilot", "shipyard", "commander"]
+const TAB_NAMES := ["MARKET", "CONTRACTS", "OUTFITTER", "SERVICES", "PILOT", "SHIPYARD", "COMMANDER"]
+const TAB_CODES := ["TRD-24", "BBS-09", "OUT-02", "SVC-04", "LOG-03", "YRD-01", "CMD-01"]
 
 var _confirm_slot := 0          # a filled slot pressed once; the second press overwrites it
 var _credits_well: PanelContainer
@@ -39,6 +39,7 @@ func _ready() -> void:
 
 func open() -> void:
 	OutfitterUI.reset()
+	ShipyardUI.reset()
 	is_open = true
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -56,6 +57,7 @@ func close() -> void:
 func select_tab(i: int) -> void:
 	_tab_idx = posmod(i, TAB_IDS.size())
 	OutfitterUI.reset()
+	ShipyardUI.reset()
 	_confirm_slot = 0
 	_save_feedback = ""
 	_refresh(true)
@@ -146,7 +148,7 @@ func _build() -> void:
 
 const STAT_NAMES := {"cargo": "CARGO HOLD", "hull": "HULL", "shield": "SHIELDS", "fuel": "FUEL", "jump": "JUMP RANGE", "rank": "RANK"}
 ## Badge colour and code per tab: amber for money and people, teal for the ship's systems.
-const TAB_ACCENTS := ["amber", "amber", "teal", "teal", "amber", "silver"]
+const TAB_ACCENTS := ["amber", "amber", "teal", "teal", "amber", "amber", "silver"]
 
 
 func _on_back() -> void:
@@ -216,6 +218,9 @@ func _refresh(reset_focus: bool) -> void:
 			_shell.subtitle_label.text = "%s  ·  PILOT RANK + SYSTEM INTEL" % sys_label
 			TradeTerminalUI.build_pilot_status(list)
 			TradeTerminalUI.build_system_intel(list)
+		"shipyard":
+			_shell.subtitle_label.text = "%s  ·  SHIPYARD  ·  TECH LEVEL %d" % [sys_label, Economy.tech_level(GameState.current_system)]
+			ShipyardUI.build(list, _changed)
 		"commander":
 			_shell.subtitle_label.text = "%s  ·  COMMANDER LOG: SAVE + QUIT" % sys_label
 			_build_commander(list)

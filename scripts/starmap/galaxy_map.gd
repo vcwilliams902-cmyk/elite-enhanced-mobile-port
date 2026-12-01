@@ -15,6 +15,7 @@ extends Control
 
 signal closed
 signal route_targeted(next_hop: String)
+signal drive_jump_targeted(next_hop: String)
 signal body_targeted(target_kind: String, target_name: String)
 
 enum ColorMode { FACTION, ECONOMY, SPECTRAL }
@@ -82,6 +83,7 @@ var _sidebar_scroll: ScrollContainer
 var _sidebar_content: VBoxContainer
 var _search_edit: LineEdit
 var _preview_route: Dictionary = {}
+var _preview_drive_route: Dictionary = {}
 
 var _press_pos := Vector2.ZERO
 var _drag_mode := 0  # 0 none, 1 orbit, 2 pan
@@ -151,7 +153,7 @@ func open_system_map(star_name: String = "") -> void:
 	var target_sys := star_name if star_name != "" else selected_name
 	if target_sys == "":
 		target_sys = GameState.current_system if galaxy["systems"].has(GameState.current_system) else StarSystems.HOME
-	if Frontier.is_frontier(target_sys) and not Frontier.has_survey_data(target_sys):
+	if Frontier.is_frontier(target_sys) and not Frontier.has_survey_data(target_sys, GameState.surveyed_systems):
 		return  # nothing to show until a probe surveys it
 	_galaxy_root.visible = false
 	_system_map_view.visible = true
@@ -500,12 +502,13 @@ func _rebuild_edges_and_stems() -> void:
 
 func _rebuild_route_mesh() -> void:
 	_route_mesh.clear_surfaces()
-	var hops: Array = _preview_route.get("hops", GameState.plotted_route)
+	var active := _preview_route if not _preview_route.is_empty() else _preview_drive_route
+	var hops: Array = active.get("hops", GameState.plotted_route)
 	if hops.size() < 2:
 		return
 	var systems: Dictionary = galaxy["systems"]
 	_route_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	var col := Color(1.0, 0.72, 0.18, 1.0)
+	var col := Color(0.28, 0.90, 1.0, 1.0) if active.is_empty() else Color(1.0, 0.72, 0.18, 1.0)
 	for i in range(hops.size() - 1):
 		var a := String(hops[i])
 		var b := String(hops[i + 1])
@@ -763,10 +766,14 @@ func _rebuild_sidebar_content() -> void:
 			for v in GameState.cargo.values():
 				cargo_used += int(v)
 			_add_kv("CARGO MASS", "%d / %d TONNES" % [cargo_used, GameState.cargo_cap])
+			_add_kv("JUMP RANGE", "%.2f LY" % GameState.jump_range_ly(), ED_CYAN)
 			_add_kv("FUEL RESERVE", "%d%%" % GameState.fuel_pct, ED_ORANGE_HI if GameState.fuel_pct > 25 else SpaceUI.COL_RED)
 
-			# Route readout & action buttons
-			var hops: Array = _preview_route.get("hops", [])
+			# Route readout & action buttons (gate route, or FSD drive route when uncharted/direct)
+			var shown_route: Dictionary = _preview_drive_route if (not _preview_drive_route.is_empty() and (_preview_route.is_empty() or _is_uncharted(info))) else _preview_route
+			if shown_route.is_empty():
+				shown_route = _preview_drive_route
+			var hops: Array = shown_route.get("hops", [])
 			var route_lbl := SpaceUI.make_label(11, ED_ORANGE_HI, true)
 			route_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var can_plot := false
@@ -778,16 +785,17 @@ func _rebuild_sidebar_content() -> void:
 				var hop_labels: PackedStringArray = []
 				for h in hops:
 					hop_labels.append(StarSystems.system_label(String(h)).to_upper())
-				var fuel := int(_preview_route["total_fuel"])
-				var ly := float(_preview_route["total_ly"])
+				var fuel := int(shown_route["total_fuel"])
+				var ly := float(shown_route["total_ly"])
+				var mode_tag := " [FSD]" if bool(shown_route.get("requires_drive", false)) else ""
 				var warn := " [LOW FUEL]" if fuel > GameState.fuel_pct else ""
-				route_lbl.text = "%d HOPS · %.1f LY · %d%% FUEL%s\n%s" % [hops.size() - 1, ly, fuel, warn, " -> ".join(hop_labels)]
+				route_lbl.text = "%d HOPS · %.1f LY · %d%% FUEL%s%s\n%s" % [hops.size() - 1, ly, fuel, mode_tag, warn, " -> ".join(hop_labels)]
 				if fuel > GameState.fuel_pct:
 					route_lbl.add_theme_color_override("font_color", SpaceUI.COL_RED)
 				can_plot = true
 				can_lock = true
 			elif _is_uncharted(info):
-				route_lbl.text = "UNCHARTED SYSTEM - NO JUMP GATE"
+				route_lbl.text = "UNCHARTED SYSTEM - OUT OF FSD RANGE (MAX %.1f LY)" % GameState.jump_range_ly()
 			else:
 				route_lbl.text = "NO GATE ROUTE AVAILABLE"
 			_sidebar_content.add_child(route_lbl)
@@ -800,7 +808,7 @@ func _rebuild_sidebar_content() -> void:
 			_sidebar_content.add_child(plot_btn)
 
 			var target_btn := Button.new()
-			target_btn.text = "LOCK NEXT GATE & FLY"
+			target_btn.text = "LOCK NEXT JUMP & FLY"
 			target_btn.disabled = not can_lock
 			_style_ed_button(target_btn, SpaceUI.COL_GREEN, true)
 			target_btn.pressed.connect(_on_target_gate_pressed)
@@ -822,7 +830,7 @@ func _rebuild_sidebar_content() -> void:
 				_sidebar_content.add_child(btn)
 
 		SidebarTab.INFO:
-			if _is_uncharted(info):
+			if _is_uncharted(info) and not Frontier.has_survey_data(selected_name, GameState.surveyed_systems):
 				_add_uncharted_info(info, systems[cur_name]["pos"] as Vector3)
 				return
 			_add_section(String(info["label"]).to_upper())
@@ -836,7 +844,10 @@ func _rebuild_sidebar_content() -> void:
 			_add_kv("GOVERNMENT", String(gov["name"]).to_upper())
 			_add_kv("SECURITY", String(info["security"]).to_upper())
 			_add_kv("STAR CLASS", "%s (%.2f LY)" % [String(info["spect"]) if String(info["spect"]) != "" else "M?", dist_here])
-			_add_kv("BODIES", "%d PLANETS · %d COMP" % [int(info["planet_count"]), (info["companions"] as Array).size()])
+			var body_count := int(info["planet_count"])
+			if _is_uncharted(info) and GameState.surveyed_systems.has(selected_name):
+				body_count = int((GameState.surveyed_systems[selected_name] as Dictionary).get("bodies", 0))
+			_add_kv("BODIES", "%d PLANETS · %d COMP" % [body_count, (info["companions"] as Array).size()])
 			if bool(info["inhabited"]):
 				var tl := Economy.tech_level(selected_name)
 				var illegal := SystemLore.illegal_goods(selected_name)
@@ -845,12 +856,12 @@ func _rebuild_sidebar_content() -> void:
 				_add_kv("STARPORT", String(info["station_name"]).to_upper(), ED_CYAN)
 				_add_kv("PROHIBITED", ", ".join(illegal).to_upper() if not illegal.is_empty() else "NONE")
 			else:
-				_add_kv("STATUS", "UNINHABITED FRONTIER")
+				_add_kv("STATUS", "SURVEYED FRONTIER" if Frontier.has_survey_data(selected_name, GameState.surveyed_systems) else "UNINHABITED FRONTIER")
 
 			_sidebar_content.add_child(_make_divider(ED_ORANGE_DIM))
 			var blurb := SpaceUI.make_label(11, ED_DIM)
 			blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			blurb.text = SystemLore.blurb(selected_name)
+			blurb.text = SystemLore.blurb(selected_name, GameState.surveyed_systems)
 			_sidebar_content.add_child(blurb)
 
 			if bool(info["inhabited"]):
@@ -1018,6 +1029,11 @@ func _select_system(star_name: String) -> void:
 	selected_name = star_name
 	var cur_name := GameState.current_system if systems.has(GameState.current_system) else StarSystems.HOME
 	_preview_route = GalaxyNetwork.find_route(cur_name, star_name, galaxy, fastest_routes)
+	var st := GameState.ship_stats()
+	_preview_drive_route = GalaxyNetwork.find_drive_route(
+		cur_name, star_name, float(st["jump_range_ly"]), galaxy, fastest_routes,
+		st["jump"], float(st["mass"]), float(st["fuel_cap_t"])
+	)
 	_rebuild_sidebar_content()
 	_rebuild_edges_and_stems()
 	_rebuild_route_mesh()
@@ -1025,7 +1041,8 @@ func _select_system(star_name: String) -> void:
 
 
 func _on_plot_pressed() -> void:
-	var hops: Array = _preview_route.get("hops", [])
+	var active := _preview_route if not _preview_route.is_empty() else _preview_drive_route
+	var hops: Array = active.get("hops", [])
 	if hops.size() < 2:
 		return
 	var typed: Array[String] = []
@@ -1033,17 +1050,21 @@ func _on_plot_pressed() -> void:
 		typed.append(String(h))
 	GameState.plotted_route = typed
 	GameState.jump_target_name = StarSystems.system_label(selected_name)
+	GameState.jump_destination = GameState.next_route_hop()
 	_rebuild_route_mesh()
 	Sfx.ui("select")
 
 
 func _on_target_gate_pressed() -> void:
-	var hops: Array = _preview_route.get("hops", [])
+	var active := _preview_route if not _preview_route.is_empty() else _preview_drive_route
+	var hops: Array = active.get("hops", [])
 	if hops.size() >= 2:
 		_on_plot_pressed()
 	var next_hop := GameState.next_route_hop()
 	if next_hop != "":
+		GameState.jump_destination = next_hop
 		route_targeted.emit(next_hop)
+		drive_jump_targeted.emit(next_hop)
 		if overlay_mode:
 			_request_close()
 

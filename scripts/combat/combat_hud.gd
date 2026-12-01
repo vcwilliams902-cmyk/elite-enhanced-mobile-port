@@ -53,9 +53,18 @@ func paint(c: Control) -> void:
 		if is_target:
 			var txt := "%s  %s  %s" % [s.label, _range_text(dist), _closing_text()]
 			c.draw_string(font, p + Vector2(-r, -r - 8.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
-			var bar := Rect2(p + Vector2(-r, r + 6.0), Vector2(r * 2.0, 5.0))
+			var bar_y := r + 6.0
+			if s.max_shield > 0.0:
+				var sbar := Rect2(p + Vector2(-r, bar_y), Vector2(r * 2.0, 4.0))
+				c.draw_rect(sbar, Color(0, 0, 0, 0.55))
+				c.draw_rect(Rect2(sbar.position, Vector2(sbar.size.x * s.shield_ratio(), sbar.size.y)), COOL)
+				bar_y += 6.0
+			var bar := Rect2(p + Vector2(-r, bar_y), Vector2(r * 2.0, 5.0))
 			c.draw_rect(bar, Color(0, 0, 0, 0.55))
 			c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * s.health_ratio(), bar.size.y)), col)
+			var lead_p: Variant = manager.lead_screen_point()
+			if lead_p != null:
+				c.draw_arc(lead_p, 8.0, 0.0, TAU, 16, LOCKED, 1.6)
 	# Mineable mineral-veined asteroids & scoopable resource chunks
 	var af := manager.asteroid_field
 	var has_rock_lock := false
@@ -117,6 +126,29 @@ func paint(c: Control) -> void:
 	c.draw_string(SpaceUI.font_header(), bar2.position + Vector2(0.0, -8.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
 	var assist := "COMBAT ASSIST ON  [G]" if manager.assist_on else "COMBAT ASSIST OFF  [G]"
 	c.draw_string(SpaceUI.font_header(), bar2.position + Vector2(0.0, 26.0), assist, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LOCKED if manager.assist_on else SpaceUI.COL_TEXT_DIM)
+	var tags: Array[String] = []
+	if manager.has_seeker_fitted():
+		var m_lbl := "SEEKER LOCKED [Y]" if manager.missile_lock >= 1.0 else ("LOCK %d%%" % roundi(manager.missile_lock * 100.0))
+		tags.append("%s (%d)" % [m_lbl, manager.seeker_ammo_left()])
+	var gs := get_node_or_null("/root/GameState")
+	if gs != null:
+		for u: Dictionary in (gs.call("ship_stats") as Dictionary).get("utilities", []):
+			if not bool(u.get("powered", false)):
+				continue
+			var uk := String(u.get("kind", ""))
+			var ammo := int(gs.call("ammo_for_slot", String(u["key"])))
+			if uk == "chaff":
+				tags.append("[8] CHAFF:%d" % ammo)
+			elif uk == "scb":
+				tags.append("[9] SCB:%d" % ammo)
+			elif uk == "heatsink":
+				tags.append("[0] SINK:%d" % ammo)
+	if manager.chaff_timer > 0.0:
+		tags.append("CHAFF ACTIVE")
+	if manager.silent_cool_timer > 0.0:
+		tags.append("COOL RUN")
+	if not tags.is_empty():
+		c.draw_string(SpaceUI.font_header(), bar2.position + Vector2(0.0, 42.0), " · ".join(tags), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COOL)
 
 
 func _closing_text() -> String:

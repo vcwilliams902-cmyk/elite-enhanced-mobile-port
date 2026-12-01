@@ -1122,7 +1122,7 @@ func _refresh_sidebar() -> void:
 			_sidebar_content.add_child(_make_divider(ED_ORANGE_DIM))
 			var lore := SpaceUI.make_label(11, ED_DIM)
 			lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lore.text = SystemLore.blurb(system_name)
+			lore.text = SystemLore.blurb(system_name, GameState.surveyed_systems)
 			_sidebar_content.add_child(lore)
 
 			if bool(meta.get("inhabited", false)):
