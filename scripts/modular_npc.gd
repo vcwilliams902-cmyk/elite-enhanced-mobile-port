@@ -97,20 +97,22 @@ const PRO_PANTS: Array[Color] = [
 	Color(0.10, 0.14, 0.24),  # Navy
 ]
 
+# Street wear keeps its late-90s colour, pulled back a step so it sits beside the division tunics
+# instead of reading as toys (PSO / Persona 3 civilians: saturated, never neon).
 const STREET_PRIMARY: Array[Color] = [
-	Color(0.10, 0.56, 0.64),  # Electric JSR teal
-	Color(0.92, 0.40, 0.10),  # Tangerine orange
-	Color(0.14, 0.36, 0.82),  # Cobalt blue
-	Color(0.88, 0.72, 0.14),  # Mustard yellow
-	Color(0.78, 0.18, 0.42),  # Magenta / berry
-	Color(0.24, 0.68, 0.34),  # Arcade green
+	Color(0.12, 0.46, 0.52),  # JSR teal, muted
+	Color(0.78, 0.38, 0.14),  # Burnt tangerine
+	Color(0.18, 0.32, 0.64),  # Cobalt blue
+	Color(0.76, 0.62, 0.20),  # Mustard
+	Color(0.58, 0.20, 0.34),  # Berry
+	Color(0.26, 0.52, 0.32),  # Arcade green, muted
 ]
 
 const EARTH_CLASH_SECONDARY: Array[Color] = [
-	Color(0.96, 0.86, 0.22),  # Acid yellow
-	Color(0.94, 0.24, 0.54),  # Hot magenta
-	Color(0.22, 0.86, 0.78),  # Electric mint
-	Color(0.96, 0.96, 0.94),  # Crisp retro white
+	Color(0.88, 0.78, 0.40),  # Sand yellow
+	Color(0.74, 0.36, 0.44),  # Dusty rose
+	Color(0.42, 0.68, 0.62),  # Sea green
+	Color(0.92, 0.92, 0.90),  # Crisp retro white
 ]
 
 const ZETAN_COOL_PRIMARY: Array[Color] = [
@@ -291,10 +293,8 @@ static func build_profile_with_rng(
 		else:
 			parts.append("Legs_M_PleatedSlacks")
 			parts.append("Shoes_DressLoafers")
-		if species == "zetan_belter" and rng.randf() < 0.45:
-			parts.append("Acc_Visor_JSR")
-			accessories.append("Acc_Visor_JSR")
-		elif rng.randf() < 0.28:
+		# professionals never wear the street visor; zetan pros favour glasses instead
+		if rng.randf() < (0.45 if species == "zetan_belter" else 0.28):
 			parts.append("Acc_Glasses_80s")
 			accessories.append("Acc_Glasses_80s")
 		if species == "zetan_belter" and rng.randf() < 0.40:
@@ -322,7 +322,7 @@ static func build_profile_with_rng(
 		var acc_roll := rng.randf()
 		if hat != "":
 			pass
-		elif acc_roll < (0.52 if species == "zetan_belter" else 0.24):
+		elif acc_roll < (0.22 if species == "zetan_belter" else 0.10):  # the block visor is a rare look
 			parts.append("Acc_Visor_JSR")
 			accessories.append("Acc_Visor_JSR")
 		elif acc_roll < 0.65:
@@ -402,7 +402,7 @@ static func _pick_semantic_palette(rng: RandomNumberGenerator, is_female: bool, 
 	if species == "zetan_belter":
 		div_col = div_col.lerp(Color(0.16, 0.52, 0.76), 0.32)
 		col_navy = Color(0.07, 0.11, 0.24)
-		col_gold = Color(0.82, 0.86, 0.94)
+		col_gold = Color(0.66, 0.70, 0.78)  # brushed steel insignia, not white
 	elif species == "dryas":
 		col_navy = Color(0.10, 0.16, 0.34)
 		col_gold = Color(0.98, 0.82, 0.22)
@@ -423,7 +423,7 @@ static func _pick_semantic_palette(rng: RandomNumberGenerator, is_female: bool, 
 		"coalition_primary": div_col,
 		"coalition_navy": col_navy,
 		"coalition_gold": col_gold,
-		"visor": Color(0.12, 0.85, 0.95),
+		"visor": Color(0.10, 0.46, 0.56),  # smoked cyan, not a glowing block
 	}
 
 
