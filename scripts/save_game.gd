@@ -12,6 +12,12 @@ const PATH := "user://savegame.json"
 const SLOT_COUNT := 3
 const VERSION := 1
 
+## What the old flat upgrades cost, refunded when a pre-module save loads.
+const LEGACY_PART_COST := {
+	"Pulse Laser Mk II": 650, "Shield Booster (+40)": 520, "Cargo Rack (+10t)": 400, "Fuel Scoop": 350,
+	"Trade Scanner Mk I": 480, "ECM Countermeasure": 820, "Military Pulse Laser": 1650,
+}
+
 
 static func exists() -> bool:
 	return FileAccess.file_exists(slot_path(0))
@@ -113,6 +119,8 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"saved_at": Time.get_datetime_string_from_system(false, true),
 		"docked": flight.is_empty(),
 		"flight": flight,
+		"loadout": (gs.call("ship_loadout") as Dictionary).duplicate(true),
+		"probes": int(gs.get("probes")),
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
 		"ship_config": (gs.get("ship_config") as Dictionary).duplicate(true) if gs.get("ship_config") is Dictionary else {},
 	}
@@ -149,9 +157,19 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 		gs.station_name = String(info.get("station_name", "Pacifica Station"))
 	gs.market_day = int(d.get("market_day", 0))
 	gs.kills = int(d.get("kills", 0))
-	var owned: Array = d.get("parts_owned", [])
-	for p in gs.parts:
-		p["owned"] = owned.has(p["name"])
+	# Modules. Saves from before modules list bought parts instead: the ship comes back stock and those parts are
+	# paid back in full, so nothing is lost.
+	var lo: Variant = d.get("loadout", {})
+	if lo is Dictionary and not (lo as Dictionary).is_empty():
+		gs.call("set_loadout", lo)
+	else:
+		gs.call("set_loadout", ShipLoadout.stock())
+		for pname in (d.get("parts_owned", []) as Array):
+			gs.credits += int(LEGACY_PART_COST.get(String(pname), 0))
+	gs.set("probes", int(d.get("probes", 0)))
+	gs.call("apply_loadout_limits")
+	gs.hull_hp = clampi(int(d.get("hull_hp", gs.hull_hp)), 0, gs.hull_max)
+	gs.shield_hp = clampi(int(d.get("shield_hp", gs.shield_hp)), 0, gs.shield_max)
 	var bp: Variant = d.get("ship_blueprint", {})
 	gs.ship_blueprint = (bp as Dictionary).duplicate(true) if bp is Dictionary else {}
 	var sc: Variant = d.get("ship_config", {})

@@ -260,7 +260,9 @@ func _stow(delta: float) -> void:
 func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 	var trigger := wants_fire() and not overheated
 	var any_beam := false
-	var dps := PHASER_DPS * (1.4 if GameState.is_upgrade_owned("laser") else 1.0)
+	# Turret i fires hardpoint i's weapon; an empty or unpowered hardpoint leaves its turret idle.
+	var weapons: Array = GameState.ship_stats()["weapons"]
+	var heat_rate := 0.0
 	var tgt := target
 	if wants_fire() and tgt != null:
 		pilot_locked = true
@@ -268,10 +270,11 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 		var rel_world: Vector3 = to_world * tgt.sol.minus(here)
 		var dist := rel_world.length()
 		var aim := rel_world.normalized()
-		var in_range := dist <= PHASER_RANGE_M
-		for t in turrets:
+		for ti in turrets.size():
+			var t := turrets[ti]
+			var w := ShipLoadout.powered_weapon(weapons, ti)
 			var on := false
-			if in_range and t.can_aim(aim):
+			if not w.is_empty() and dist <= float(w["range"]) and t.can_aim(aim):
 				var err := t.aim_toward(aim, delta)
 				on = trigger and err < FIRE_CONE and tgt.hp > 0.0
 			else:
@@ -279,7 +282,8 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 			if on:
 				var hit_point := ship.global_position + rel_world - aim * (Saucer.RADIUS_M * 0.8)
 				t.show_beam(true, hit_point, delta)
-				tgt.damage(dps * delta)
+				tgt.damage(float(w["dps"]) * delta)
+				heat_rate += float(w["heat"])
 				any_beam = true
 			else:
 				t.show_beam(false)
@@ -287,7 +291,7 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 		var ship_sol: Vec3D = host.get("_ship_sol")
 		var sol_to_w: Basis = host.get("_sol_to_world")
 		var forward_w := -ship.global_transform.basis.z
-		var m_tgt := asteroid_field.get_mining_target(ship_sol, sol_to_w, forward_w, PHASER_RANGE_M)
+		var m_tgt := asteroid_field.get_mining_target(ship_sol, sol_to_w, forward_w, weapon_reach(weapons))
 		if not m_tgt.is_empty():
 			var rel_world: Vector3 = m_tgt["rel_w"]
 			var dist := rel_world.length()
@@ -295,9 +299,11 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 			var rock: Dictionary = m_tgt["rock"]
 			var rock_idx: int = int(m_tgt["idx"])
 			var rock_r := float(rock["radius"])
-			for t in turrets:
+			for ti in turrets.size():
+				var t := turrets[ti]
+				var w := ShipLoadout.powered_weapon(weapons, ti)
 				var on := false
-				if t.can_aim(aim):
+				if not w.is_empty() and t.can_aim(aim):
 					var err := t.aim_toward(aim, delta)
 					on = trigger and err < FIRE_CONE * 1.4 and rock_idx < asteroid_field.asteroids.size()
 				else:
@@ -305,7 +311,8 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 				if on:
 					var hit_point := ship.global_position + rel_world - aim * (rock_r * 0.85)
 					t.show_beam(true, hit_point, delta)
-					asteroid_field.damage_rock(rock_idx, dps * delta)
+					asteroid_field.damage_rock(rock_idx, float(w["dps"]) * delta)
+					heat_rate += float(w["heat"])
 					any_beam = true
 				else:
 					t.show_beam(false)
@@ -318,7 +325,8 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 			t.show_beam(false)
 			t.stow(delta)
 	if any_beam:
-		heat = minf(OVERHEAT, heat + HEAT_PER_S * delta)
+		# Two stock phasers firing heat the ship at HEAT_PER_S, as before modules.
+		heat = minf(OVERHEAT, heat + HEAT_PER_S * delta * heat_rate / (2.0 * HEAT_PER_S))
 		if heat >= OVERHEAT:
 			overheated = true
 			host.call("_show_toast", "PHASERS OVERHEATED — COOLING", 2.5, "warn")
@@ -329,6 +337,15 @@ func _step_phasers(delta: float, here: Vec3D, to_world: Basis) -> void:
 		if heat < RECOVER_AT:
 			overheated = false
 	_was_firing = any_beam
+
+
+## Longest reach of any powered weapon (for lock and mining range), or the stock phaser's.
+static func weapon_reach(weapons: Array) -> float:
+	var r := 0.0
+	for w: Dictionary in weapons:
+		if bool(w.get("powered", false)):
+			r = maxf(r, float(w["range"]))
+	return r if r > 0.0 else PHASER_RANGE_M
 
 
 func _on_hostile_fire(from: Vec3D, dir: Vector3, who: Saucer) -> void:
@@ -385,7 +402,7 @@ func _hit_ship() -> void:
 func _regen_shield(delta: float) -> void:
 	if _since_hit < SHIELD_REGEN_DELAY or GameState.shield_hp >= GameState.shield_max:
 		return
-	_shield_accum += SHIELD_REGEN_PER_S * delta
+	_shield_accum += float(GameState.ship_stats().get("shield_regen", SHIELD_REGEN_PER_S)) * delta
 	if _shield_accum >= 1.0:
 		var n := int(_shield_accum)
 		_shield_accum -= n

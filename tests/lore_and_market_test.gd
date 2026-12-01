@@ -59,15 +59,11 @@ func _market_stock_and_legality() -> void:
 	var hint := Economy.best_sell_destination("Rigil Kentaurus", "Food", 1, ["Sol", "Wolf 359"])
 	_check("Route hint finds profitable neighbor for Food", not hint.is_empty() and int(hint["profit"]) > 0)
 
-	# Tech-level gating on outfitting parts
+	# Tech-level gating on outfitting modules
 	gs.current_system = "Wolf 359"
-	var mil_laser := {}
-	for p in gs.parts:
-		if String(p.get("upgrade_key", "")) == "mil_laser":
-			mil_laser = p
-	_check("Military Pulse Laser unavailable at low-TL Wolf 359", not mil_laser.is_empty() and not gs.is_part_available_here(mil_laser))
+	_check("Military Laser unavailable at low-TL Wolf 359", not gs.module_available_here("mil_laser_1"))
 	gs.current_system = "Sol"
-	_check("Military Pulse Laser available at TL 12 Sol", gs.is_part_available_here(mil_laser))
+	_check("Military Laser available at TL 12 Sol", gs.module_available_here("mil_laser_1"))
 
 
 func _faction_rep_rank_and_special_contracts() -> void:

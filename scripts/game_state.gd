@@ -82,15 +82,12 @@ var missions: Array[Dictionary] = [
 	{"title": "Atlantis-Tech: Pre-Dryas Alloy Escort", "reward": 1200, "accepted": false},
 ]
 
-var parts: Array[Dictionary] = [
-	{"name": "Pulse Laser Mk II", "cost": 650, "owned": false, "upgrade_key": "laser", "min_tech": 6},
-	{"name": "Shield Booster (+40)", "cost": 520, "owned": false, "upgrade_key": "shield", "min_tech": 7},
-	{"name": "Cargo Rack (+10t)", "cost": 400, "owned": false, "upgrade_key": "cargo", "min_tech": 3},
-	{"name": "Fuel Scoop", "cost": 350, "owned": false, "upgrade_key": "scoop", "min_tech": 4},
-	{"name": "Trade Scanner Mk I", "cost": 480, "owned": false, "upgrade_key": "scanner", "min_tech": 5},
-	{"name": "ECM Countermeasure", "cost": 820, "owned": false, "upgrade_key": "ecm", "min_tech": 9},
-	{"name": "Military Pulse Laser", "cost": 1650, "owned": false, "upgrade_key": "mil_laser", "min_tech": 12},
-]
+## Retired flat upgrade list (before modules). Kept empty so old screens that walk it show nothing.
+var parts: Array[Dictionary] = []
+
+## The ship as fitted: {"hull", "slots", "prio"} (see ShipLoadout). Empty means the stock starter.
+var loadout: Dictionary = {}
+var probes: int = 0  # survey probes aboard (needs a probe launcher; see ShipModules "probes")
 
 var star_routes: Array[String] = [
 	"Sol / Pacifica Station (Current Berth)",
@@ -136,9 +133,11 @@ func reset_new_game() -> void:
 
 
 func _ready() -> void:
+	SpaceUI.apply_global_theme(get_tree().root)
 	# Pick up where the player left off. Not in headless runs, so tests start from a clean ship.
 	if DisplayServer.get_name() != "headless" and SaveGame.exists():
 		SaveGame.load_game(self)
+	apply_loadout_limits()
 
 
 ## Price to buy a ton here, now.
@@ -418,11 +417,170 @@ func active_mission_count() -> int:
 	return count
 
 
+## Old upgrade keys (hull decals, hardpoint meshes) read off the fitted modules.
 func is_upgrade_owned(key: String) -> bool:
-	for p in parts:
-		if String(p.get("upgrade_key", "")) == key and bool(p.get("owned", false)):
-			return true
+	var slots: Dictionary = ship_loadout()["slots"]
+	for k: String in slots.keys():
+		var m := ShipModules.get_module(String(slots[k]))
+		var kind := String(m.get("kind", ""))
+		match key:
+			"laser":
+				if kind == "pulse_laser" or kind == "mil_laser":
+					return true
+			"mil_laser":
+				if kind == "mil_laser":
+					return true
+			"shield":
+				if kind == "booster":
+					return true
+			"scoop":
+				if kind == "scoop":
+					return true
+			"scanner":
+				if kind == "scanner" and String(m.get("grade", "E")) != "E":
+					return true
+			"cargo":
+				if kind == "cargo" and String(k) not in (ShipLoadout.stock(String(ship_loadout()["hull"]))["slots"] as Dictionary):
+					return true
 	return false
+
+
+# ---------------------------------------------------------------- ship modules
+
+var _loadout_rev := 0
+var _stats_key := ""
+var _stats_cache: Dictionary = {}
+
+
+## The fitted ship, made stock on first use.
+func ship_loadout() -> Dictionary:
+	if loadout.is_empty() or not loadout.has("slots"):
+		loadout = ShipLoadout.stock()
+		_loadout_rev += 1
+	return loadout
+
+
+## Everything the fitted ship adds up to right now, laden with the cargo and fuel aboard (see ShipLoadout.stats).
+func ship_stats() -> Dictionary:
+	var lo := ship_loadout()
+	var key := "%d|%d|%d" % [_loadout_rev, total_cargo(), fuel_pct]
+	if key != _stats_key:
+		var cap := float(ShipLoadout.stats(lo, 0.0, 0.0)["fuel_cap_t"])
+		_stats_cache = ShipLoadout.stats(lo, float(total_cargo()), cap * float(fuel_pct) / 100.0)
+		_stats_key = key
+	return _stats_cache
+
+
+func fuel_capacity_t() -> float:
+	return float(ship_stats()["fuel_cap_t"])
+
+
+func fuel_tonnes() -> float:
+	return fuel_capacity_t() * float(fuel_pct) / 100.0
+
+
+## Replace the whole loadout (from a save or a new hull) and bring cargo space, hull and shields in line with it.
+func set_loadout(lo: Dictionary) -> void:
+	loadout = ShipLoadout.normalize(lo)
+	_loadout_rev += 1
+	apply_loadout_limits()
+
+
+## Cargo space, hull and shield strength come from the modules. Adding plating or a stronger shield adds to what
+## the ship has now; taking it away cuts what is left down to the new maximum.
+func apply_loadout_limits() -> void:
+	_stats_key = ""
+	var st := ship_stats()
+	cargo_cap = int(st["cargo_cap"])
+	var new_hull := int(st["hull_max"])
+	if new_hull > hull_max:
+		hull_hp += new_hull - hull_max
+	hull_max = new_hull
+	hull_hp = clampi(hull_hp, 0, hull_max)
+	var new_shield := int(st["shield_max"])
+	if new_shield > shield_max:
+		shield_hp += new_shield - shield_max
+	shield_max = new_shield
+	shield_hp = clampi(shield_hp, 0, shield_max)
+	probes = mini(probes, int(st["probe_cap"]))
+
+
+## True if the outfitter here stocks this module (system tech level).
+func module_available_here(module_id: String) -> bool:
+	var m := ShipModules.get_module(module_id)
+	return not m.is_empty() and Economy.tech_level(current_system) >= int(m["min_tech"])
+
+
+## What fitting `module_id` in `key` costs after the old module is bought back ("" empties the slot).
+func fit_cost(key: String, module_id: String) -> int:
+	var old_id := String((ship_loadout()["slots"] as Dictionary).get(key, ""))
+	var price := int(ShipModules.get_module(module_id).get("cost", 0)) if module_id != "" else 0
+	var back := roundi(float(ShipModules.get_module(old_id).get("cost", 0)) * ShipLoadout.SELL_BACK) if old_id != "" else 0
+	return price - back
+
+
+## Why `module_id` cannot be fitted in `key` here and now, or "" if it can.
+func fit_problem(key: String, module_id: String) -> String:
+	var lo := ship_loadout()
+	var info := ShipLoadout.slot_info(String(lo["hull"]), key)
+	if info.is_empty():
+		return "NO SUCH SLOT"
+	if module_id == "":
+		if String(info["slot"]) == "core":
+			return "CORE SLOT"
+		if not (lo["slots"] as Dictionary).has(key):
+			return "EMPTY"
+	else:
+		if String((lo["slots"] as Dictionary).get(key, "")) == module_id:
+			return "FITTED"
+		if not module_available_here(module_id):
+			return "REQ TL %d" % int(ShipModules.get_module(module_id).get("min_tech", 1))
+		var p := ShipLoadout.fit_problem(lo, key, module_id)
+		if p != "":
+			return p
+	var after := ShipLoadout.with_module(lo, key, module_id)
+	var st := ShipLoadout.stats(after)
+	if total_cargo() > int(st["cargo_cap"]):
+		return "HOLD TOO FULL"
+	if fit_cost(key, module_id) > credits:
+		return "CANNOT AFFORD"
+	return ""
+
+
+## Fit (or with "" remove) a module, paying the difference. Returns "" on success, else why not.
+func fit_module(key: String, module_id: String) -> String:
+	var p := fit_problem(key, module_id)
+	if p != "":
+		return p
+	credits -= fit_cost(key, module_id)
+	loadout = ShipLoadout.with_module(ship_loadout(), key, module_id)
+	_loadout_rev += 1
+	apply_loadout_limits()
+	return ""
+
+
+## Power priority of a non-core slot, 1 (first on) .. 5 (first off).
+func set_slot_priority(key: String, prio: int) -> void:
+	var lo := ship_loadout()
+	if not (lo["slots"] as Dictionary).has(key) or String(ShipLoadout.slot_info(String(lo["hull"]), key).get("slot", "core")) == "core":
+		return
+	lo["prio"][key] = clampi(prio, ShipLoadout.PRIO_MIN, ShipLoadout.PRIO_MAX)
+	_loadout_rev += 1
+	apply_loadout_limits()
+
+
+## Jump drive: how far one jump reaches now, laden as the ship is.
+func jump_range_ly() -> float:
+	return float(ship_stats()["jump_range_ly"])
+
+
+## Fuel a drive jump of `ly` burns, as a share of the tank (rounded up), or -1 past the drive's reach.
+func drive_jump_fuel_pct(ly: float) -> int:
+	var st := ship_stats()
+	var t := ShipLoadout.jump_fuel_t(st["jump"], float(st["mass"]), ly)
+	if t < 0.0:
+		return -1
+	return clampi(ceili(t / maxf(0.001, float(st["fuel_cap_t"])) * 100.0 - 0.0001), 1, 100)
 
 
 func hull_ratio() -> float:

@@ -24,13 +24,13 @@ const SIDEBAR_W := 326.0
 const CLICK_RADIUS_PX := 18.0
 const LY_SCALE := 1.0  # 1 unit = 1 light-year in map space
 
-const ED_BG := Color(0.032, 0.038, 0.050, 0.97)
-const ED_ORANGE := Color(0.91, 0.49, 0.13, 1.0)
-const ED_ORANGE_DIM := Color(0.75, 0.40, 0.12, 0.55)
-const ED_ORANGE_HI := Color(1.0, 0.68, 0.28, 1.0)
-const ED_CYAN := Color(0.24, 0.80, 0.98, 1.0)
-const ED_TEXT := Color(0.90, 0.92, 0.95, 1.0)
-const ED_DIM := Color(0.56, 0.62, 0.70, 1.0)
+const ED_BG := SpaceUI.COL_BG_DARK
+const ED_ORANGE := SpaceUI.COL_AMBER
+const ED_ORANGE_DIM := Color(SpaceUI.COL_AMBER, 0.45)
+const ED_ORANGE_HI := SpaceUI.COL_AMBER_HI
+const ED_CYAN := SpaceUI.COL_CYAN
+const ED_TEXT := SpaceUI.COL_TEXT
+const ED_DIM := SpaceUI.COL_TEXT_DIM
 
 const ECON_COLORS := {
 	"Agricultural": Color(0.32, 0.86, 0.45),
@@ -94,7 +94,7 @@ var _last_click_star := ""
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	galaxy = GalaxyNetwork.get_galaxy()
+	galaxy = _with_frontier(GalaxyNetwork.get_galaxy())
 	_order = galaxy["order"]
 	selected_name = GameState.current_system if galaxy["systems"].has(GameState.current_system) else StarSystems.HOME
 
@@ -116,6 +116,26 @@ func _ready() -> void:
 	_select_system(selected_name)
 
 
+## The gate network plus the uncharted frontier stars, as display-only entries (no links, so no gate routes).
+## A copy: the cached GalaxyNetwork graph is left untouched.
+static func _with_frontier(net: Dictionary) -> Dictionary:
+	var systems: Dictionary = (net["systems"] as Dictionary).duplicate()
+	var order: Array[String] = []
+	for n in net["order"]:
+		order.append(String(n))
+	for s: Dictionary in Frontier.frontier_stars():
+		var n := String(s["name"])
+		if systems.has(n):
+			continue
+		systems[n] = Frontier.system_info(n)
+		order.append(n)
+	return {"systems": systems, "order": order, "edges": net["edges"], "links": net["links"]}
+
+
+static func _is_uncharted(info: Dictionary) -> bool:
+	return bool(info.get("frontier", false))
+
+
 func refresh_from_state() -> void:
 	if galaxy.is_empty():
 		return
@@ -131,6 +151,8 @@ func open_system_map(star_name: String = "") -> void:
 	var target_sys := star_name if star_name != "" else selected_name
 	if target_sys == "":
 		target_sys = GameState.current_system if galaxy["systems"].has(GameState.current_system) else StarSystems.HOME
+	if Frontier.is_frontier(target_sys) and not Frontier.has_survey_data(target_sys):
+		return  # nothing to show until a probe surveys it
 	_galaxy_root.visible = false
 	_system_map_view.visible = true
 	_system_map_view.load_system(target_sys)
@@ -252,7 +274,7 @@ func _build_grid_plane() -> void:
 
 	im.surface_begin(Mesh.PRIMITIVE_LINES)
 	var ring_col := Color(0.45, 0.34, 0.22, 0.22)
-	for r in [5.0, 10.0, 15.0, 20.0, 25.0]:
+	for r in [5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0]:  # the frontier runs out to ~36 LY
 		var segs := 96
 		for i in segs:
 			var a0 := TAU * float(i) / float(segs)
@@ -267,7 +289,7 @@ func _build_grid_plane() -> void:
 		im.surface_set_color(spoke_col)
 		im.surface_add_vertex(Vector3.ZERO)
 		im.surface_set_color(spoke_col)
-		im.surface_add_vertex(Vector3(cos(a) * 25.0, 0.0, sin(a) * 25.0))
+		im.surface_add_vertex(Vector3(cos(a) * 35.0, 0.0, sin(a) * 35.0))
 	im.surface_end()
 
 
@@ -407,6 +429,11 @@ func _make_ring(radius: float, col: Color) -> MeshInstance3D:
 
 
 func _star_display_color(info: Dictionary) -> Color:
+	if _is_uncharted(info):
+		var grey := GalaxyNetwork.faction_color(Frontier.FACTION_ID) * 0.55
+		if color_mode == ColorMode.SPECTRAL:
+			return StarSystems.star_color(String(info["spect"])).lerp(grey, 0.5) * 0.7
+		return grey
 	match color_mode:
 		ColorMode.FACTION:
 			return GalaxyNetwork.faction_color(String(info["faction"]))
@@ -428,6 +455,8 @@ func _refresh_star_colors() -> void:
 		var info: Dictionary = systems[name]
 		var p := _map_pos(info["pos"] as Vector3)
 		var s := 1.48 if name == "Sol" else (1.16 if bool(info["inhabited"]) else 0.72)
+		if _is_uncharted(info):
+			s = 0.5
 		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * s), p))
 		mm.set_instance_color(i, _star_display_color(info) * 1.25)
 	_rebuild_edges_and_stems()
@@ -444,8 +473,9 @@ func _rebuild_edges_and_stems() -> void:
 		var info: Dictionary = systems[name]
 		var p := _map_pos(info["pos"] as Vector3)
 		var c := _star_display_color(info)
-		var top_col := Color(c.r, c.g, c.b, 0.30)
-		var bot_col := Color(c.r, c.g, c.b, 0.06)
+		var stem_a := 0.14 if _is_uncharted(info) else 0.30
+		var top_col := Color(c.r, c.g, c.b, stem_a)
+		var bot_col := Color(c.r, c.g, c.b, stem_a * 0.2)
 		_stems_mesh.surface_set_color(top_col)
 		_stems_mesh.surface_add_vertex(p)
 		_stems_mesh.surface_set_color(bot_col)
@@ -593,7 +623,7 @@ func _build_sidebar() -> void:
 
 	var exit_btn := Button.new()
 	exit_btn.text = "EXIT [ESC]"
-	_style_ed_button(exit_btn, Color(0.55, 0.25, 0.22), false)
+	_style_ed_button(exit_btn, SpaceUI.COL_RED, false)
 	exit_btn.pressed.connect(_request_close)
 	vbox.add_child(exit_btn)
 
@@ -609,31 +639,8 @@ func _make_divider(col: Color) -> ColorRect:
 
 
 func _style_ed_button(btn: Button, accent: Color, filled: bool) -> void:
-	var n := StyleBoxFlat.new()
-	n.bg_color = Color(accent.r, accent.g, accent.b, 0.24) if filled else Color(0.08, 0.095, 0.12, 0.92)
-	n.border_color = accent
-	n.set_border_width_all(1)
-	n.content_margin_left = 8
-	n.content_margin_right = 8
-	n.content_margin_top = 6
-	n.content_margin_bottom = 6
-
-	var h := n.duplicate() as StyleBoxFlat
-	h.bg_color = Color(accent.r, accent.g, accent.b, 0.42)
-	h.border_color = ED_ORANGE_HI
-
-	var d := n.duplicate() as StyleBoxFlat
-	d.bg_color = Color(0.05, 0.06, 0.08, 0.6)
-	d.border_color = Color(0.22, 0.25, 0.30, 0.5)
-
-	btn.add_theme_stylebox_override("normal", n)
-	btn.add_theme_stylebox_override("hover", h)
-	btn.add_theme_stylebox_override("pressed", h)
-	btn.add_theme_stylebox_override("disabled", d)
-	btn.add_theme_font_size_override("font_size", 11)
-	btn.add_theme_color_override("font_color", ED_TEXT if not filled else ED_ORANGE_HI)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_color_override("font_disabled_color", Color(0.38, 0.42, 0.48))
+	SpaceUI.style_button(btn, accent, filled)
+	btn.add_theme_font_size_override("font_size", 12)
 
 
 func _update_tab_styles() -> void:
@@ -641,7 +648,7 @@ func _update_tab_styles() -> void:
 		var btn: Button = _tab_btns[k]
 		var active := (int(k) == active_tab)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.94, 0.95, 0.97, 1.0) if active else Color(0.08, 0.095, 0.12, 0.85)
+		sb.bg_color = SpaceUI.COL_AMBER if active else SpaceUI.COL_SURFACE
 		sb.border_color = Color.WHITE if active else ED_ORANGE_DIM
 		sb.set_border_width_all(1)
 		sb.content_margin_top = 4
@@ -650,8 +657,8 @@ func _update_tab_styles() -> void:
 		btn.add_theme_stylebox_override("hover", sb)
 		btn.add_theme_stylebox_override("pressed", sb)
 		btn.add_theme_font_size_override("font_size", 11)
-		btn.add_theme_color_override("font_color", Color(0.04, 0.05, 0.07) if active else ED_DIM)
-		btn.add_theme_color_override("font_hover_color", Color(0.04, 0.05, 0.07) if active else ED_TEXT)
+		btn.add_theme_color_override("font_color", SpaceUI.COL_INK if active else ED_DIM)
+		btn.add_theme_color_override("font_hover_color", SpaceUI.COL_INK if active else ED_TEXT)
 
 
 func _update_header() -> void:
@@ -706,7 +713,7 @@ func _rebuild_sidebar_content() -> void:
 			_search_edit.placeholder_text = "ENTER SYSTEM NAME"
 			_search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var esb := StyleBoxFlat.new()
-			esb.bg_color = Color(0.05, 0.06, 0.08, 0.95)
+			esb.bg_color = SpaceUI.COL_WELL
 			esb.border_color = ED_TEXT
 			esb.set_border_width_all(1)
 			esb.content_margin_left = 8
@@ -721,6 +728,11 @@ func _rebuild_sidebar_content() -> void:
 			var go_btn := Button.new()
 			go_btn.text = ">"
 			_style_ed_button(go_btn, ED_ORANGE, false)
+			for st_name in ["normal", "hover", "focus", "pressed", "disabled"]:
+				var gsb := go_btn.get_theme_stylebox(st_name) as StyleBoxFlat
+				if gsb != null:
+					gsb.content_margin_left = 8
+					gsb.content_margin_right = 8
 			go_btn.pressed.connect(func() -> void: _on_search_submitted(_search_edit.text))
 			srow.add_child(go_btn)
 
@@ -774,6 +786,8 @@ func _rebuild_sidebar_content() -> void:
 					route_lbl.add_theme_color_override("font_color", SpaceUI.COL_RED)
 				can_plot = true
 				can_lock = true
+			elif _is_uncharted(info):
+				route_lbl.text = "UNCHARTED SYSTEM - NO JUMP GATE"
 			else:
 				route_lbl.text = "NO GATE ROUTE AVAILABLE"
 			_sidebar_content.add_child(route_lbl)
@@ -808,6 +822,9 @@ func _rebuild_sidebar_content() -> void:
 				_sidebar_content.add_child(btn)
 
 		SidebarTab.INFO:
+			if _is_uncharted(info):
+				_add_uncharted_info(info, systems[cur_name]["pos"] as Vector3)
+				return
 			_add_section(String(info["label"]).to_upper())
 			var fcol := GalaxyNetwork.faction_color(String(info["faction"]))
 			var gov := SystemLore.government_info(selected_name)
@@ -936,6 +953,22 @@ func _rebuild_sidebar_content() -> void:
 				_dist = 28.0
 			)
 			_sidebar_content.add_child(r_cam)
+
+
+## Frontier star: only what the catalog says (name, class, distance). Planets and lore wait for a survey.
+func _add_uncharted_info(info: Dictionary, cur_pos: Vector3) -> void:
+	_add_section(String(info["label"]).to_upper())
+	var grey := GalaxyNetwork.faction_color(Frontier.FACTION_ID)
+	_add_kv("ALLEGIANCE", GalaxyNetwork.faction_name(Frontier.FACTION_ID).to_upper(), grey)
+	var spect := String(info["spect"])
+	_add_kv("STAR CLASS", "%s (%.2f LY)" % [spect if spect != "" else "?", cur_pos.distance_to(info["pos"] as Vector3)])
+	_add_kv("FROM SOL", "%.1f LY" % float(info["dist_sol"]))
+	_add_kv("STATUS", Frontier.STATUS_TEXT, grey)
+	_sidebar_content.add_child(_make_divider(ED_ORANGE_DIM))
+	var note := SpaceUI.make_label(11, ED_DIM)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.text = SystemLore.blurb(selected_name)
+	_sidebar_content.add_child(note)
 
 
 func _add_toggle_btn(label: String, state: bool, cb: Callable) -> void:
@@ -1155,11 +1188,12 @@ func _draw_labels() -> void:
 	for name in _order:
 		var info: Dictionary = systems[name]
 		var is_special := (name == selected_name or name == cur or route_hops.has(name) or GalaxyNetwork.ANCHOR_SYSTEMS.has(name))
+		var uncharted := _is_uncharted(info)
 		var wp := _map_pos(info["pos"] as Vector3)
 		if _cam.is_position_behind(wp):
 			continue
 		var cam_d := _cam.position.distance_to(wp)
-		if not is_special and cam_d > 18.0:
+		if not is_special and cam_d > (12.0 if uncharted else 18.0):
 			continue
 		var sp := _cam.unproject_position(wp)
 		if sp.x < 4.0 or sp.x > _label_overlay.size.x - 4.0 or sp.y < 14.0 or sp.y > _label_overlay.size.y - 28.0:
@@ -1167,6 +1201,10 @@ func _draw_labels() -> void:
 		var text := String(info["label"]).to_upper()
 		var col := Color(0.82, 0.86, 0.92, 0.72)
 		var fsize := 10
+		if uncharted:
+			text = "%s  %s" % [text, String(info["spect"])]
+			col = Color(0.55, 0.60, 0.68, 0.55)
+			fsize = 9
 		if name == selected_name:
 			col = ED_ORANGE_HI
 			fsize = 13

@@ -1972,7 +1972,7 @@ func _build_ship_log_modal() -> void:
 
 	var close_btn := Button.new()
 	close_btn.text = "CLOSE LOG [ESC / E]"
-	SpaceUI.style_button(close_btn, SpaceUI.COL_RED, true)
+	SpaceUI.style_button(close_btn, SpaceUI.COL_SILVER)
 	close_btn.pressed.connect(_close_ship_log)
 	_log_shell.footer_box.add_child(close_btn)
 
@@ -2187,7 +2187,7 @@ func _toggle_pause_menu(open: bool) -> void:
 		shell.content_box.add_child(lbl)
 		_pause_resume_btn = Button.new()
 		_pause_resume_btn.text = "RESUME [B / ESC]"
-		SpaceUI.style_button(_pause_resume_btn, SpaceUI.COL_GREEN, true)
+		SpaceUI.style_button(_pause_resume_btn, SpaceUI.COL_AMBER, true)
 		_pause_resume_btn.pressed.connect(func() -> void: _toggle_pause_menu(false))
 		shell.footer_box.add_child(_pause_resume_btn)
 		_pause_quit_btn = Button.new()
@@ -2403,6 +2403,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_sync_ship_modules()
 	if _zone_kind == Zone.FLIGHT and not ship.docked and GameState.hull_hp <= 0:
 		_handle_hull_destroyed()
 		return
@@ -2524,6 +2525,20 @@ func _compute_station_clearance(rel_pos: Vector3) -> float:
 	if rel_pos.z > 166.5 * s:
 		dr = maxf(0.0, dr - 8000.0)  # the slot's approach is kept clear
 	return sqrt(dr * dr + dz * dz)
+
+
+## Fitted modules into the flight model: thrust against the laden mass now, and boost recharge from the
+## distributor's engine rate (stock starter = 1.0 for both).
+func _sync_ship_modules() -> void:
+	if ship == null:
+		return
+	var st := GameState.ship_stats()
+	ship.module_thrust = clampf(float(st["thrust_factor"]), 0.3, 1.8)
+	var dist: Dictionary = st.get("dist", {})
+	ship.boost_recharge_k = clampf(float(dist.get("eng_rate", STOCK_ENG_RATE)) / STOCK_ENG_RATE, 0.5, 2.5)
+
+
+const STOCK_ENG_RATE := 1.2  # a 1E power distributor's engine rate
 
 
 func _process(delta: float) -> void:

@@ -24,6 +24,24 @@ func _run() -> void:
 	_check("galaxy map fills the screen", gm.size.distance_to(vp_size) < 2.0, "%s vs %s" % [gm.size, vp_size])
 	_check("3D star view has room beside the sidebar", gm._viewport.size.x > 200 and gm._viewport.size.y > 200, "%s" % gm._viewport.size)
 	_check("stars are loaded", gm._order.size() > 10, "%d" % gm._order.size())
+	var fr: Array = Frontier.frontier_names()
+	_check("frontier stars are on the map", fr.size() == 255 and gm._order.has(fr[0]) and gm._order.has(fr[-1]))
+	gm._select_system(String(fr[0]))
+	_check("uncharted star has no gate route", (gm._preview_route as Dictionary).is_empty())
+	gm.open_system_map(String(fr[0]))
+	_check("uncharted star has no system map yet", not gm._system_map_view.visible)
+	gm.active_tab = 0  # INFO
+	gm._select_system(String(fr[0]))
+	await process_frame
+	var info_text := ""
+	for c in gm._sidebar_content.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		for l in c.find_children("*", "Label", true, false) + ([c] if c is Label else []):
+			info_text += (l as Label).text + "\n"
+	_check("uncharted info says no survey data", info_text.contains(Frontier.STATUS_TEXT) and not info_text.contains("POPULATION"))
+	gm.active_tab = 1
+	gm._select_system("Sol")
 
 	gm.open_system_map("Sol")
 	for i in 3:

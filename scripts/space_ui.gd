@@ -1,43 +1,161 @@
 class_name SpaceUI
 extends RefCounted
 
-## 2kSpace Tactical Avionics UI Toolkit.
-## Combines color-coded department blocks & tactile console buttons with Elite Dangerous / X4-style
-## orthogonal chamfered frames, 1px precision hairlines, and high-contrast tabular readability.
+## 2kSpace UI toolkit: the Coalition Civic-Industrial look (docs/ui-style-guide.md).
+## Charcoal and obsidian panels with a heavy coloured left anchor and clipped corners, three accents (amber primary,
+## ceramic teal for systems and good news, signal vermilion for danger), Chakra Petch headers over IBM Plex Sans body
+## text with tabular figures, slanted tags, and gamepad prompt pills. Screens use these constants and builders
+## instead of their own colours, so every screen reads the same.
 
-# Core Surfaces & Neutrals
-const COL_BLACK := Color("#070a0f")
-const COL_BG_DARK := Color(0.055, 0.075, 0.110, 0.95)
-const COL_BG_HUD := Color(0.051, 0.068, 0.102, 0.84)
-const COL_SURFACE := Color("#121926")
-const COL_SURFACE_HI := Color("#1a2436")
-const COL_ROW_ALT := Color(0.102, 0.141, 0.212, 0.65)
-const COL_BORDER := Color("#2c3a52")
-const COL_BORDER_HI := Color("#4b6084")
-const COL_TRACK := Color("#182030")
+# Surfaces
+const COL_BLACK := Color("#0d0e12")
+const COL_BG_DARK := Color(0.086, 0.094, 0.114, 0.94)   # #16181D page / rail
+const COL_BG_HUD := Color(0.086, 0.094, 0.114, 0.86)    # floating HUD cards over space
+const COL_SURFACE := Color("#22262e")                    # panel obsidian
+const COL_SURFACE_HI := Color("#2a2f39")                 # raised / focused
+const COL_WELL := Color("#16181d")                       # inset stat wells
+const COL_ROW_ALT := Color(0.165, 0.184, 0.224, 0.55)
+const COL_BORDER := Color("#383e4a")                     # bevel
+const COL_BORDER_HI := Color("#495162")
+const COL_TRACK := Color("#16181d")
+const COL_PIP_OFF := Color("#2a2f39")
 
-# Typography Colors
-const COL_TEXT := Color("#f1f5f9")
-const COL_TEXT_DIM := Color("#94a3b8")
-const COL_INK := Color("#0a0e14")
+# Text
+const COL_TEXT := Color("#f1f3f5")
+const COL_BODY := Color("#d0d5dd")
+const COL_TEXT_DIM := Color("#9ba3b0")
+const COL_INK := Color("#16181d")
 
-# Department & Semantic Accents (Color-Coded Functional Zones)
-const COL_AMBER := Color("#e8a238")      # Primary flight instrument / Helm / Nav / V4 Brass
-const COL_AMBER_HI := Color("#fbbf58")   # Highlighted amber readout
-const COL_CYAN := Color("#38bdf8")       # Engineering / Shields / Systems
-const COL_CYAN_HI := Color("#7dd3fc")    # Bright cyan header
-const COL_GREEN := Color("#34d399")      # Trade / Cargo / Profit / Nominal
-const COL_CORAL := Color("#f57c38")      # Sell / Caution / Secondary warm
-const COL_RED := Color("#ef5350")        # Tactical / Damage / Illegal / Danger
-const COL_SILVER := Color("#cbd5e1")     # Comms / Log / Neutral
+# Accents. Green is the same ceramic teal: "good" always reads the same way.
+const COL_AMBER := Color("#f5a623")      # primary: credits, buy, navigation, focus
+const COL_AMBER_HI := Color("#ffb338")
+const COL_CYAN := Color("#2ec4b6")       # systems, shields, sell, nominal
+const COL_CYAN_HI := Color("#5fd9cd")
+const COL_GREEN := Color("#2ec4b6")
+const COL_CORAL := Color("#ee7a34")      # caution
+const COL_RED := Color("#e63946")        # danger, damage, illegal, back
+const COL_SILVER := Color("#c3c9d2")     # neutral controls
+const COL_X_BLUE := Color("#6d8fd6")     # the X prompt
 
-const CHAMFER := 8.0
+const CHAMFER := 14.0
+const ANCHOR_PX := 5
+const SKEW := 0.287          # tan(16 degrees): slanted tags
+const MIN_BODY_PX := 14
+const MIN_LABEL_PX := 11
+
+const FONT_HEADER_FILE := "res://assets/fonts/ChakraPetch-Bold.ttf"
+const FONT_BODY_FILE := "res://assets/fonts/IBMPlexSans-Variable.ttf"  # variable: weight set on its wght axis
+const FONT_BODY_BOLD_FILE := FONT_BODY_FILE
+
+static var _font_header: Font = null
+static var _font_body: Font = null
+static var _font_body_bold: Font = null
+static var _theme: Theme = null
 
 
+# ------------------------------------------------------------------ fonts
+
+## Chakra Petch bold, with tabular figures and a little tracking. Falls back to the nearest installed face.
+static func font_header() -> Font:
+	if _font_header == null:
+		_font_header = _make_font(FONT_HEADER_FILE, ["Chakra Petch", "Fira Sans Condensed", "DejaVu Sans Condensed"], 700, 1)
+	return _font_header
+
+
+## IBM Plex Sans, with tabular figures.
+static func font_body() -> Font:
+	if _font_body == null:
+		_font_body = _make_font(FONT_BODY_FILE, ["IBM Plex Sans", "Fira Sans", "DejaVu Sans"], 400, 0)
+	return _font_body
+
+
+static func font_body_bold() -> Font:
+	if _font_body_bold == null:
+		_font_body_bold = _make_font(FONT_BODY_BOLD_FILE, ["IBM Plex Sans", "Fira Sans", "DejaVu Sans"], 600, 0)
+	return _font_body_bold
+
+
+static func _make_font(path: String, families: Array, weight: int, tracking: int) -> Font:
+	var base: Font = null
+	if ResourceLoader.exists(path):
+		base = load(path) as Font
+	if base == null:
+		var sf := SystemFont.new()
+		sf.font_names = PackedStringArray(families)
+		sf.font_weight = weight
+		sf.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		base = sf
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.spacing_glyph = tracking
+	var ts := TextServerManager.get_primary_interface()
+	if ts != null:
+		fv.opentype_features = {ts.name_to_tag("tnum"): 1}
+		if base is FontFile:
+			fv.variation_opentype = {ts.name_to_tag("wght"): weight}
+	return fv
+
+
+## The project-wide theme: body font everywhere, header font on buttons, the house scrollbars and panels.
+static func build_theme() -> Theme:
+	if _theme != null:
+		return _theme
+	var t := Theme.new()
+	t.default_font = font_body()
+	t.default_font_size = 15
+	t.set_font("font", "Button", font_header())
+	t.set_font_size("font_size", "Button", 14)
+	t.set_color("font_color", "Label", COL_TEXT)
+	t.set_stylebox("panel", "PanelContainer", make_panel_style(Color(0, 0, 0, 0), COL_SURFACE, 0))
+	t.set_stylebox("panel", "TooltipPanel", make_panel_style(COL_AMBER, COL_SURFACE, 3))
+	t.set_font("font", "TooltipLabel", font_body())
+	var track := StyleBoxFlat.new()
+	track.bg_color = COL_WELL
+	track.content_margin_left = 3
+	track.content_margin_right = 3
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = COL_BORDER
+	grab.set_corner_radius_all(3)
+	var grab_hi := grab.duplicate() as StyleBoxFlat
+	grab_hi.bg_color = COL_AMBER
+	for sb_name in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", sb_name, track)
+		t.set_stylebox("grabber", sb_name, grab)
+		t.set_stylebox("grabber_highlight", sb_name, grab_hi)
+		t.set_stylebox("grabber_pressed", sb_name, grab_hi)
+	var edit := StyleBoxFlat.new()
+	edit.bg_color = COL_WELL
+	edit.border_color = COL_BORDER
+	edit.set_border_width_all(1)
+	edit.set_corner_radius_all(3)
+	edit.content_margin_left = 10
+	edit.content_margin_right = 10
+	t.set_stylebox("normal", "LineEdit", edit)
+	var edit_focus := edit.duplicate() as StyleBoxFlat
+	edit_focus.border_color = COL_AMBER
+	edit_focus.set_border_width_all(2)
+	t.set_stylebox("focus", "LineEdit", edit_focus)
+	_theme = t
+	return t
+
+
+## Put the house look on the whole game: the theme on the root window, and the body font as the engine's fallback so
+## every hand-drawn HUD widget (draw_string with ThemeDB.fallback_font) uses it too. Called once from GameState.
+static func apply_global_theme(root: Window) -> void:
+	ThemeDB.fallback_font = font_body()
+	if root != null:
+		root.theme = build_theme()
+
+
+# ------------------------------------------------------------------ labels, tags, wells
+
+## Upper-case labels are headers / small-caps labels in Chakra Petch (at least 11 px); sentence-case labels are body
+## text in IBM Plex Sans (at least 14 px).
 static func make_label(size: int, col: Color = COL_TEXT, uppercase: bool = false) -> Label:
 	var lbl := Label.new()
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", size)
+	lbl.add_theme_font_override("font", font_header() if uppercase else font_body())
+	lbl.add_theme_font_size_override("font_size", maxi(size, MIN_LABEL_PX if uppercase else MIN_BODY_PX))
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_constant_override("outline_size", 0)
 	if uppercase:
@@ -54,6 +172,7 @@ static func make_hud_label(size: int, col: Color = COL_TEXT, uppercase: bool = f
 	return lbl
 
 
+## A slanted tag (16 degrees): filled accent with ink text. For tags, pips and badges, never body text.
 static func make_badge(
 	text: String,
 	bg: Color,
@@ -66,11 +185,9 @@ static func make_badge(
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
-	sb.border_color = bg.darkened(0.35)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = pad_x
-	sb.content_margin_right = pad_x
+	sb.skew = Vector2(SKEW, 0.0)
+	sb.content_margin_left = pad_x + 4
+	sb.content_margin_right = pad_x + 4
 	sb.content_margin_top = pad_y
 	sb.content_margin_bottom = pad_y
 	panel.add_theme_stylebox_override("panel", sb)
@@ -78,9 +195,207 @@ static func make_badge(
 	var lbl := make_label(font_size, fg, true)
 	lbl.text = text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	panel.add_child(lbl)
 	return panel
 
+
+## Panel look as a StyleBox: obsidian fill, 1 px bevel, heavy left anchor in `accent` (anchor_px 0 for none),
+## corners clipped top-left and bottom-right, a faint light line along the inner top edge and a soft drop shadow.
+static func make_panel_style(accent: Color, bg: Color = COL_SURFACE, anchor_px: int = ANCHOR_PX, chamfer: int = int(CHAMFER)) -> PanelBox:
+	var sb := PanelBox.new()
+	sb.bg = bg
+	sb.accent = accent
+	sb.anchor_px = anchor_px if accent.a > 0.01 else 0
+	sb.cut = float(chamfer)
+	sb.content_margin_left = 12 + sb.anchor_px
+	sb.content_margin_right = 12
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	return sb
+
+
+## The house panel, drawn by hand because StyleBoxFlat has one border colour and the anchor must differ from the bevel.
+class PanelBox extends StyleBox:
+	var bg := COL_SURFACE
+	var border := COL_BORDER
+	var accent := COL_AMBER
+	var anchor_px := ANCHOR_PX
+	var cut := CHAMFER
+	var shadow := true
+
+	func _draw(ci: RID, rect: Rect2) -> void:
+		var w := rect.size.x
+		var h := rect.size.y
+		if w < 2.0 or h < 2.0:
+			return
+		var c := minf(cut, minf(w, h) * 0.3)
+		var o := rect.position
+		var pts := PackedVector2Array([
+			o + Vector2(c, 0), o + Vector2(w, 0), o + Vector2(w, h - c),
+			o + Vector2(w - c, h), o + Vector2(0, h), o + Vector2(0, c)])
+		if shadow:
+			var sh := PackedVector2Array()
+			for pt in pts:
+				sh.append(pt + Vector2(0, 4))
+			RenderingServer.canvas_item_add_polygon(ci, sh, PackedColorArray([Color(0, 0, 0, 0.35)]))
+		RenderingServer.canvas_item_add_polygon(ci, pts, PackedColorArray([bg]))
+		# inner top highlight
+		RenderingServer.canvas_item_add_line(ci, o + Vector2(c + 1, 1.5), o + Vector2(w - 1, 1.5), Color(1, 1, 1, 0.06), 1.0)
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		RenderingServer.canvas_item_add_polyline(ci, loop, PackedColorArray([border]), 1.0, true)
+		if anchor_px > 0:
+			var a := minf(float(anchor_px), c)
+			RenderingServer.canvas_item_add_rect(ci, Rect2(o + Vector2(0, c), Vector2(a, h - c)), accent)
+			RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([
+				o + Vector2(0, c), o + Vector2(a, c - a), o + Vector2(a, c)]), PackedColorArray([accent]))
+
+
+## A PanelContainer in the house panel style, ready for content.
+static func make_panel(accent: Color = COL_AMBER, bg: Color = COL_SURFACE) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", make_panel_style(accent, bg))
+	return p
+
+
+## An inset stat well: small dim label over a header-font value. The value Label is in meta "value".
+static func make_stat_well(label: String, value: String, value_col: Color = COL_TEXT, accent: Color = Color(0, 0, 0, 0), value_px: int = 18) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_WELL
+	sb.border_color = COL_BORDER
+	sb.set_border_width_all(1)
+	if accent.a > 0.01:
+		sb.border_width_left = 4
+		sb.border_color = accent
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 10 + (4 if accent.a > 0.01 else 0)
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+	var l := make_label(11, COL_TEXT_DIM, true)
+	l.text = label
+	v.add_child(l)
+	var val := make_label(value_px, value_col, true)
+	val.text = value
+	v.add_child(val)
+	p.set_meta("value", val)
+	return p
+
+
+## Section header: header-font text in the accent over a hairline.
+static func make_section_header(text: String, accent: Color = COL_AMBER, size: int = 13) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := make_label(size, accent, true)
+	l.text = text
+	v.add_child(l)
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(0, 1)
+	line.color = COL_BORDER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(line)
+	return v
+
+
+const PROMPT_COLORS := {"A": COL_CYAN, "B": COL_RED, "X": COL_X_BLUE, "Y": COL_AMBER}
+
+
+## A gamepad prompt pill: a round key cap (A teal, B vermilion, X blue, Y amber, LB / RB grey) and its action.
+## Clicking it runs `action` (when given), so the mouse can use the same prompts.
+static func make_prompt(key: String, text: String, action: Callable = Callable()) -> PanelContainer:
+	var pill := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = COL_SURFACE
+	sb.border_color = COL_BORDER
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 10
+	sb.content_margin_top = 3
+	sb.content_margin_bottom = 3
+	pill.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 7)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(h)
+	var cap := PanelContainer.new()
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var round := key.length() == 1
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = PROMPT_COLORS.get(key, COL_BORDER_HI)
+	csb.set_corner_radius_all(11 if round else 4)
+	csb.content_margin_left = 0 if round else 5
+	csb.content_margin_right = 0 if round else 5
+	cap.add_theme_stylebox_override("panel", csb)
+	cap.custom_minimum_size = Vector2(22, 22)
+	var kl := make_label(12, COL_TEXT if key == "B" or not round else COL_INK, true)
+	kl.text = key
+	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cap.add_child(kl)
+	h.add_child(cap)
+	var tl := make_label(12, COL_TEXT, true)
+	tl.text = text
+	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.add_child(tl)
+	if action.is_valid():
+		pill.mouse_filter = Control.MOUSE_FILTER_STOP
+		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pill.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				action.call())
+		pill.mouse_entered.connect(func() -> void: sb.border_color = COL_AMBER)
+		pill.mouse_exited.connect(func() -> void: sb.border_color = COL_BORDER)
+	else:
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pill
+
+
+## Segmented bar for HUDs and wells: `segments` flat cells, `ratio` of them lit in `col`.
+class SegmentBar extends Control:
+	var ratio := 1.0
+	var col := COL_CYAN
+	var segments := 5
+	var skewed := false  # slanted pips (fuel)
+
+	func _init(p_col: Color = COL_CYAN, p_segments: int = 5, p_skewed: bool = false) -> void:
+		col = p_col
+		segments = p_segments
+		skewed = p_skewed
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(120, 8)
+
+	func set_ratio(r: float) -> void:
+		r = clampf(r, 0.0, 1.0)
+		if absf(r - ratio) > 0.001:
+			ratio = r
+			queue_redraw()
+
+	func _draw() -> void:
+		var gap := 4.0 if skewed else 3.0
+		var w := (size.x - gap * float(segments - 1)) / float(segments)
+		var lit := ratio * float(segments)
+		for i in segments:
+			var x := float(i) * (w + gap)
+			var fill := clampf(lit - float(i), 0.0, 1.0)
+			var c := col if fill >= 0.999 else (Color(col, 0.4) if fill > 0.0 else COL_PIP_OFF)
+			if skewed:
+				var k := size.y * SKEW
+				draw_colored_polygon(PackedVector2Array([Vector2(x + k, 0), Vector2(x + w, 0), Vector2(x + w - k, size.y), Vector2(x, size.y)]), c)
+			else:
+				draw_rect(Rect2(x, 0, w, size.y), c)
+
+
+# ------------------------------------------------------------------ buttons
 
 static func _make_btn_style(
 	bg: Color,
@@ -95,36 +410,48 @@ static func _make_btn_style(
 	sb.border_width_top = border_px
 	sb.border_width_right = border_px
 	sb.border_width_bottom = border_px
-	sb.set_corner_radius_all(2)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	sb.corner_detail = 1
+	sb.corner_radius_top_left = 6
+	sb.corner_radius_bottom_right = 6
+	sb.content_margin_left = 12 + left_bar_px
+	sb.content_margin_right = 14
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
 	return sb
 
 
-## Tactile color-coded tactical button: 4px department accent bar on left, dark slate body at rest,
-## crisp solid accent fill with dark ink on hover/focus.
+## House button. At rest: obsidian with a bevel and an accent left edge. Focused or hovered: raised, with a 2 px
+## accent border and a thick accent edge, so the controller's focus reads from across a room. Primary: solid accent
+## with ink text. Disabled: flat grey with dim text (write the reason on the button).
 static func style_button(btn: Button, accent: Color = COL_AMBER, is_primary: bool = false) -> void:
-	var rest_bg := accent.lerp(COL_SURFACE, 0.78) if is_primary else COL_SURFACE
-	var rest_border := accent if is_primary else accent.lerp(COL_BORDER, 0.35)
-	var rest_sb := _make_btn_style(rest_bg, rest_border, 4, 1)
-	var hover_sb := _make_btn_style(accent, accent.lightened(0.20), 4, 1)
-	var pressed_sb := _make_btn_style(accent.darkened(0.18), COL_TEXT, 4, 1)
-	var dis_sb := _make_btn_style(Color(0.08, 0.10, 0.14, 0.75), COL_BORDER.darkened(0.35), 3, 1)
+	var rest_sb: StyleBoxFlat
+	var focus_sb: StyleBoxFlat
+	if is_primary:
+		rest_sb = _make_btn_style(accent, accent.darkened(0.25), 4, 1)
+		focus_sb = _make_btn_style(accent.lightened(0.12), COL_TEXT, 6, 2)
+	else:
+		rest_sb = _make_btn_style(COL_SURFACE, COL_BORDER, 4, 1)
+		rest_sb.border_color = accent.lerp(COL_BORDER, 0.45)
+		focus_sb = _make_btn_style(COL_SURFACE_HI, accent, 6, 2)
+	var pressed_sb := _make_btn_style(accent.darkened(0.15), accent, 6, 2)
+	var dis_sb := _make_btn_style(Color("#2b3038"), Color("#2b3038"), 4, 1)
 
 	btn.add_theme_stylebox_override("normal", rest_sb)
-	btn.add_theme_stylebox_override("hover", hover_sb)
-	btn.add_theme_stylebox_override("focus", hover_sb)
+	btn.add_theme_stylebox_override("hover", focus_sb)
+	btn.add_theme_stylebox_override("focus", focus_sb)
 	btn.add_theme_stylebox_override("pressed", pressed_sb)
+	btn.add_theme_stylebox_override("hover_pressed", pressed_sb)
 	btn.add_theme_stylebox_override("disabled", dis_sb)
 
-	btn.add_theme_font_size_override("font_size", 13)
-	btn.add_theme_color_override("font_color", COL_TEXT)
-	btn.add_theme_color_override("font_hover_color", COL_INK)
-	btn.add_theme_color_override("font_focus_color", COL_INK)
+	btn.add_theme_font_override("font", font_header())
+	btn.add_theme_font_size_override("font_size", 14)
+	var ink := COL_INK if is_primary else COL_TEXT
+	btn.add_theme_color_override("font_color", ink)
+	btn.add_theme_color_override("font_hover_color", ink)
+	btn.add_theme_color_override("font_focus_color", ink)
+	btn.add_theme_color_override("font_hover_pressed_color", COL_INK)
 	btn.add_theme_color_override("font_pressed_color", COL_INK)
-	btn.add_theme_color_override("font_disabled_color", Color(0.42, 0.48, 0.58, 0.8))
+	btn.add_theme_color_override("font_disabled_color", Color(COL_TEXT_DIM, 0.75))
 
 
 static func format_dist(m: float) -> String:
@@ -162,12 +489,12 @@ static func format_int(n: int) -> String:
 static func _chamfer_poly(w: float, h: float, c: float) -> PackedVector2Array:
 	var cut := minf(c, minf(w, h) * 0.35)
 	return PackedVector2Array([
-		Vector2(0.0, 0.0),
-		Vector2(w - cut, 0.0),
-		Vector2(w, cut),
-		Vector2(w, h),
-		Vector2(cut, h),
-		Vector2(0.0, h - cut),
+		Vector2(cut, 0.0),
+		Vector2(w, 0.0),
+		Vector2(w, h - cut),
+		Vector2(w - cut, h),
+		Vector2(0.0, h),
+		Vector2(0.0, cut),
 	])
 
 
@@ -204,7 +531,7 @@ class TacticalPanel extends MarginContainer:
 		_apply_margins()
 
 	func _apply_margins() -> void:
-		var extra_left := 6 if _accent.a > 0.01 else 0
+		var extra_left := ANCHOR_PX + 2 if _accent.a > 0.01 else 0
 		var extra_top := 16 if not _tag.is_empty() else 0
 		add_theme_constant_override("margin_left", _pad_x + extra_left)
 		add_theme_constant_override("margin_right", _pad_x)
@@ -233,35 +560,22 @@ class TacticalPanel extends MarginContainer:
 		var h := size.y
 		if w < 8.0 or h < 8.0:
 			return
-
-		var poly := SpaceUI._chamfer_poly(w, h, _chamfer)
-		draw_colored_polygon(poly, _bg)
-
-		# Subtle top hairline accent rule
-		var cut := minf(_chamfer, minf(w, h) * 0.35)
-		if _accent.a > 0.01:
-			# 4px department color bar on the left edge (stops above bottom-left chamfer)
-			var bar_h := maxf(4.0, h - cut)
-			draw_rect(Rect2(0.0, 0.0, 4.0, bar_h), _accent)
-			draw_line(Vector2(4.0, 0.5), Vector2(w - cut, 0.5), Color(_accent, 0.55), 1.5, true)
-
-		# Crisp 1px tactical hairline border
-		for i in poly.size():
-			draw_line(poly[i], poly[(i + 1) % poly.size()], _border, 1.2, true)
-
+		var box := SpaceUI.make_panel_style(_accent, _bg, ANCHOR_PX, int(_chamfer))
+		box.border = _border
+		box.shadow = false
+		box.draw(get_canvas_item(), Rect2(Vector2.ZERO, size))
 		# Optional compact department tag along top strip
 		if not _tag.is_empty():
-			var font := ThemeDB.fallback_font
 			draw_string(
-				font,
-				Vector2(10.0, 12.5),
+				SpaceUI.font_header(),
+				Vector2(12.0, 13.0),
 				_tag.to_upper(),
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
-				10,
+				11,
 				_accent if _accent.a > 0.01 else COL_TEXT_DIM
 			)
-			draw_line(Vector2(8.0, 16.0), Vector2(w - 8.0, 16.0), Color(_border, 0.65), 1.0)
+			draw_line(Vector2(10.0, 17.0), Vector2(w - 8.0, 17.0), Color(_border, 0.8), 1.0)
 
 
 # ==============================================================================
@@ -270,16 +584,20 @@ class TacticalPanel extends MarginContainer:
 
 class TerminalShell extends Control:
 	var title_label: Label
-	var code_label: Label
+	var subtitle_label: Label
+	var code_label: Label          # text of the slanted context badge beside the title
+	var code_badge: PanelContainer
+	var rail_right: HBoxContainer   # right end of the top rail (credits block and the like)
 	var status_label: Label
 	var content_box: VBoxContainer
-	var footer_box: HBoxContainer
+	var footer_box: HBoxContainer   # the bottom rail: telemetry left, prompt pills right
 
 	var _accent: Color = COL_AMBER
 	var _serial: String = "SYS-01"
 
-	const HEADER_H := 42.0
-	const CODE_W := 86.0
+	const HEADER_H := 64.0
+	const FOOTER_H := 52.0
+	const CUT := 14.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -287,49 +605,58 @@ class TerminalShell extends Control:
 		_build_layout()
 
 	func _build_layout() -> void:
-		# Left department code badge inside top header bar
-		code_label = SpaceUI.make_label(12, COL_INK, true)
-		code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		code_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		code_label.position = Vector2(0.0, 0.0)
-		code_label.size = Vector2(CODE_W, HEADER_H)
-		code_label.text = _serial
-		add_child(code_label)
-
-		# Title row right of department code block
+		# Top rail: title + slanted badge over a subtitle, and a slot on the right
 		var hdr := HBoxContainer.new()
 		hdr.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		hdr.offset_left = CODE_W + 16.0
-		hdr.offset_top = 4.0
-		hdr.offset_right = -24.0
-		hdr.offset_bottom = HEADER_H - 4.0
+		hdr.offset_left = 24.0
+		hdr.offset_top = 6.0
+		hdr.offset_right = -18.0
+		hdr.offset_bottom = HEADER_H - 6.0
 		hdr.add_theme_constant_override("separation", 12)
 		hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(hdr)
 
-		title_label = SpaceUI.make_label(18, COL_TEXT, true)
-		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var titles := VBoxContainer.new()
+		titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		titles.alignment = BoxContainer.ALIGNMENT_CENTER
+		titles.add_theme_constant_override("separation", 0)
+		titles.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hdr.add_child(titles)
+		var trow := HBoxContainer.new()
+		trow.add_theme_constant_override("separation", 10)
+		trow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		titles.add_child(trow)
+		title_label = SpaceUI.make_label(20, COL_TEXT, true)
 		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		hdr.add_child(title_label)
+		title_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		trow.add_child(title_label)
+		code_badge = SpaceUI.make_badge(_serial, _accent, COL_INK, 11)
+		code_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		code_label = code_badge.get_child(0) as Label
+		trow.add_child(code_badge)
+		subtitle_label = SpaceUI.make_label(12, COL_TEXT_DIM, true)
+		subtitle_label.clip_text = true
+		titles.add_child(subtitle_label)
 
-		# Inner content area below header
+		rail_right = HBoxContainer.new()
+		rail_right.add_theme_constant_override("separation", 10)
+		rail_right.alignment = BoxContainer.ALIGNMENT_END
+		rail_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hdr.add_child(rail_right)
+
+		# Body between the rails
 		var body := VBoxContainer.new()
 		body.set_anchors_preset(Control.PRESET_FULL_RECT)
-		body.offset_left = 18.0
+		body.offset_left = 20.0
 		body.offset_top = HEADER_H + 12.0
-		body.offset_right = -18.0
-		body.offset_bottom = -16.0
+		body.offset_right = -20.0
+		body.offset_bottom = -10.0
 		body.add_theme_constant_override("separation", 10)
 		add_child(body)
 
-		status_label = SpaceUI.make_label(13, COL_TEXT_DIM, false)
+		status_label = SpaceUI.make_label(13, COL_TEXT_DIM, true)
 		status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(status_label)
-
-		var sep := ColorRect.new()
-		sep.custom_minimum_size = Vector2(0, 1)
-		sep.color = COL_BORDER
-		body.add_child(sep)
 
 		var scroll := ScrollContainer.new()
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -338,15 +665,11 @@ class TerminalShell extends Control:
 
 		content_box = VBoxContainer.new()
 		content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		content_box.add_theme_constant_override("separation", 6)
+		content_box.add_theme_constant_override("separation", 8)
 		scroll.add_child(content_box)
 
-		var sep_bot := ColorRect.new()
-		sep_bot.custom_minimum_size = Vector2(0, 1)
-		sep_bot.color = COL_BORDER
-		body.add_child(sep_bot)
-
 		footer_box = HBoxContainer.new()
+		footer_box.custom_minimum_size = Vector2(0, FOOTER_H - 14.0)
 		footer_box.add_theme_constant_override("separation", 10)
 		footer_box.alignment = BoxContainer.ALIGNMENT_END
 		body.add_child(footer_box)
@@ -356,6 +679,8 @@ class TerminalShell extends Control:
 		_serial = code
 		if code_label != null:
 			code_label.text = code
+		if code_badge != null:
+			(code_badge.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = accent
 		queue_redraw()
 
 	func _draw() -> void:
@@ -363,42 +688,32 @@ class TerminalShell extends Control:
 		var h := size.y
 		if w < 120.0 or h < 120.0:
 			return
-
-		var cut := 12.0
-		var poly := SpaceUI._chamfer_poly(w, h, cut)
-		# Soft subtle drop shadow for depth over 3D scenes
+		var c := CUT
+		var poly := PackedVector2Array([
+			Vector2(c, 0.0), Vector2(w, 0.0), Vector2(w, h - c), Vector2(w - c, h), Vector2(0.0, h), Vector2(0.0, c)])
 		var sh_poly := PackedVector2Array()
 		for p in poly:
-			sh_poly.append(p + Vector2(0.0, 6.0))
-		draw_colored_polygon(sh_poly, Color(0.0, 0.0, 0.0, 0.45))
-
-		# Main obsidian slate window
+			sh_poly.append(p + Vector2(0.0, 10.0))
+		draw_colored_polygon(sh_poly, Color(0.0, 0.0, 0.0, 0.5))
 		draw_colored_polygon(poly, COL_BG_DARK)
 
-		# Top header strip
-		var hdr_poly := PackedVector2Array([
-			Vector2(0.0, 0.0),
-			Vector2(w - cut, 0.0),
-			Vector2(w, cut),
-			Vector2(w, HEADER_H),
-			Vector2(0.0, HEADER_H),
-		])
-		draw_colored_polygon(hdr_poly, COL_SURFACE)
-
-		# Solid department-colored block on top-left (LCARS functional color-coding, zero elbow/pill)
-		draw_rect(Rect2(0.0, 0.0, CODE_W, HEADER_H), _accent)
-		# Crisp 2px top accent rule spanning the header
-		draw_line(Vector2(CODE_W, 1.0), Vector2(w - cut, 1.0), _accent, 2.0, true)
-		# Header bottom hairline divider
-		draw_line(Vector2(0.0, HEADER_H), Vector2(w, HEADER_H), COL_BORDER_HI, 1.2)
-
-		# Crisp outer hairline border
-		for i in poly.size():
-			draw_line(poly[i], poly[(i + 1) % poly.size()], COL_BORDER_HI, 1.5, true)
-
-		# Subtle corner registration ticks (bottom-right)
-		draw_line(Vector2(w - 18.0, h - 1.0), Vector2(w - 1.0, h - 1.0), _accent, 2.0)
-		draw_line(Vector2(w - 1.0, h - 18.0), Vector2(w - 1.0, h - 1.0), _accent, 2.0)
+		# Top rail band and its 2 px bevel rule
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(c, 0.0), Vector2(w, 0.0), Vector2(w, HEADER_H), Vector2(0.0, HEADER_H), Vector2(0.0, c)]), Color(COL_SURFACE, 0.9))
+		draw_line(Vector2(0.0, HEADER_H), Vector2(w, HEADER_H), COL_BORDER, 2.0)
+		# Heavy accent anchor down the rail's left edge
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0.0, c), Vector2(ANCHOR_PX, c - ANCHOR_PX), Vector2(ANCHOR_PX, HEADER_H), Vector2(0.0, HEADER_H)]), _accent)
+		# Bottom rail rule
+		var fy := h - FOOTER_H
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(0.0, fy), Vector2(w, fy), Vector2(w, h - c), Vector2(w - c, h), Vector2(0.0, h)]), Color(COL_SURFACE, 0.55))
+		draw_line(Vector2(0.0, fy), Vector2(w, fy), COL_BORDER, 2.0)
+		# Bevel outline and the inner top highlight
+		var loop := poly.duplicate()
+		loop.append(poly[0])
+		draw_polyline(loop, COL_BORDER_HI, 1.5, true)
+		draw_line(Vector2(c + 1.0, 1.5), Vector2(w - 1.0, 1.5), Color(1, 1, 1, 0.07), 1.0)
 
 
 # ==============================================================================
@@ -472,7 +787,7 @@ class InstrumentBar extends Control:
 
 		for i in _seg_count:
 			var sx := ix + float(i) * (seg_w + gap)
-			var c := fill_col if i < active else Color(0.18, 0.24, 0.34, 0.55)
+			var c := fill_col if i < active else COL_PIP_OFF
 			draw_rect(Rect2(sx, iy, seg_w, in_h), c)
 
 		var txt := _text_override if not _text_override.is_empty() else "%d%%" % roundi(_ratio * 100.0)
@@ -626,7 +941,7 @@ class SpeedoWidget extends Control:
 				var col := COL_CYAN.lerp(COL_AMBER, clampf(t * 2.0, 0.0, 1.0)) if t < 0.5 else COL_AMBER.lerp(COL_RED, clampf((t - 0.5) * 2.0, 0.0, 1.0))
 				draw_rect(Rect2(sx, iy, seg_w, in_h), col)
 			else:
-				draw_rect(Rect2(sx, iy, seg_w, in_h), Color(0.18, 0.24, 0.34, 0.5))
+				draw_rect(Rect2(sx, iy, seg_w, in_h), COL_PIP_OFF)
 
 
 # ==============================================================================
@@ -710,7 +1025,7 @@ class OrbitalRadarWidget extends Control:
 			st_c + dir2 * half_l + perp2 * half_w,
 			st_c - dir2 * half_l + perp2 * half_w,
 		])
-		draw_colored_polygon(st_poly, Color(0.14, 0.28, 0.46, 0.72))
+		draw_colored_polygon(st_poly, Color(COL_CYAN, 0.22))
 		for i in 4:
 			draw_line(st_poly[i], st_poly[(i + 1) % 4], COL_CYAN, 1.2, true)
 

@@ -70,9 +70,13 @@ func _build() -> void:
 	var bottom := Control.new()
 	bottom.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(bottom)
-	var hint := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, true)
-	hint.text = "A / ENTER SELECT  ·  B / ESC BACK"
-	col.add_child(hint)
+	var prompts := HBoxContainer.new()
+	prompts.add_theme_constant_override("separation", 8)
+	prompts.add_child(SpaceUI.make_prompt("A", "SELECT"))
+	prompts.add_child(SpaceUI.make_prompt("B", "BACK", func() -> void:
+		if _page != "root":
+			_show_page("root")))
+	col.add_child(prompts)
 
 
 ## Rebuild a page's buttons from the current saves and show it, focusing its first live button.
@@ -88,7 +92,7 @@ func _show_page(page: String) -> void:
 	match page:
 		"root":
 			var last := SaveGame.slot_info(0)
-			var cont := _button(box, "CONTINUE", SpaceUI.COL_GREEN, true)
+			var cont := _button(box, "CONTINUE", SpaceUI.COL_AMBER, true)
 			cont.disabled = not bool(last["exists"])
 			cont.pressed.connect(_start_from_slot.bind(0))
 			if bool(last["exists"]):
@@ -98,14 +102,14 @@ func _show_page(page: String) -> void:
 					_show_page("new")
 				else:
 					_start_new())
-			_button(box, "LOAD COMMANDER", SpaceUI.COL_CYAN).pressed.connect(_show_page.bind("load"))
+			_button(box, "LOAD COMMANDER", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("load"))
 			_button(box, "QUIT", SpaceUI.COL_SILVER).pressed.connect(func() -> void: get_tree().quit())
 		"load":
 			_caption(box, "LOAD COMMANDER")
 			for slot in range(0, SaveGame.SLOT_COUNT + 1):
 				var info := SaveGame.slot_info(slot)
 				var label := "LAST DOCK" if slot == 0 else "SLOT %d" % slot
-				var b := _button(box, "%s   %s" % [label, _slot_text(info) if bool(info["exists"]) else "— EMPTY —"], SpaceUI.COL_CYAN)
+				var b := _button(box, "%s   %s" % [label, _slot_text(info) if bool(info["exists"]) else "— EMPTY —"], SpaceUI.COL_AMBER)
 				b.disabled = not bool(info["exists"])
 				b.pressed.connect(_start_from_slot.bind(slot))
 			_button(box, "BACK", SpaceUI.COL_SILVER).pressed.connect(_show_page.bind("root"))

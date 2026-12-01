@@ -4,9 +4,9 @@ extends CanvasLayer
 ## What the pilot sees in a fight: a bracket on every hostile, a bigger one on the locked target with its range and
 ## health, an arrow at the screen's edge when the target is off to the side or behind, and the phasers' heat.
 
-const HOSTILE := Color(1.0, 0.32, 0.22)
-const LOCKED := Color(1.0, 0.78, 0.25)
-const COOL := Color(0.45, 0.9, 1.0)
+const HOSTILE := SpaceUI.COL_RED
+const LOCKED := SpaceUI.COL_AMBER
+const COOL := SpaceUI.COL_CYAN
 
 var manager: CombatManager = null
 var _ctl: _Overlay
@@ -97,9 +97,9 @@ func paint(c: Control) -> void:
 			if cdist < 1400.0:
 				c.draw_string(font, cp + Vector2(11.0, 4.0), "%s %s" % [String(ch["item"]).to_upper(), _range_text(cdist)], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ccol)
 
-	# phaser heat, bottom centre
-	var w := 220.0
-	var bar2 := Rect2(Vector2(size.x * 0.5 - w * 0.5, size.y - 54.0), Vector2(w, 8.0))
+	# phaser heat, bottom right above the speed readout (bottom centre belongs to the docking prompt)
+	var w := 252.0
+	var bar2 := Rect2(Vector2(size.x - w - 32.0, size.y - 176.0), Vector2(w, 8.0))
 	var heat_k := manager.heat / CombatManager.OVERHEAT
 	var hc := COOL.lerp(HOSTILE, clampf((heat_k - 0.5) * 2.0, 0.0, 1.0))
 	if manager.overheated:
@@ -114,9 +114,9 @@ func paint(c: Control) -> void:
 			label = "MINING PHASERS  [X] MINE  [R] NEXT ROCK"
 		else:
 			label = "PHASERS  NO TARGET  [R] LOCK"
-	c.draw_string(font, bar2.position + Vector2(0.0, -8.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
+	c.draw_string(SpaceUI.font_header(), bar2.position + Vector2(0.0, -8.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, hc)
 	var assist := "COMBAT ASSIST ON  [G]" if manager.assist_on else "COMBAT ASSIST OFF  [G]"
-	c.draw_string(font, bar2.position + Vector2(0.0, 26.0), assist, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LOCKED if manager.assist_on else Color(0.7, 0.7, 0.75))
+	c.draw_string(SpaceUI.font_header(), bar2.position + Vector2(0.0, 26.0), assist, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, LOCKED if manager.assist_on else SpaceUI.COL_TEXT_DIM)
 
 
 func _closing_text() -> String:

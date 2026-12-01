@@ -77,6 +77,10 @@ var ship_refs: Dictionary = {}
 var blueprint_grid: BlockGrid = null
 ## Impulse and docking acceleration multiplier from the blueprint's thrust / mass (1.0 for the stock ship).
 var thrust_scale: float = 1.0
+## Set by the flight scene from the fitted modules (GameState.ship_stats): thrusters against laden mass, and how fast
+## the distributor refills the boost capacitor. Both are 1.0 for the stock starter.
+var module_thrust: float = 1.0
+var boost_recharge_k: float = 1.0
 
 var _cam_lag_offset: Vector3 = Vector3.ZERO
 var _cam_lag_roll: float = 0.0
@@ -668,7 +672,7 @@ func _step_manual_flight(
 	if boost_active:
 		boost_capacitor = maxf(0.0, boost_capacitor - delta * 0.24)
 	else:
-		boost_capacitor = minf(1.0, boost_capacitor + delta * 0.14)
+		boost_capacitor = minf(1.0, boost_capacitor + delta * 0.14 * boost_recharge_k)
 
 	if gear == FlightGear.SUPERCRUISE:
 		# The throttle stays where it is put: W raises it, S lowers it, and holding S at the bottom drops out
@@ -720,8 +724,8 @@ func _step_manual_flight(
 				fwd_accel = 260.0
 
 	# Standard Docking / Impulse / Pre-Spool Thrust (scaled by the blueprint's thrust / mass)
-	fwd_accel *= thrust_scale
-	strafe_accel *= thrust_scale
+	fwd_accel *= thrust_scale * module_thrust
+	strafe_accel *= thrust_scale * module_thrust
 	var accel_vec := Vector3.ZERO
 	if absf(fwd_in) > 0.01:
 		var thrust_mul := 1.0 if fwd_in > 0.0 else 0.72

@@ -20,15 +20,15 @@ enum ViewMode { SCHEMATIC, ORRERY }
 enum SidebarTab { SUMMARY, BODY, STATIONS, ZONES }
 
 const SIDEBAR_W := 326.0
-const ED_BG := Color(0.032, 0.038, 0.050, 0.97)
-const ED_PANEL := Color(0.055, 0.064, 0.082, 0.96)
-const ED_ORANGE := Color(0.91, 0.49, 0.13, 1.0)
-const ED_ORANGE_DIM := Color(0.75, 0.40, 0.12, 0.55)
-const ED_ORANGE_HI := Color(1.0, 0.68, 0.28, 1.0)
-const ED_CYAN := Color(0.24, 0.80, 0.98, 1.0)
-const ED_TEXT := Color(0.90, 0.92, 0.95, 1.0)
-const ED_DIM := Color(0.56, 0.62, 0.70, 1.0)
-const ED_LINE := Color(0.56, 0.62, 0.70, 0.52)
+const ED_BG := SpaceUI.COL_BG_DARK
+const ED_PANEL := SpaceUI.COL_SURFACE
+const ED_ORANGE := SpaceUI.COL_AMBER
+const ED_ORANGE_DIM := Color(SpaceUI.COL_AMBER, 0.45)
+const ED_ORANGE_HI := SpaceUI.COL_AMBER_HI
+const ED_CYAN := SpaceUI.COL_CYAN
+const ED_TEXT := SpaceUI.COL_TEXT
+const ED_DIM := SpaceUI.COL_TEXT_DIM
+const ED_LINE := Color(SpaceUI.COL_BORDER_HI, 0.8)
 
 var system_name: String = "Sol"
 var system_def: Dictionary = {}
@@ -311,7 +311,7 @@ func _build_sidebar() -> void:
 
 	var exit_btn := Button.new()
 	exit_btn.text = "EXIT [ESC]"
-	_style_ed_button(exit_btn, Color(0.55, 0.25, 0.22), false)
+	_style_ed_button(exit_btn, SpaceUI.COL_RED, false)
 	exit_btn.pressed.connect(func() -> void: closed.emit())
 	vbox.add_child(exit_btn)
 
@@ -327,31 +327,8 @@ func _make_divider(col: Color) -> ColorRect:
 
 
 func _style_ed_button(btn: Button, accent: Color, filled: bool) -> void:
-	var n := StyleBoxFlat.new()
-	n.bg_color = Color(accent.r, accent.g, accent.b, 0.24) if filled else Color(0.08, 0.095, 0.12, 0.92)
-	n.border_color = accent
-	n.set_border_width_all(1)
-	n.content_margin_left = 8
-	n.content_margin_right = 8
-	n.content_margin_top = 6
-	n.content_margin_bottom = 6
-
-	var h := n.duplicate() as StyleBoxFlat
-	h.bg_color = Color(accent.r, accent.g, accent.b, 0.42)
-	h.border_color = ED_ORANGE_HI
-
-	var d := n.duplicate() as StyleBoxFlat
-	d.bg_color = Color(0.05, 0.06, 0.08, 0.6)
-	d.border_color = Color(0.22, 0.25, 0.30, 0.5)
-
-	btn.add_theme_stylebox_override("normal", n)
-	btn.add_theme_stylebox_override("hover", h)
-	btn.add_theme_stylebox_override("pressed", h)
-	btn.add_theme_stylebox_override("disabled", d)
-	btn.add_theme_font_size_override("font_size", 11)
-	btn.add_theme_color_override("font_color", ED_TEXT if not filled else ED_ORANGE_HI)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_color_override("font_disabled_color", Color(0.38, 0.42, 0.48))
+	SpaceUI.style_button(btn, accent, filled)
+	btn.add_theme_font_size_override("font_size", 12)
 
 
 func _update_tab_styles() -> void:
@@ -359,7 +336,7 @@ func _update_tab_styles() -> void:
 		var btn: Button = _tab_btns[k]
 		var active := (int(k) == active_tab)
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.94, 0.95, 0.97, 1.0) if active else Color(0.08, 0.095, 0.12, 0.85)
+		sb.bg_color = SpaceUI.COL_AMBER if active else SpaceUI.COL_SURFACE
 		sb.border_color = Color.WHITE if active else ED_ORANGE_DIM
 		sb.set_border_width_all(1)
 		sb.content_margin_top = 4
@@ -368,8 +345,8 @@ func _update_tab_styles() -> void:
 		btn.add_theme_stylebox_override("hover", sb)
 		btn.add_theme_stylebox_override("pressed", sb)
 		btn.add_theme_font_size_override("font_size", 11)
-		btn.add_theme_color_override("font_color", Color(0.04, 0.05, 0.07) if active else ED_DIM)
-		btn.add_theme_color_override("font_hover_color", Color(0.04, 0.05, 0.07) if active else ED_TEXT)
+		btn.add_theme_color_override("font_color", SpaceUI.COL_INK if active else ED_DIM)
+		btn.add_theme_color_override("font_hover_color", SpaceUI.COL_INK if active else ED_TEXT)
 
 
 func _update_mode_styles() -> void:

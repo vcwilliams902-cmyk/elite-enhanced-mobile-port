@@ -24,6 +24,9 @@ const TAB_NAMES := ["MARKET", "CONTRACTS", "OUTFITTER", "SERVICES", "PILOT", "CO
 const TAB_CODES := ["TRD-24", "BBS-09", "OUT-02", "SVC-04", "LOG-03", "CMD-01"]
 
 var _confirm_slot := 0          # a filled slot pressed once; the second press overwrites it
+var _credits_well: PanelContainer
+var _wells := {}                 # stat id -> value Label (cargo, hull, shield, fuel, jump, rank)
+var _prompts: HBoxContainer
 var _save_feedback := ""
 
 
@@ -35,6 +38,7 @@ func _ready() -> void:
 
 
 func open() -> void:
+	OutfitterUI.reset()
 	is_open = true
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -51,6 +55,7 @@ func close() -> void:
 
 func select_tab(i: int) -> void:
 	_tab_idx = posmod(i, TAB_IDS.size())
+	OutfitterUI.reset()
 	_confirm_slot = 0
 	_save_feedback = ""
 	_refresh(true)
@@ -76,54 +81,87 @@ func _build() -> void:
 	_shell.custom_minimum_size = Vector2(980, 600)
 	cc.add_child(_shell)
 
-	# Tab strip above the status line. Tabs are not focus stops: LB / RB (Q / E) or a click change them,
+	# Credits block at the right end of the top rail
+	_credits_well = SpaceUI.make_stat_well("COALITION CREDITS", "0 CR", SpaceUI.COL_AMBER, SpaceUI.COL_AMBER, 20)
+	_shell.rail_right.add_child(_credits_well)
+
+	# Tab strip above the stats. Tabs are not focus stops: LB / RB (Q / E) or a click change them,
 	# so the D-pad only ever walks the buttons of the page you are on.
 	var body := _shell.status_label.get_parent() as VBoxContainer
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	var lb := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, true)
-	lb.text = "LB"
-	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tabs.add_child(lb)
+	tabs.add_child(SpaceUI.make_prompt("LB", "", func() -> void: select_tab(_tab_idx - 1)))
 	for i in TAB_IDS.size():
 		var b := Button.new()
 		b.text = TAB_NAMES[i]
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(132, 30)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 34)
 		b.pressed.connect(select_tab.bind(i))
 		tabs.add_child(b)
 		_tab_buttons.append(b)
-	var rb := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, true)
-	rb.text = "RB"
-	rb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tabs.add_child(rb)
+	tabs.add_child(SpaceUI.make_prompt("RB", "", func() -> void: select_tab(_tab_idx + 1)))
 	body.add_child(tabs)
 	body.move_child(tabs, 0)
+
+	# Ship stats as inset wells, in place of a long status line
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 8)
+	for id: String in ["cargo", "hull", "shield", "fuel", "jump", "rank"]:
+		var well := SpaceUI.make_stat_well(String(STAT_NAMES[id]), "-", SpaceUI.COL_TEXT, Color(0, 0, 0, 0), 15)
+		well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stats.add_child(well)
+		_wells[id] = well.get_meta("value")
+	body.add_child(stats)
+	body.move_child(stats, 1)
+	_shell.status_label.visible = false
 
 	# Keep the focused row in view when the D-pad walks a long list
 	var scroll := _shell.content_box.get_parent() as ScrollContainer
 	if scroll != null:
 		scroll.follow_focus = true
 
-	var hint := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, true)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint.text = "A / ENTER SELECT  ·  LB RB / Q E TABS  ·  B / ESC CLOSE  ·  Y / L LAUNCH"
+	# Bottom rail: prompt pills (clickable), then the one primary action
 	_shell.footer_box.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_shell.footer_box.add_child(hint)
+	_prompts = HBoxContainer.new()
+	_prompts.add_theme_constant_override("separation", 8)
+	_prompts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shell.footer_box.add_child(_prompts)
+	_prompts.add_child(SpaceUI.make_prompt("A", "SELECT"))
+	_prompts.add_child(SpaceUI.make_prompt("B", "BACK / CLOSE", _on_back))
+	_prompts.add_child(SpaceUI.make_prompt("LB", "RB  TABS"))
 
 	_close_btn = Button.new()
-	_close_btn.text = "CLOSE  [B]"
-	SpaceUI.style_button(_close_btn, SpaceUI.COL_SILVER)
+	_close_btn.visible = false  # B / the pill close the menu; kept for callers that look for it
 	_close_btn.pressed.connect(close)
 	_shell.footer_box.add_child(_close_btn)
 
 	_launch_btn = Button.new()
 	_launch_btn.text = "LAUNCH  [Y]"
-	_launch_btn.custom_minimum_size = Vector2(150, 0)
-	SpaceUI.style_button(_launch_btn, SpaceUI.COL_GREEN, true)
+	_launch_btn.custom_minimum_size = Vector2(170, 0)
+	SpaceUI.style_button(_launch_btn, SpaceUI.COL_AMBER, true)
 	_launch_btn.pressed.connect(func() -> void: launch_requested.emit())
 	_shell.footer_box.add_child(_launch_btn)
+
+
+const STAT_NAMES := {"cargo": "CARGO HOLD", "hull": "HULL", "shield": "SHIELDS", "fuel": "FUEL", "jump": "JUMP RANGE", "rank": "RANK"}
+## Badge colour and code per tab: amber for money and people, teal for the ship's systems.
+const TAB_ACCENTS := ["amber", "amber", "teal", "teal", "amber", "silver"]
+
+
+func _on_back() -> void:
+	if current_tab() == "outfitter" and OutfitterUI.can_go_back():
+		OutfitterUI.back()
+		_refresh(true)
+	else:
+		close()
+
+
+func _set_well(id: String, text: String, col: Color) -> void:
+	var l := _wells.get(id) as Label
+	if l != null:
+		l.text = text
+		l.add_theme_color_override("font_color", col)
 
 
 func _changed() -> void:
@@ -144,43 +182,42 @@ func _refresh(reset_focus: bool) -> void:
 		c.queue_free()
 
 	var rp := GameState.rank_progress()
-	_shell.status_label.text = "CR %s  ·  CARGO %d/%dt  ·  HULL %d/%d  ·  SHLD %d/%d  ·  FUEL %d%%  ·  RANK %s" % [
-		SpaceUI.format_int(GameState.credits),
-		GameState.total_cargo(),
-		GameState.cargo_cap,
-		GameState.hull_hp,
-		GameState.hull_max,
-		GameState.shield_hp,
-		GameState.shield_max,
-		GameState.fuel_pct,
-		String(rp["rank"]),
-	]
+	(_credits_well.get_meta("value") as Label).text = "%s CR" % SpaceUI.format_int(GameState.credits)
+	var st := GameState.ship_stats()
+	_set_well("cargo", "%d / %d T" % [GameState.total_cargo(), GameState.cargo_cap], SpaceUI.COL_CYAN)
+	_set_well("hull", "%d / %d" % [GameState.hull_hp, GameState.hull_max], SpaceUI.COL_TEXT if GameState.hull_ratio() > 0.5 else SpaceUI.COL_RED)
+	_set_well("shield", "%d / %d" % [GameState.shield_hp, GameState.shield_max], SpaceUI.COL_CYAN)
+	_set_well("fuel", "%d%%  ·  %.1f T" % [GameState.fuel_pct, GameState.fuel_tonnes()], SpaceUI.COL_AMBER if GameState.fuel_pct > 25 else SpaceUI.COL_RED)
+	_set_well("jump", "%.2f LY" % float(st["jump_range_ly"]), SpaceUI.COL_TEXT)
+	_set_well("rank", String(rp["rank"]), SpaceUI.COL_AMBER)
 
-	var accent: Color = [SpaceUI.COL_GREEN, SpaceUI.COL_AMBER, SpaceUI.COL_CYAN, SpaceUI.COL_CORAL, SpaceUI.COL_SILVER, SpaceUI.COL_AMBER_HI][_tab_idx]
-	_shell.set_theme_accent(accent, TAB_CODES[_tab_idx])
+	var accent: Color = {"amber": SpaceUI.COL_AMBER, "teal": SpaceUI.COL_CYAN, "silver": SpaceUI.COL_SILVER}[TAB_ACCENTS[_tab_idx]]
+	_shell.set_theme_accent(accent, "DOCKED  //  %s" % TAB_CODES[_tab_idx])
 	for i in _tab_buttons.size():
-		SpaceUI.style_button(_tab_buttons[i], accent if i == _tab_idx else SpaceUI.COL_BORDER, i == _tab_idx)
+		SpaceUI.style_button(_tab_buttons[i], SpaceUI.COL_AMBER if i == _tab_idx else SpaceUI.COL_BORDER_HI, i == _tab_idx)
 
 	var station := GameState.station_name.to_upper()
+	var sys_label := StarSystems.system_label(GameState.current_system).to_upper()
+	_shell.title_label.text = station
 	match TAB_IDS[_tab_idx]:
 		"market":
-			_shell.title_label.text = "COMMODITIES // %s EXCHANGE" % station
+			_shell.subtitle_label.text = "%s  ·  COMMODITIES EXCHANGE" % sys_label
 			TradeTerminalUI.build_market(list, true, _changed)
 		"contracts":
-			_shell.title_label.text = "BULLETIN BOARD // %s" % station
+			_shell.subtitle_label.text = "%s  ·  BULLETIN BOARD" % sys_label
 			TradeTerminalUI.build_contracts(list, _changed)
 		"outfitter":
-			_shell.title_label.text = "SHIP OUTFITTER  //  TECH LEVEL %d" % Economy.tech_level(GameState.current_system)
-			TradeTerminalUI.build_outfitter(list, _changed)
+			_shell.subtitle_label.text = "%s  ·  SHIP OUTFITTER  ·  TECH LEVEL %d" % [sys_label, Economy.tech_level(GameState.current_system)]
+			OutfitterUI.build(list, _changed, func() -> void: _refresh(true))
 		"services":
-			_shell.title_label.text = "FUEL + REPAIR // %s" % station
+			_shell.subtitle_label.text = "%s  ·  FUEL, REPAIR + SUPPLIES" % sys_label
 			TradeTerminalUI.build_services(list, _changed)
 		"pilot":
-			_shell.title_label.text = "PILOT // RANK + SYSTEM INTEL"
+			_shell.subtitle_label.text = "%s  ·  PILOT RANK + SYSTEM INTEL" % sys_label
 			TradeTerminalUI.build_pilot_status(list)
 			TradeTerminalUI.build_system_intel(list)
 		"commander":
-			_shell.title_label.text = "COMMANDER // SAVE + QUIT"
+			_shell.subtitle_label.text = "%s  ·  COMMANDER LOG: SAVE + QUIT" % sys_label
 			_build_commander(list)
 	_restore_focus.call_deferred(keep)
 
@@ -220,7 +257,7 @@ func _build_commander(list: VBoxContainer) -> void:
 			SpaceUI.style_button(btn, SpaceUI.COL_RED, true)
 		else:
 			btn.text = "OVERWRITE SLOT %d" % slot if bool(info["exists"]) else "SAVE TO SLOT %d" % slot
-			SpaceUI.style_button(btn, SpaceUI.COL_AMBER, not bool(info["exists"]))
+			SpaceUI.style_button(btn, SpaceUI.COL_AMBER)
 		btn.pressed.connect(_on_slot_pressed.bind(slot, bool(info["exists"])))
 		row.add_child(btn)
 		list.add_child(row)
@@ -282,7 +319,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_open:
 		return
 	if event.is_action_pressed("ui_cancel"):
-		close()
+		_on_back()
 	elif event.is_action_pressed(GameInput.TAB_PREV):
 		select_tab(_tab_idx - 1)
 	elif event.is_action_pressed(GameInput.TAB_NEXT):

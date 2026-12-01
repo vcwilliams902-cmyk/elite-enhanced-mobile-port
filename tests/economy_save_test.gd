@@ -91,7 +91,9 @@ func _save() -> void:
 	gs.current_system = "Wolf 359"
 	gs.station_name = "Wolf 359 Forge"
 	gs.market_day = 12
-	gs.parts[0]["owned"] = true
+	gs.set_loadout(ShipLoadout.stock())
+	gs.credits = 4321
+	gs.loadout = ShipLoadout.with_module(gs.ship_loadout(), "ut1", "booster_E")
 	gs.missions[1]["accepted"] = true
 	var flight := {"system": "Wolf 359", "far": true, "pos": SaveGame.pack_vec(Vector3(1.0e9, -2.0e8, 3.5e7)),
 		"basis": SaveGame.pack_basis(Basis.looking_at(Vector3(1, 0, 0), Vector3.UP)), "speed": 120.0, "wp": 2}
@@ -105,7 +107,7 @@ func _save() -> void:
 	gs.current_system = "Sol"
 	gs.station_name = "Pacifica Station"
 	gs.market_day = 0
-	gs.parts[0]["owned"] = false
+	gs.set_loadout(ShipLoadout.stock())
 	gs.missions[1]["accepted"] = false
 	_check("save applies", SaveGame.apply(gs, round_trip))
 	_check("credits", gs.credits == 4321)
@@ -115,7 +117,7 @@ func _save() -> void:
 	_check("system", gs.current_system == "Wolf 359")
 	_check("station name", gs.station_name == "Wolf 359 Forge")
 	_check("market day", gs.market_day == 12)
-	_check("part owned", bool(gs.parts[0]["owned"]) and not bool(gs.parts[1]["owned"]))
+	_check("fitted module kept", String(gs.ship_loadout()["slots"].get("ut1", "")) == "booster_E")
 	_check("job accepted", bool(gs.missions[1]["accepted"]))
 	# Elite rules: a save made in flight (older saves) opens docked at that system's station, not out in space
 	_check("in-flight save opens docked", gs.pending_flight.is_empty() and gs.spawn_in_promenade and gs.ship_location_mode == "DOCKED_STATION")

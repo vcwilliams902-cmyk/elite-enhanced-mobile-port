@@ -261,6 +261,8 @@ static func population_info(system: String) -> Dictionary:
 	if system == "Wolf 359":
 		return {"pop_text": "420 Million", "gdp_text": "6,400 M Cr"}
 
+	if Frontier.is_frontier(system):
+		return {"pop_text": "Unknown", "gdp_text": "Unknown"}
 	var meta := GalaxyNetwork.system_info(system)
 	var inhabited := bool(meta.get("inhabited", true))
 	var h := absi(hash("pop|" + system))
@@ -279,6 +281,8 @@ static func population_info(system: String) -> Dictionary:
 
 ## Two-sentence system description: curated for anchor systems, Goat-Soup procedural for all others.
 static func blurb(system: String) -> String:
+	if Frontier.is_frontier(system):
+		return frontier_stub_text(system)
 	if ANCHOR_LORE.has(system):
 		return String(ANCHOR_LORE[system])
 	var rng := RandomNumberGenerator.new()
@@ -300,6 +304,8 @@ static func blurb(system: String) -> String:
 
 ## Complete system dossier dictionary for Galaxy Map and Terminal Intel screens.
 static func dossier(system: String) -> Dictionary:
+	if Frontier.is_frontier(system):
+		return frontier_dossier(system)
 	var meta := GalaxyNetwork.system_info(system)
 	var gov := government_info(system)
 	var pop := population_info(system)
@@ -318,6 +324,37 @@ static func dossier(system: String) -> Dictionary:
 		"population": String(pop["pop_text"]),
 		"gdp": String(pop["gdp_text"]),
 		"blurb": blurb(system),
+	}
+
+
+## What is known of an unsurveyed frontier star: its name and class from the catalog, nothing else.
+static func frontier_stub_text(system: String) -> String:
+	var s := Frontier.star(system)
+	var spect := String(s.get("spect", ""))
+	return "%s. %s, %.1f LY from Sol. No probe has surveyed this system; its planets are unknown." % [
+		Frontier.STATUS_TEXT, "Class %s star" % spect if spect != "" else "Unclassified star", float(s.get("dist_sol", 0.0))]
+
+
+## Dossier for a frontier star, with the same keys as dossier() but no planet, lore or market data.
+static func frontier_dossier(system: String) -> Dictionary:
+	var s := Frontier.star(system)
+	return {
+		"system": system,
+		"label": String(s.get("label", StarSystems.system_label(system))),
+		"station_name": "",
+		"faction": Frontier.FACTION_ID,
+		"security": "UNKNOWN",
+		"economy": "",
+		"tech_level": 0,
+		"government": "None",
+		"government_short": "NONE",
+		"scan_risk": "NONE",
+		"illegal_goods": [] as Array[String],
+		"population": "Unknown",
+		"gdp": "Unknown",
+		"blurb": frontier_stub_text(system),
+		"spect": String(s.get("spect", "")),
+		"uncharted": true,
 	}
 
 

@@ -11,8 +11,8 @@ static var last_feedback_color: Color = SpaceUI.COL_GREEN
 static func _make_row_panel(alt: bool) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = SpaceUI.COL_ROW_ALT if alt else Color(0.06, 0.08, 0.12, 0.55)
-	sb.border_color = Color(SpaceUI.COL_BORDER, 0.45)
+	sb.bg_color = SpaceUI.COL_SURFACE_HI if alt else SpaceUI.COL_SURFACE
+	sb.border_color = SpaceUI.COL_BORDER
 	sb.border_width_bottom = 1
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
@@ -339,7 +339,7 @@ static func build_contracts(list: VBoxContainer, on_changed: Callable) -> void:
 				var turn_btn := Button.new()
 				turn_btn.text = "TURN IN"
 				turn_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				SpaceUI.style_button(turn_btn, SpaceUI.COL_GREEN, true)
+				SpaceUI.style_button(turn_btn, SpaceUI.COL_GREEN)
 				turn_btn.pressed.connect(func() -> void:
 					var pay := GameState.turn_in_contract(cid)
 					if pay > 0:
@@ -533,47 +533,13 @@ static func _contract_progress_text(c: Dictionary) -> String:
 	return "ACTIVE"
 
 
-## Outfitter: buy hardpoints stocked at this system's tech level. on_changed runs after a purchase, so the host can
-## show the new part on its ship and rebuild the list.
+## Outfitter: the module outfitter (OutfitterUI). on_changed runs after a purchase and on page changes.
 static func build_outfitter(list: VBoxContainer, on_changed: Callable) -> void:
-	for p in GameState.parts:
-		var min_tl := int(p.get("min_tech", 1))
-		var stocked := GameState.is_part_available_here(p)
-		var owned := bool(p["owned"])
+	OutfitterUI.build(list, on_changed, on_changed)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
 
-		var tl_col := SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER
-		var tl_fg := SpaceUI.COL_INK if stocked else SpaceUI.COL_CORAL
-		var tl_badge := SpaceUI.make_badge("TL %d" % min_tl, tl_col, tl_fg, 10)
-		tl_badge.custom_minimum_size = Vector2(52, 0)
-		row.add_child(tl_badge)
-
-		var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT if stocked else SpaceUI.COL_TEXT_DIM)
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.text = "%s  (%d CR)" % [p["name"], p["cost"]]
-		row.add_child(lbl)
-
-		var btn := Button.new()
-		btn.text = "INSTALLED" if owned else (("REQ TL %d" % min_tl) if not stocked else "INSTALL")
-		btn.disabled = owned or (not stocked) or GameState.credits < int(p["cost"])
-		SpaceUI.style_button(btn, SpaceUI.COL_CYAN if stocked else SpaceUI.COL_BORDER)
-		btn.pressed.connect(func() -> void:
-			if bool(p["owned"]) or GameState.credits < int(p["cost"]):
-				return
-			GameState.credits -= int(p["cost"])
-			p["owned"] = true
-			if String(p["name"]).begins_with("Cargo"):
-				GameState.cargo_cap += 10
-			elif String(p["name"]).begins_with("Shield"):
-				GameState.shield_max += 40
-				GameState.shield_hp = GameState.shield_max
-			on_changed.call()
-		)
-		row.add_child(btn)
-		list.add_child(row)
-
+const FUEL_CR_PER_T := 100  # the stock 2T tank fills for 200 CR, as before modules
+const PROBE_CR := 150
 
 ## Repair, recharge and refuel at station prices.
 static func build_services(list: VBoxContainer, on_changed: Callable) -> void:
@@ -601,9 +567,9 @@ static func build_services(list: VBoxContainer, on_changed: Callable) -> void:
 	)
 	list.add_child(shield_btn)
 
-	var fuel_cost := (100 - GameState.fuel_pct) * 2
+	var fuel_cost := ceili(float(100 - GameState.fuel_pct) / 100.0 * GameState.fuel_capacity_t() * FUEL_CR_PER_T)
 	var fuel_btn := Button.new()
-	fuel_btn.text = "TOP OFF REACTION MASS TO 100%%  (%d CR)" % fuel_cost
+	fuel_btn.text = "REFUEL %.1fT TO FULL  (%d CR)" % [float(100 - GameState.fuel_pct) / 100.0 * GameState.fuel_capacity_t(), fuel_cost]
 	fuel_btn.disabled = GameState.fuel_pct >= 100 or GameState.credits < fuel_cost
 	SpaceUI.style_button(fuel_btn, SpaceUI.COL_AMBER)
 	fuel_btn.pressed.connect(func() -> void:
@@ -612,6 +578,21 @@ static func build_services(list: VBoxContainer, on_changed: Callable) -> void:
 		on_changed.call()
 	)
 	list.add_child(fuel_btn)
+
+	var cap := int(GameState.ship_stats()["probe_cap"])
+	if cap > 0:
+		var need := cap - GameState.probes
+		var probe_cost := need * PROBE_CR
+		var probe_btn := Button.new()
+		probe_btn.text = "RESTOCK SURVEY PROBES %d/%d  (%d CR)" % [GameState.probes, cap, probe_cost]
+		probe_btn.disabled = need <= 0 or GameState.credits < probe_cost
+		SpaceUI.style_button(probe_btn, SpaceUI.COL_GREEN)
+		probe_btn.pressed.connect(func() -> void:
+			GameState.credits -= probe_cost
+			GameState.probes = cap
+			on_changed.call()
+		)
+		list.add_child(probe_btn)
 
 
 ## Pilot rank with progress to the next one, then the installed hardpoints.
@@ -648,11 +629,12 @@ static func build_pilot_status(list: VBoxContainer) -> void:
 		GameState.kills, GameState.completed_contracts, SpaceUI.format_int(GameState.trade_profit_total)]
 	list.add_child(how)
 
-	var installed_names: Array[String] = []
-	for p in GameState.parts:
-		if bool(p["owned"]):
-			installed_names.append(String(p["name"]))
+	var st := GameState.ship_stats()
+	var weapon_names: Array[String] = []
+	for w: Dictionary in st["weapons"]:
+		weapon_names.append(ShipModules.display_name(String(w["id"])))
 	var upg_lbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
 	upg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	upg_lbl.text = "\nINSTALLED HARDPOINTS: %s" % (", ".join(installed_names) if not installed_names.is_empty() else "Stock Coalition Corvette")
+	upg_lbl.text = "\n%s  ·  JUMP %.2f LY  ·  WEAPONS: %s" % [String(ShipHulls.get_hull(String(st["hull"]))["name"]).to_upper(),
+		float(st["jump_range_ly"]), ", ".join(weapon_names) if not weapon_names.is_empty() else "NONE"]
 	list.add_child(upg_lbl)
