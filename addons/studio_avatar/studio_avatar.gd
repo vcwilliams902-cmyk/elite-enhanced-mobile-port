@@ -8,7 +8,9 @@ extends Node3D
 ## style "ps2" (default): the ps2_kit bodies in models/ps2/ - one rig and core per body type, the
 ## body is always worn (its Mat_Face region carries the face layers), parts not converted yet
 ## (fantasy packs, gear, species features, head variants) are skipped. style "classic": the
-## original avatar_core.glb kit, everything included.
+## original avatar_core.glb kit, everything included. style "pso": the classic kit reshaped toward the
+## PSO / Persona 3 field-model look (models/pso/, painted detail in detail/pso/, face_layers_pso/):
+## ~6.7 heads, smooth cloth, everything included. Built by NPC Kit/tools/pso_build.py.
 
 const ROOT := "res://addons/studio_avatar/"
 const TOON := preload("res://addons/studio_avatar/shaders/avatar_toon.gdshader")
@@ -27,7 +29,7 @@ signal rebuilt
 		if is_inside_tree():
 			rebuild()
 @export var packs: PackedStringArray = AvatarCatalog.ALL_PACKS
-@export_enum("ps2", "classic") var style: String = "ps2"
+@export_enum("ps2", "classic", "pso") var style: String = "ps2"
 @export_enum("Idle", "Walk", "Talk", "Run", "Sit", "Wave") var initial_anim: String = "Idle"
 ## Random DNA on _ready when no dna is set (0 = random seed).
 @export var random_seed: int = 0
@@ -77,7 +79,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ assembly
 func _ensure_core() -> void:
-	var key := "ps2_" + dna.body_type if style == "ps2" else "classic"
+	var key := "ps2_" + dna.body_type if style == "ps2" else style
 	if _core != null and _core_key == key:
 		return
 	if _core != null:  # body type changed: the ps2 rigs differ per body
@@ -85,7 +87,7 @@ func _ensure_core() -> void:
 			m.free()
 		_active.clear()
 		_core.free()
-	var path := ROOT + ("models/ps2/ps2_core_%s.glb" % dna.body_type if style == "ps2" else "models/avatar_core.glb")
+	var path := ROOT + ("models/ps2/ps2_core_%s.glb" % dna.body_type if style == "ps2" else _models(style) + "avatar_core.glb")
 	_core = (load(path) as PackedScene).instantiate() as Node3D
 	_core.name = "AvatarCore"
 	_core_key = key
@@ -113,14 +115,24 @@ static func _ps2_name(node_name: String) -> String:
 	return node_name.substr(0, i) if i > 0 else node_name
 
 
-static func _cache_pack(pack: String) -> void:
-	var path := ROOT + "models/%s.glb" % pack
+## Folder of the classic-layout GLBs for a style ("classic" -> models/, "pso" -> models/pso/).
+static func _models(st: String) -> String:
+	return "models/pso/" if st == "pso" else "models/"
+
+
+## Cache key of a classic-layout part: classic and pso share part names, so pso keys carry a prefix.
+static func _key(part: String, st: String) -> String:
+	return "pso:" + part if st == "pso" else part
+
+
+static func _cache_pack(pack: String, st: String = "classic") -> void:
+	var path := ROOT + _models(st) + "%s.glb" % pack
 	if not ResourceLoader.exists(path):
 		push_warning("StudioAvatar: missing pack " + path)
 		return
 	var inst := (load(path) as PackedScene).instantiate()
 	for m in inst.find_children("*", "MeshInstance3D", true, false):
-		_mesh_cache[m.name] = [m.mesh, m.skin]
+		_mesh_cache[_key(m.name, st)] = [m.mesh, m.skin]
 	inst.free()
 
 
@@ -135,12 +147,13 @@ static func _cache_ps2_file(file: String, body: String) -> void:
 	inst.free()
 
 
-static func _part_mesh(part: String) -> Array:
-	if not _mesh_cache.has(part):
+static func _part_mesh(part: String, st: String = "classic") -> Array:
+	var key := _key(part, st)
+	if not _mesh_cache.has(key):
 		var pack := AvatarCatalog.pack_of(part)
 		if pack != "":
-			_cache_pack(pack)
-	return _mesh_cache.get(part, [])
+			_cache_pack(pack, st)
+	return _mesh_cache.get(key, [])
 
 
 static func _ps2_part_mesh(part: String, body: String) -> Array:
@@ -204,7 +217,7 @@ func rebuild() -> void:
 			if pack != AvatarCatalog.CORE_PACK and not packs.has(pack):
 				push_warning("StudioAvatar: %s needs %s, which this game does not ship" % [p, pack])
 				continue
-			ms = _part_mesh(p)
+			ms = _part_mesh(p, style)
 		if ms.is_empty():
 			push_warning("StudioAvatar: unknown part " + p)
 			continue
@@ -230,7 +243,7 @@ func _apply_materials(mi: MeshInstance3D) -> void:
 		var n := base.resource_name.get_slice(".", 0)
 		if n.begins_with("Mat_BaseBody"):
 			n = "Mat_Skin"  # the ps2 body's skin follows the skin colour
-		var detail := _detail(mi.name, dna.body_type if style == "ps2" else "")
+		var detail := _detail(mi.name, dna.body_type if style == "ps2" else ("pso" if style == "pso" else ""))
 		var m := face_material() if n == "Mat_Face" else _toon(n, base, detail)
 		if n == "Mat_Face":
 			_face_mat = m
@@ -317,13 +330,17 @@ func _toon(mat_name: String, base: Material, detail: Texture2D = null) -> Shader
 	return m
 
 
-static func _tex(rel: String) -> Texture2D:
+static func _tex(rel: String, st: String = "classic") -> Texture2D:
 	if rel == "":
 		return null
-	if not _tex_cache.has(rel):
-		var path := ROOT + "face_layers/" + rel + ".png"
-		_tex_cache[rel] = load(path) if ResourceLoader.exists(path) else null
-	return _tex_cache[rel]
+	var folder := "face_layers_pso/" if st == "pso" else "face_layers/"
+	var key := folder + rel
+	if not _tex_cache.has(key):
+		var path := ROOT + folder + rel + ".png"
+		if not ResourceLoader.exists(path):
+			path = ROOT + "face_layers/" + rel + ".png"
+		_tex_cache[key] = load(path) if ResourceLoader.exists(path) else null
+	return _tex_cache[key]
 
 
 func face_material() -> ShaderMaterial:
@@ -335,14 +352,14 @@ func face_material() -> ShaderMaterial:
 	m.set_shader_parameter("eye_color", dna.eye_color)
 	m.set_shader_parameter("brow_color", hair * 0.7)
 	for part in ["base", "iris", "top"]:
-		m.set_shader_parameter("eye_" + part, _tex("eyes/%s_%s" % [dna.eyes, part]))
-	m.set_shader_parameter("brows", _tex("brows/" + dna.brows))
+		m.set_shader_parameter("eye_" + part, _tex("eyes/%s_%s" % [dna.eyes, part], style))
+	m.set_shader_parameter("brows", _tex("brows/" + dna.brows, style))
 	var snout := dna.muzzle != ""  # a muzzle carries its own nose and mouth line
-	m.set_shader_parameter("nose", null if snout else _tex("noses/" + dna.nose))
-	m.set_shader_parameter("mouth", null if snout else _tex("mouths/" + dna.mouth))
+	m.set_shader_parameter("nose", null if snout else _tex("noses/" + dna.nose, style))
+	m.set_shader_parameter("mouth", null if snout else _tex("mouths/" + dna.mouth, style))
 	for i in 4:
 		var d := dna.face_details[i] if i < dna.face_details.size() else ""
-		m.set_shader_parameter("detail_%d" % i, _tex("details/" + d) if d != "" else null)
+		m.set_shader_parameter("detail_%d" % i, _tex("details/" + d, style) if d != "" else null)
 		var tint := Color(hair.r, hair.g, hair.b, 1.0) if d != "" and AvatarCatalog.detail_is_hair_tinted(d) else Color.WHITE
 		tint.a = 1.0 if d != "" else 0.0
 		m.set_shader_parameter("detail_tint_%d" % i, tint)
@@ -382,15 +399,15 @@ func _apply_face_state() -> void:
 			mouth_name = "frown"
 			eyes_name = "stern" if dna.eyes != "slit" else "slit"
 
-	if _is_blinking and _tex("eyes/_blink_top") != null:
-		_face_mat.set_shader_parameter("eye_base", _tex("eyes/_blink_base"))
-		_face_mat.set_shader_parameter("eye_iris", _tex("eyes/_blink_iris"))
-		_face_mat.set_shader_parameter("eye_top", _tex("eyes/_blink_top"))
+	if _is_blinking and _tex("eyes/_blink_top", style) != null:
+		_face_mat.set_shader_parameter("eye_base", _tex("eyes/_blink_base", style))
+		_face_mat.set_shader_parameter("eye_iris", _tex("eyes/_blink_iris", style))
+		_face_mat.set_shader_parameter("eye_top", _tex("eyes/_blink_top", style))
 	else:
 		for part in ["base", "iris", "top"]:
-			_face_mat.set_shader_parameter("eye_" + part, _tex("eyes/%s_%s" % [eyes_name, part]))
+			_face_mat.set_shader_parameter("eye_" + part, _tex("eyes/%s_%s" % [eyes_name, part], style))
 
-	_face_mat.set_shader_parameter("brows", _tex("brows/" + brows_name))
+	_face_mat.set_shader_parameter("brows", _tex("brows/" + brows_name, style))
 	if dna.muzzle != "":
 		_face_mat.set_shader_parameter("mouth", null)
 	elif _talking:
@@ -400,12 +417,12 @@ func _apply_face_state() -> void:
 		else:
 			var step_idx := _talk_step % 4
 			if step_idx == 1 or step_idx == 3:
-				talk_mouth = "_talk_half" if _tex("mouths/_talk_half") != null else mouth_name
+				talk_mouth = "_talk_half" if _tex("mouths/_talk_half", style) != null else mouth_name
 			elif step_idx == 2:
 				talk_mouth = "open"
-		_face_mat.set_shader_parameter("mouth", _tex("mouths/" + talk_mouth))
+		_face_mat.set_shader_parameter("mouth", _tex("mouths/" + talk_mouth, style))
 	else:
-		_face_mat.set_shader_parameter("mouth", _tex("mouths/" + mouth_name))
+		_face_mat.set_shader_parameter("mouth", _tex("mouths/" + mouth_name, style))
 
 
 func _process(delta: float) -> void:

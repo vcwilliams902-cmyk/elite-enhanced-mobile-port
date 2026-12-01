@@ -1,8 +1,11 @@
 class_name ModularNPC
 extends Node3D
 
-## Drawn with the NPC Kit's ps2 characters (addons/studio_avatar, style "ps2"). The profile below
+## Drawn with the NPC Kit's characters (addons/studio_avatar). AVATAR_STYLE "pso" is the PSO / Persona 3
+## field-model kit (approved on the Nell test); "ps2" is the older ps2_kit bodies. The profile below
 ## stays pure data so portraits and saves agree with the 3D figure; part names are the kit's own.
+
+const AVATAR_STYLE := "pso"
 
 const FACE_OVERLAYS_M: Array[Texture2D] = [
 	preload("res://assets/textures/npc_faces/face_m_sharp_blue.png"),
@@ -485,7 +488,8 @@ static func dna_from_profile(prof: Dictionary) -> AvatarDNA:
 	var d := AvatarDNA.new()
 	var female := bool(prof.get("is_female", false))
 	d.body_type = "F" if female else "M"
-	d.head = ""
+	# ps2 bodies carry their own head; the pso kit wears a head part (rounder faces now and then)
+	d.head = "" if AVATAR_STYLE == "ps2" else ("Head_%s_%s" % [d.body_type, "Round" if hash(int(prof.get("seed_id", 0))) % 5 == 0 else "Base"])
 	d.hair = String(prof.get("hair", ""))
 	d.hat = String(prof.get("hat", ""))
 	d.torso = ""
@@ -533,17 +537,19 @@ static func dna_from_profile(prof: Dictionary) -> AvatarDNA:
 func _dress(d: AvatarDNA) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_id
-	StudioAvatar.ps2_sanitize(d, rng)
+	if AVATAR_STYLE == "ps2":
+		StudioAvatar.ps2_sanitize(d, rng)
 	if _avatar == null:
 		_avatar = StudioAvatar.new()
 		_avatar.name = "Avatar"
-		_avatar.style = "ps2"
-		_avatar.packs = AvatarCatalog.PS2_PACKS
+		_avatar.style = AVATAR_STYLE
+		_avatar.packs = AvatarCatalog.PS2_PACKS  # sci-fi, contemporary, uniforms: the game's wardrobe
 		_avatar.dna = d  # set before entering the tree, so its _ready builds once
 		add_child(_avatar)
-		var relax := NpcArmRelax.new()
-		relax.name = "ArmRelax"
-		_avatar.skeleton().add_child(relax)
+		if AVATAR_STYLE == "ps2":  # the pso clips already hold the arms down and keep the kit's head size
+			var relax := NpcArmRelax.new()
+			relax.name = "ArmRelax"
+			_avatar.skeleton().add_child(relax)
 	else:
 		_avatar.dna = d
 
@@ -559,6 +565,17 @@ func set_expression(expr: String) -> void:
 
 func play_animation(anim_name: String) -> void:
 	if _avatar == null:
+		return
+	if AVATAR_STYLE == "pso":  # real clips: Idle, Walk, Talk, Run, Sit, Wave
+		_walking = false
+		set_process(false)
+		_avatar.position.y = 0.0
+		if anim_name == "Walk":
+			_avatar.set_talking(false)
+		_avatar.play(anim_name)
+		var ap: AnimationPlayer = _avatar.get("_anim")
+		if ap != null:  # the Walk clip covers WALK_STRIDE metres a second
+			ap.speed_scale = walk_speed / WALK_STRIDE if anim_name == "Walk" else 1.0
 		return
 	_walking = anim_name == "Walk"
 	if _walking:
@@ -615,6 +632,13 @@ func _process(delta: float) -> void:
 ## Sit on a seat whose top is `seat_h` above the NPC's feet, facing +Z, hands on the table in front.
 func sit(seat_h: float = 0.48) -> void:
 	if _avatar == null:
+		return
+	if AVATAR_STYLE == "pso":  # the Sit clip is authored for a 0.48 m seat
+		_walking = false
+		set_process(false)
+		_avatar.set_talking(false)
+		_avatar.play("Sit")
+		_avatar.position.y = seat_h - 0.48
 		return
 	_walking = false
 	_avatar.set_talking(false)

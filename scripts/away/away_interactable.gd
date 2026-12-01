@@ -128,9 +128,10 @@ func _build_lift_pad() -> void:
 
 func _build_npc(use_avatar: bool) -> void:
 	var built := false
-	if use_avatar and ResourceLoader.exists("res://addons/studio_avatar/models/ps2/ps2_core_female.glb"):
+	if use_avatar and ResourceLoader.exists("res://addons/studio_avatar/models/pso/avatar_core.glb"):
 		var av := StudioAvatar.new()
-		av.style = "ps2"
+		av.style = "pso"
+		av.packs = AvatarCatalog.PS2_PACKS
 		av.initial_anim = "Idle"
 		av.random_seed = avatar_seed
 		add_child(av)

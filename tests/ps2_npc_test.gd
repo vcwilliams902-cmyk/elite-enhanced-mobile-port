@@ -1,6 +1,7 @@
 extends SceneTree
-## ModularNPC on the NPC Kit's ps2 characters: every archetype/species/body dresses fully,
-## the profile's parts are what is worn, and walking and sitting pose the rig.
+## ModularNPC on the NPC Kit's characters (ModularNPC.AVATAR_STYLE: "pso" clips, or the ps2 bodies posed
+## in code): every archetype/species/body dresses fully, the profile's parts are what is worn, and
+## walking and sitting pose the rig.
 ## godot --headless --path . -s tests/ps2_npc_test.gd
 
 var fails := 0
@@ -55,23 +56,34 @@ func _run() -> void:
 	root.add_child(w)
 	await process_frame
 	var sk := w.avatar().skeleton()
+	var ap: AnimationPlayer = w.avatar().get("_anim")
+	var step := func(dt: float) -> void:  # pso: the clip drives the rig; ps2: ModularNPC poses it
+		if ModularNPC.AVATAR_STYLE == "pso":
+			ap.advance(dt)
+		else:
+			w._process(dt)
+		sk.force_update_all_bone_transforms()
 	var thigh := sk.find_bone("Thigh.L")
+	step.call(0.0)
 	var a := sk.get_bone_pose_rotation(thigh)
-	w._process(0.2)
+	step.call(0.2)
 	var b := sk.get_bone_pose_rotation(thigh)
-	w._process(0.2)
+	step.call(0.2)
 	var c := sk.get_bone_pose_rotation(thigh)
 	check(not a.is_equal_approx(b) or not b.is_equal_approx(c), "walk swings the thigh")
 	var foot_y := 9.0  # the planted foot over a cycle: the lower foot is never far off the floor
 	var worst := 0.0
 	for f in 20:
-		w._process(0.05)
+		step.call(0.05)
 		var lo := minf(sk.get_bone_global_pose(sk.find_bone("Foot.L")).origin.y, sk.get_bone_global_pose(sk.find_bone("Foot.R")).origin.y)
 		foot_y = minf(foot_y, lo)
 		worst = maxf(worst, lo)
 	check(worst < 0.2, "a foot stays down through the walk (lowest %.2f, worst %.2f)" % [foot_y, worst])
 	w.sit(0.48)
-	var hips_y := sk.get_bone_global_pose(sk.find_bone("Hips")).origin.y
+	if ModularNPC.AVATAR_STYLE == "pso":  # the clip change lands on the next frames
+		await create_timer(0.6).timeout
+	sk.force_update_all_bone_transforms()
+	var hips_y := sk.get_bone_global_pose(sk.find_bone("Hips")).origin.y + w.avatar().position.y
 	check(absf(hips_y - 0.58) < 0.05, "sitting hips at seat height (%.2f)" % hips_y)
 	var knee := sk.get_bone_global_pose(sk.find_bone("Shin.L")).origin
 	check(knee.z > 0.25, "sitting knees forward (%.2f)" % knee.z)

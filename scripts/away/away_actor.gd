@@ -57,9 +57,10 @@ func setup_visuals(use_avatar: bool = true) -> void:
 	add_child(_visual_root)
 
 	var built_avatar := false
-	if use_avatar and ResourceLoader.exists("res://addons/studio_avatar/models/ps2/ps2_core_male.glb"):
+	if use_avatar and ResourceLoader.exists("res://addons/studio_avatar/models/pso/avatar_core.glb"):
 		_avatar = StudioAvatar.new()
-		_avatar.style = "ps2"
+		_avatar.style = "pso"
+		_avatar.packs = AvatarCatalog.PS2_PACKS
 		_avatar.initial_anim = "Idle"
 		_avatar.random_seed = avatar_seed
 		_visual_root.add_child(_avatar)
