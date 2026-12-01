@@ -172,6 +172,40 @@ func spawn_saucer(offset_ship: Vector3, seed_value: int = 0, archetype_id: Strin
 	return s
 
 
+func spawn_saucer_at_sol(pos_sol: Vec3D, seed_value: int = 0, archetype_id: String = "saucer") -> Saucer:
+	var s := Saucer.new()
+	s.configure(archetype_id)
+	s.name = "%s%d" % [archetype_id.to_pascal_case(), hostiles.size()]
+	if seed_value != 0:
+		s.seed_rng(seed_value)
+	s.sol = Vec3D.new(pos_sol.x, pos_sol.y, pos_sol.z)
+	s.vel = Vector3.ZERO
+	s.destroyed.connect(_on_destroyed.bind(s))
+	s.fire.connect(_on_hostile_fire.bind(s))
+	add_child(s)
+	hostiles.append(s)
+	if ship != null:
+		s.place(_to_world(), _ship_sol(), ship.global_position)
+	if target == null:
+		target = s
+	return s
+
+
+func despawn_saucer(s: Saucer, with_flash: bool = true) -> void:
+	if s == null or not is_instance_valid(s):
+		return
+	hostiles.erase(s)
+	if target == s:
+		target = hostiles[0] if not hostiles.is_empty() else null
+		if target == null:
+			pilot_locked = false
+	if with_flash:
+		var sfx := get_node_or_null("/root/Sfx")
+		if sfx != null and sfx.has_method("play"):
+			sfx.play("sc_engage", -7.0, 1.35)
+	s.queue_free()
+
+
 ## The ship's arrival gate stands behind it. Something is waiting a little way ahead.
 func spawn_arrival_patrol(count: int = 1) -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0

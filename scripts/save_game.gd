@@ -128,6 +128,11 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"exploration_profit_total": int(gs.get("exploration_profit_total")),
 		"ship_blueprint": gs.ship_blueprint.duplicate(true),
 		"ship_config": (gs.get("ship_config") as Dictionary).duplicate(true) if gs.get("ship_config") is Dictionary else {},
+		"commander_name": String(gs.get("commander_name")),
+		"commander_rank": String(gs.get("commander_rank")),
+		"owned_hulls": (gs.get("owned_hulls") as Array).duplicate(),
+		"crew_roster": (gs.get("crew_roster") as Array).duplicate(true),
+		"story_quests": (gs.get("story_quests") as Dictionary).duplicate(true),
 	}
 
 
@@ -225,6 +230,30 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 			if amt > 0:
 				fines_out[fk] = amt
 	gs.set("fines", fines_out)
+	var cname := String(d.get("commander_name", "Vance"))
+	gs.set("commander_name", cname if cname != "" else "Vance")
+	var crank := String(d.get("commander_rank", "Ensign"))
+	gs.set("commander_rank", crank if crank != "" else "Ensign")
+	var oh: Variant = d.get("owned_hulls", [])
+	var oh_out: Array[String] = []
+	if oh is Array and not (oh as Array).is_empty():
+		for h in (oh as Array):
+			oh_out.append(String(h))
+	else:
+		oh_out.append(String(gs.call("ship_loadout").get("hull", ShipHulls.STARTER)))
+	gs.set("owned_hulls", oh_out)
+	var cr: Variant = d.get("crew_roster", [])
+	var cr_out: Array[Dictionary] = []
+	if cr is Array:
+		for entry in (cr as Array):
+			if entry is Dictionary:
+				cr_out.append((entry as Dictionary).duplicate(true))
+	gs.set("crew_roster", cr_out)
+	var sq: Variant = d.get("story_quests", {})
+	if sq is Dictionary and not (sq as Dictionary).is_empty():
+		gs.set("story_quests", (sq as Dictionary).duplicate(true))
+	else:
+		gs.set("story_quests", {"beowulf_mayday": {"stage": "NOT_STARTED", "saucer_telemetry": false, "captain_recruited": false}})
 	# Elite rules: every save opens docked at its system's station. Older saves made in flight carry a "flight"
 	# entry; it is ignored, so they resume at the station of the system they were made in.
 	var meta := GalaxyNetwork.system_info(gs.current_system)

@@ -10,6 +10,7 @@ extends Node3D
 
 signal fire(muzzle_sol: Vec3D, dir_sol: Vector3)
 signal destroyed
+signal ghosted_out
 
 const MODEL := preload("res://assets/models/saucer.glb")
 const MAX_HP := 90.0
@@ -69,6 +70,11 @@ var _faction := "UFO"
 var _model: Node3D = null
 var _beacon: MeshInstance3D = null
 var _beacon_mat: StandardMaterial3D = null
+
+var ghost_anchor_sol: Vec3D = null
+var _ghost_contact_t: float = 0.0
+var _ghost_bursts: int = 0
+var _ghost_done: bool = false
 
 
 func _init() -> void:
@@ -211,10 +217,32 @@ func damage_typed(amount: float, dmg_type: String = "thermal") -> void:
 	var h_mult := 0.85 if dmg_type == "thermal" else (1.35 if dmg_type == "kinetic" else 1.25)
 	hp -= rem * h_mult
 	if hp <= 0.0:
-		hp = 0.0
-		destroyed.emit()
-	elif hp < max_hp * 0.25 and state != &"flee":
+		if state == &"observe_and_ghost":
+			hp = 1.0
+			if not _ghost_done:
+				_ghost_done = true
+				ghosted_out.emit()
+		else:
+			hp = 0.0
+			destroyed.emit()
+	elif state == &"observe_and_ghost" and not _ghost_done and (shield_hp < max_shield * 0.65 or hp < max_hp):
+		_ghost_done = true
+		ghosted_out.emit()
+	elif hp < max_hp * 0.25 and state != &"flee" and state != &"observe_and_ghost":
 		_set_state(&"flee")
+
+
+func configure_ghost(anchor_sol: Vec3D) -> void:
+	state = &"observe_and_ghost"
+	ghost_anchor_sol = Vec3D.new(anchor_sol.x, anchor_sol.y, anchor_sol.z)
+	label = "UNIDENTIFIED SAUCER"
+	max_shield = 60.0
+	shield_hp = 60.0
+	max_hp = 120.0
+	hp = 120.0
+	_ghost_contact_t = 0.0
+	_ghost_bursts = 0
+	_ghost_done = false
 
 
 func _set_state(s: StringName) -> void:
@@ -272,6 +300,25 @@ func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
 		&"flee":
 			want = (-to_target + up * 0.3).normalized()
 			speed = flee_speed
+		&"observe_and_ghost":
+			var anchor := ghost_anchor_sol if ghost_anchor_sol != null else target_sol
+			var ang := _t * 0.42
+			var orbit_pt := anchor.plus(Vector3(cos(ang) * 260.0, 48.0 + sin(_t * 0.7) * 18.0, sin(ang) * 260.0))
+			var to_orbit := orbit_pt.minus(sol)
+			want = to_orbit.normalized() if to_orbit.length() > 1.0 else Vector3.RIGHT
+			speed = minf(120.0, maxf(35.0, to_orbit.length() * 0.8))
+			if not _ghost_done:
+				if dist <= 2400.0 or shield_hp < max_shield or hp < max_hp:
+					_ghost_contact_t += delta
+				if _ghost_bursts == 0 and dist <= 1800.0 and _ghost_contact_t >= 2.0:
+					_ghost_bursts = 1
+					var from := sol.plus(facing * muzzle_l)
+					var lead := target_sol.minus(from) + target_vel * (dist / BOLT_SPEED)
+					if lead.length_squared() > 0.001:
+						fire.emit(from, lead.normalized())
+				if _ghost_contact_t >= 7.5 or dist <= 580.0 or shield_hp < max_shield * 0.65 or hp < max_hp:
+					_ghost_done = true
+					ghosted_out.emit()
 
 	vel = vel.move_toward(want * speed, ACCEL * delta)
 	sol.add(vel * delta)
@@ -288,7 +335,7 @@ func step(delta: float, target_sol: Vec3D, target_vel: Vector3) -> void:
 
 
 func _fire_control(delta: float, dist: float, to_target: Vector3, target_sol: Vec3D, target_vel: Vector3) -> void:
-	if state == &"flee" or dist > FIRE_RANGE_M:
+	if state == &"flee" or state == &"observe_and_ghost" or dist > FIRE_RANGE_M:
 		_burst_left = 0
 		return
 	var aligned := (-facing.z).dot(to_target) > 0.96

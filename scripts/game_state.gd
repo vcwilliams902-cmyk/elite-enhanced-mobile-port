@@ -80,6 +80,19 @@ var completed_contracts: int = 0
 var hired_crew: Array[String] = []
 var fines: Dictionary = {}  # faction_id -> credits owed in unpaid customs/crime fines
 
+## Tabletop RPG Commander, Crew & Story Quest state (Step 3).
+var commander_name: String = "Vance"
+var commander_rank: String = "Ensign"
+var owned_hulls: Array[String] = [ShipHulls.STARTER]
+var crew_roster: Array[Dictionary] = []
+var story_quests: Dictionary = {
+	"beowulf_mayday": {
+		"stage": "NOT_STARTED",
+		"saucer_telemetry": false,
+		"captain_recruited": false,
+	},
+}
+
 ## Legacy mission list kept for backward compatibility with older saves/tests.
 var missions: Array[Dictionary] = [
 	{"title": "Coalition Patrol: Wolf 359 Perimeter", "reward": 580, "accepted": false},
@@ -886,3 +899,49 @@ func pay_fines(faction_id: String = "") -> int:
 	credits -= total
 	fines.clear()
 	return total
+
+
+func quest_stage(quest_id: String) -> String:
+	var q: Variant = story_quests.get(quest_id, {})
+	if q is Dictionary:
+		return String((q as Dictionary).get("stage", "NOT_STARTED"))
+	return "NOT_STARTED"
+
+
+func set_quest_stage(quest_id: String, stage: String) -> void:
+	if not (story_quests.get(quest_id) is Dictionary):
+		story_quests[quest_id] = {}
+	(story_quests[quest_id] as Dictionary)["stage"] = stage
+
+
+func quest_flag(quest_id: String, key: String, default_val: Variant = false) -> Variant:
+	var q: Variant = story_quests.get(quest_id, {})
+	if q is Dictionary:
+		return (q as Dictionary).get(key, default_val)
+	return default_val
+
+
+func set_quest_flag(quest_id: String, key: String, value: Variant) -> void:
+	if not (story_quests.get(quest_id) is Dictionary):
+		story_quests[quest_id] = {}
+	(story_quests[quest_id] as Dictionary)[key] = value
+
+
+func add_owned_hull(hull_id: String) -> void:
+	if hull_id == "" or owned_hulls.has(hull_id):
+		return
+	owned_hulls.append(hull_id)
+
+
+func recruit_crew_member(member: Dictionary) -> bool:
+	var mid := String(member.get("id", ""))
+	if mid == "":
+		return false
+	for existing: Dictionary in crew_roster:
+		if String(existing.get("id", "")) == mid:
+			return false
+	crew_roster.append(member.duplicate(true))
+	var tag := String(member.get("hired_label", member.get("name", mid)))
+	if tag != "" and not hired_crew.has(tag):
+		hired_crew.append(tag)
+	return true
