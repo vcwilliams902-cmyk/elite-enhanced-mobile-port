@@ -40,7 +40,18 @@ func load_site(path: String, p_player: PlayerController, p_title: String = "", u
 	if not (res["errors"] as Array).is_empty():
 		push_error("SiteZone: failed to load %s: %s" % [path, str(res["errors"])])
 		return false
-	site_data = res["site"] as Dictionary
+	return _apply_loaded_site(res["site"] as Dictionary, p_player, p_title, use_avatars, build_hud)
+
+
+func load_site_data(raw_data: Dictionary, p_player: PlayerController = null, p_title: String = "", use_avatars: bool = false, build_hud: bool = false) -> bool:
+	var res := SiteFileRef.from_dict(raw_data, "")
+	if not (res["errors"] as Array).is_empty():
+		return false
+	return _apply_loaded_site(res["site"] as Dictionary, p_player, p_title, use_avatars, build_hud)
+
+
+func _apply_loaded_site(loaded_site: Dictionary, p_player: PlayerController, p_title: String, use_avatars: bool, build_hud: bool) -> bool:
+	site_data = loaded_site
 	player = p_player
 	var meta: Dictionary = site_data.get("meta", {})
 	station_title = p_title.to_upper() if p_title != "" else String(meta.get("name", "STARPORT CONCOURSE")).to_upper()

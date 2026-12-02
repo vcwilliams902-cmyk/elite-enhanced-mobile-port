@@ -5,6 +5,7 @@ extends Control
 ## Controller-first like the station menu: D-pad / stick move, A selects, B goes back. Mouse and keys do the same.
 
 const GAME_SCENE := "res://scenes/SpacePlayground.tscn"
+const DRAFTING_SCENE := "res://scenes/DraftingTable.tscn"
 
 var _pages: Dictionary = {}     # page name -> VBoxContainer
 var _page := ""
@@ -100,6 +101,7 @@ func _show_page(page: String) -> void:
 				_caption(box, "Last dock: %s" % _slot_text(last))
 			_button(box, "NEW GAME", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("new"))
 			_button(box, "LOAD COMMANDER", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("load"))
+			_button(box, "DRAFTING TABLE  ·  SHIPS & OUTPOSTS", SpaceUI.COL_CYAN).pressed.connect(_open_drafting_table)
 			_button(box, "QUIT", SpaceUI.COL_SILVER).pressed.connect(func() -> void: get_tree().quit())
 		"load":
 			_caption(box, "LOAD COMMANDER")
@@ -191,6 +193,10 @@ func _start_new(commander_name: String = "Vance") -> void:
 	GameState.commander_name = cleaned if cleaned != "" else "Vance"
 	GameState.spawn_docked_in_hangar = false  # start in open orbital flight outside Pacifica Station
 	SceneFade.change_scene(get_tree(), GAME_SCENE)
+
+
+func _open_drafting_table() -> void:
+	SceneFade.change_scene(get_tree(), DRAFTING_SCENE)
 
 
 func _unhandled_input(event: InputEvent) -> void:

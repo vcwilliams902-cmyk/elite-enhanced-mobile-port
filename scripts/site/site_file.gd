@@ -30,7 +30,11 @@ static func load_path(path: String) -> Dictionary:
 	if not (parsed is Dictionary):
 		(out["errors"] as Array).append("invalid JSON in %s" % path)
 		return out
-	var data := parsed as Dictionary
+	return from_dict(parsed as Dictionary, path)
+
+
+static func from_dict(data: Dictionary, source_path: String = "") -> Dictionary:
+	var out := {"site": {}, "errors": []}
 	if String(data.get("format", "")) != FORMAT_ID:
 		(out["errors"] as Array).append("expected format '%s'" % FORMAT_ID)
 		return out
@@ -58,7 +62,7 @@ static func load_path(path: String) -> Dictionary:
 		"theme": data.get("theme", {}),
 		"floors": floors,
 		"room_key": data.get("room_key", {}),
-		"source_path": path,
+		"source_path": source_path,
 	}
 	return out
 

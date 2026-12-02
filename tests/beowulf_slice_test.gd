@@ -188,7 +188,7 @@ func _test_end_to_end_handover_and_save() -> void:
 	var starter_int: Node3D = ship.ship_model.get_node_or_null("ShipInterior") as Node3D
 	ship.use_cockpit_cam = true
 	ship.update_cameras()
-	_check("ShipInterior visible in Bridge cockpit view", starter_int != null and starter_int.visible)
+	_check("CockpitRig visible and ShipInterior hidden in seated cockpit view", ship.cockpit_rig != null and ship.cockpit_rig.visible and starter_int != null and not starter_int.visible)
 	_check("StarterCockpitHolo attached in Bridge view", ship.cockpit_holo != null and ship.cockpit_holo.radar != null)
 	var hull_mi: Node3D = ship.ship_model.get_node_or_null("FuselageMesh") as Node3D
 	_check("outer FuselageMesh stays visible outside the Bridge", hull_mi != null and hull_mi.visible)

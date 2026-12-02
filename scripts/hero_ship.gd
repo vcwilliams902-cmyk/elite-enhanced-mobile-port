@@ -109,8 +109,15 @@ var is_starter_ship: bool = false
 var current_hull_id: String = ShipHulls.STARTER
 ## Starter Corvette's stern ramp + pressure shutter: sealed whenever the ship is off its pad (StarterSternRamp).
 var stern_ramp: StarterSternRamp = null
+const CockpitRigRef := preload("res://scripts/ship/cockpit_rig.gd")
+
 ## Starter Corvette's cockpit holograms: 3D scanner + NAV / SHIP panels over the console (fed by SpacePlayground).
 var cockpit_holo: StarterCockpitHolo = null
+## Procedural Elite-style cockpit frame, sun-reactive glass, annunciators, and HOTAS controls.
+var cockpit_rig: CockpitRigRef = null
+var sun_dir_world: Vector3 = Vector3(0.4, 0.5, -0.76).normalized()
+var walking_interior: bool = false
+var _cockpit_shake_t: float = 0.0
 var _ramp_synced := false
 
 ## Camera rig, per hull. The legacy numbers are for the 126 m hero; the Starter Corvette is 26 m long.
@@ -186,6 +193,11 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 	_canopy_mat = null
 	_gear_node = null
 	cockpit_holo = null
+	if cockpit_rig != null and is_instance_valid(cockpit_rig):
+		if cockpit_rig.get_parent() != null:
+			cockpit_rig.get_parent().remove_child(cockpit_rig)
+		cockpit_rig.queue_free()
+	cockpit_rig = null
 	ship_model = new_model
 	ship_visual_root.transform = Transform3D.IDENTITY
 
@@ -213,6 +225,10 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 		)
 		ship_model.add_child(cockpit_holo)
 		cockpit_holo.setup_viewscreen(self)
+		cockpit_rig = CockpitRigRef.new(CockpitRigRef.preset_for_hull(target_id, hull))
+		cockpit_rig.position = cockpit_base_pos
+		ship_model.add_child(cockpit_rig)
+		cockpit_holo.align_to_rig.call_deferred(cockpit_rig)
 		orbit_target = bounds.get_center()
 		orbit_dist = 52.0
 		orbit_dist_min = 20.0
@@ -232,7 +248,10 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 		cockpit_base_pos = Vector3(0.0, 2.2 * cls_scale, -5.0 * cls_scale)
 		cockpit_cam.position = cockpit_base_pos
 		cockpit_cam.fov = BASE_COCKPIT_FOV
-		cockpit_cam.near = 0.25
+		cockpit_cam.near = 0.08
+		cockpit_rig = CockpitRigRef.new(CockpitRigRef.preset_for_hull(target_id, hull))
+		cockpit_rig.position = cockpit_base_pos
+		ship_visual_root.add_child(cockpit_rig)
 		orbit_target = Vector3.ZERO
 		orbit_dist = clampf(48.0 * cls_scale, 48.0, 240.0)
 		orbit_dist_min = maxf(24.0, orbit_dist * 0.4)
@@ -1194,8 +1213,23 @@ func _update_camera_inertia(delta: float) -> void:
 	_cam_lag_roll = lerpf(_cam_lag_roll, clampf(-angular_vel_local.y * 0.045, -0.09, 0.09), clampf(delta * 6.0, 0.0, 1.0))
 
 	if cockpit_cam != null:
-		cockpit_cam.position = cockpit_base_pos + _cam_lag_offset * (0.12 if is_starter_ship else 0.45)
-		cockpit_cam.rotation.z = _cam_lag_roll * 0.7
+		_cockpit_shake_t += delta * 42.0
+		var rattle := 0.0
+		if boost_active:
+			rattle = 0.0038
+		elif supercruise_spool > 0.05:
+			rattle = 0.0028 * supercruise_spool
+		elif local_accel.length() > 35.0:
+			rattle = clampf((local_accel.length() - 35.0) * 0.00004, 0.0, 0.0025)
+		var shake_off := Vector3(sin(_cockpit_shake_t * 1.3), cos(_cockpit_shake_t * 1.9), 0.0) * rattle
+		cockpit_cam.position = cockpit_base_pos + _cam_lag_offset * (0.14 if is_starter_ship else 0.45) + shake_off
+		var look_yaw := clampf(angular_vel_local.y * 0.032, -0.045, 0.045)
+		var look_pitch := clampf(angular_vel_local.x * 0.028, -0.04, 0.04)
+		cockpit_cam.rotation.x = lerpf(cockpit_cam.rotation.x, look_pitch, clampf(delta * 7.0, 0.0, 1.0))
+		cockpit_cam.rotation.y = lerpf(cockpit_cam.rotation.y, look_yaw, clampf(delta * 7.0, 0.0, 1.0))
+		cockpit_cam.rotation.z = _cam_lag_roll * 0.75
+	if cockpit_rig != null and is_instance_valid(cockpit_rig) and cockpit_rig.visible:
+		cockpit_rig.update_from_ship(self, delta, sun_dir_world)
 	if chase_cam != null:
 		_apply_orbit(delta)
 		if is_starter_ship:
@@ -1254,19 +1288,21 @@ func update_cameras() -> void:
 		chase_cam.current = not use_cockpit_cam
 
 
-## In cockpit view on walkable .ship hulls, show the real Bridge interior + CockpitHolo while keeping
-## the exterior bow/fuselage visible outside (only hiding the canopy cap right over the bridge window);
-## in chase view, show the full outer hull and hide the interior.
+## In direct-view cockpit mode, show CockpitRig + CockpitHolo over the exterior bow while hiding
+## the overlapping ShipInterior bridge walls and canopy cap; show ShipInterior only while walking on foot.
 func _sync_bridge_shell_visibility() -> void:
+	var direct_cockpit := use_cockpit_cam and seat_cam == null and not walking_interior
+	if cockpit_rig != null and is_instance_valid(cockpit_rig):
+		cockpit_rig.visible = direct_cockpit
 	if not is_starter_ship or ship_model == null or not is_instance_valid(ship_model):
 		return
 	var interior := ship_model.get_node_or_null("ShipInterior") as Node3D
 	if interior == null:
 		return
 	var show_bridge := use_cockpit_cam
-	interior.visible = show_bridge
+	interior.visible = walking_interior or (show_bridge and cockpit_rig == null)
 	for ch in ship_model.get_children():
-		if ch == interior or ch == cockpit_holo:
+		if ch == interior or ch == cockpit_holo or ch == cockpit_rig:
 			continue
 		if ch is Node3D:
 			var n := String(ch.name)

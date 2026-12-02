@@ -33,6 +33,7 @@ var nose_camera: Camera3D
 var reticle: SpaceUI.FlightReticleOverlay
 var power := 0.0
 var want_on := false
+var viewscreen_enabled := false  # Off for direct-view glass canopies; enable only for closed capital bridges
 var nose_cam_local: Vector3 = NOSE_CAM_POS
 
 var _ship: HeroShip = null
@@ -115,6 +116,27 @@ func set_power(p: float) -> void:
 	_apply_power()
 
 
+func align_to_rig(rig: Node3D) -> void:
+	if rig == null or not rig.has_method("socket_transform"):
+		return
+	position = rig.position
+	if radar != null:
+		var rxf: Transform3D = rig.call("socket_transform", "RadarSocket") as Transform3D
+		radar.transform = rxf
+	for pn in _panels:
+		var mi: MeshInstance3D = pn["mesh"] as MeshInstance3D
+		if mi == null:
+			continue
+		if mi.name == "HoloNav":
+			var nxf: Transform3D = rig.call("socket_transform", "NavSocket") as Transform3D
+			mi.transform = nxf
+			mi.scale = Vector3.ONE * 0.62
+		elif mi.name == "HoloShip":
+			var sxf: Transform3D = rig.call("socket_transform", "ShipSocket") as Transform3D
+			mi.transform = sxf
+			mi.scale = Vector3.ONE * 0.62
+
+
 func _process(delta: float) -> void:
 	var before := power
 	power = move_toward(power, 1.0 if want_on else 0.0, delta / 0.8)
@@ -122,7 +144,8 @@ func _process(delta: float) -> void:
 		_apply_power()
 	if power <= 0.001:
 		return
-	_sync_nose_view()
+	if viewscreen_enabled:
+		_sync_nose_view()
 	_redraw_t -= delta
 	if _redraw_t <= 0.0:
 		_redraw_t = 1.0 / REDRAW_HZ
@@ -134,14 +157,15 @@ func _process(delta: float) -> void:
 func _apply_power() -> void:
 	var on := power > 0.001
 	visible = on
+	var screen_on := on and viewscreen_enabled
 	if _screen != null:
-		_screen.visible = on
+		_screen.visible = screen_on
 		_screen_mat.set_shader_parameter("power", power)
 	if _view_vp != null:
-		_view_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
-		if not on:
+		_view_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if screen_on else SubViewport.UPDATE_DISABLED
+		if not screen_on:
 			_view_vp.size = Vector2i(16, 16)
-	if on:
+	if screen_on:
 		_sync_nose_view()
 	radar.visible = power > 0.3
 	radar.scale = Vector3.ONE * SCANNER_SCALE * maxf(0.01, smoothstep(0.3, 1.0, power))

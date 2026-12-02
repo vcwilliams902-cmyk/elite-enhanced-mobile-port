@@ -528,7 +528,7 @@ func _perform_launch_from_hangar() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_autosave()
 	if _uses_classic_dock():
-		_classic_launch(true)
+		_perform_classic_launch()
 	else:
 		ship.undock(true)
 
@@ -586,7 +586,8 @@ func _open_station_menu(initial_tab: String = "") -> void:
 
 func _launch_from_station_menu() -> void:
 	_launching_from_menu = true
-	_station_menu.close()
+	if _station_menu != null and _station_menu.is_open:
+		_station_menu.close()
 	_launching_from_menu = false
 	if _zone_kind == Zone.HANGAR or _zone_kind == Zone.SITE:
 		if _site_zone != null and is_instance_valid(_site_zone):
@@ -626,10 +627,33 @@ func _request_classic_dock() -> bool:
 	_show_toast("DOCKING GRANTED — %s" % GameState.station_name.to_upper(), 2.5, "chime")
 	var started := SceneFade.fade_then(get_tree(), func() -> void:
 		_begin_docked()
-		_refresh_view())
+		if WALKABLE_INTERIORS:
+			_perform_enter_hangar(false)
+		else:
+			_refresh_view())
 	if not started:
 		ship.pilot_active = true
 	return true
+
+
+func _perform_classic_launch() -> void:
+	ship.docked = false
+	ship.departing = false
+	ship.undock_t = -1.0
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	ship.gear = HeroShip.FlightGear.IMPULSE
+	ship.angular_vel_local = Vector3.ZERO
+	_set_ship_logical_pos(CLASSIC_LAUNCH_POS)
+	ship.global_transform.basis = Basis.looking_at(Vector3.BACK, Vector3.UP)  # nose pointing away from the station
+	ship.linear_velocity = Vector3.BACK * 60.0
+	ship.use_cockpit_cam = true
+	ship.pilot_active = true
+	GameState.ship_location_mode = "IN_SPACE"
+	if habitat != null and habitat.gangway != null:
+		habitat.gangway.set_extended(false, true)
+	_update_region(0.0, true)
+	_refresh_view()
+	_show_toast("LAUNCHED FROM %s — [L] REQUEST DOCKING" % GameState.station_name.to_upper(), 4.0, "chime")
 
 
 func _classic_launch(_fly_out: bool) -> bool:
@@ -638,24 +662,9 @@ func _classic_launch(_fly_out: bool) -> bool:
 	if _station_menu != null and _station_menu.is_open:
 		_station_menu.close()
 	ship.pilot_active = false
-	SceneFade.fade_then(get_tree(), func() -> void:
-		ship.docked = false
-		ship.departing = false
-		ship.undock_t = -1.0
-		ship.autopilot = HeroShip.AutopilotMode.MANUAL
-		ship.gear = HeroShip.FlightGear.IMPULSE
-		ship.angular_vel_local = Vector3.ZERO
-		_set_ship_logical_pos(CLASSIC_LAUNCH_POS)
-		ship.global_transform.basis = Basis.looking_at(Vector3.BACK, Vector3.UP)  # nose pointing away from the station
-		ship.linear_velocity = Vector3.BACK * 60.0
-		ship.use_cockpit_cam = true
-		ship.pilot_active = true
-		GameState.ship_location_mode = "IN_SPACE"
-		if habitat != null and habitat.gangway != null:
-			habitat.gangway.set_extended(false, true)
-		_update_region(0.0, true)
-		_refresh_view()
-		_show_toast("LAUNCHED FROM %s — [L] REQUEST DOCKING" % GameState.station_name.to_upper(), 4.0, "chime"))
+	var started := SceneFade.fade_then(get_tree(), _perform_classic_launch)
+	if not started:
+		_perform_classic_launch()
 	return true
 
 
@@ -2445,6 +2454,7 @@ func _update_living_window() -> void:
 func _set_walk_mode(enabled: bool) -> void:
 	var was_walking := walking_interior
 	walking_interior = enabled
+	ship.walking_interior = enabled
 	ship.pilot_active = not enabled
 	walk_player.visible = enabled
 	walk_player.set_physics_process(enabled)
@@ -3892,6 +3902,7 @@ func _update_flight_hud() -> void:
 		ship.supercruise_spool
 	)
 
+	ship.sun_dir_world = _sun_dir
 	if ship.chair_frame:
 		_update_scanner(inv_ship, _bridge.radar)
 	var holo := ship.cockpit_holo
@@ -3909,9 +3920,9 @@ func _update_flight_hud() -> void:
 	if walking_interior:
 		_reticle.visible = false
 	else:
-		var use_holo_reticle := holo != null and holo.want_on and holo.power > 0.001 and holo.reticle != null and holo.nose_camera != null
+		var use_holo_reticle := holo != null and holo.viewscreen_enabled and holo.want_on and holo.power > 0.001 and holo.reticle != null and holo.nose_camera != null
 		var marks: SpaceUI.FlightReticleOverlay = holo.reticle if use_holo_reticle else _reticle
-		var active_cam: Camera3D = holo.nose_camera if use_holo_reticle else (_windows.outside_camera() if ship.chair_frame else ship.chase_cam)
+		var active_cam: Camera3D = holo.nose_camera if use_holo_reticle else (_windows.outside_camera() if ship.chair_frame else (ship.cockpit_cam if ship.use_cockpit_cam else ship.chase_cam))
 		_reticle.visible = not use_holo_reticle
 		marks.set_flight_data(
 			active_cam,
