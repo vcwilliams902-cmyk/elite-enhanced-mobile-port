@@ -31,6 +31,7 @@ const ROOM_WALKER_BIT := 11   # physics layer 12: the walker while aboard (room 
 const WALKER_LAYER := 2       # the walker's usual layer / mask (Player.tscn)
 const WALKER_MASK := 1
 const BeowulfMaydayQuestRef := preload("res://scripts/quests/beowulf_mayday.gd")
+const QuestLogUIRef := preload("res://scripts/quests/quest_log_ui.gd")
 const AwayZoneRef := preload("res://scripts/away/away_zone.gd")
 const HangarZoneRef := preload("res://scripts/station/hangar_zone.gd")
 const SiteZoneRef := preload("res://scripts/site/site_zone.gd")
@@ -157,6 +158,9 @@ var _beowulf_saucer: Saucer = null
 var _beowulf_hail_delay: float = 11.0
 var _beowulf_board_prompt_t: float = 0.0
 var _away_zone: AwayZoneRef = null
+var _quest_log_ui: QuestLogUIRef = null
+var _quest_log_open: bool = false
+var _phase2_outpost_sol: Vec3D = null
 var _hangar_zone: HangarZoneRef = null
 var _site_zone: SiteZoneRef = null
 var _radio_chatter: RadioChatterRef = null
@@ -1430,6 +1434,8 @@ func _jump_to(dest: String, restoring: bool = false, via_drive: bool = false) ->
 		_beowulf_beacon_sol = null
 		if GameState.quest_stage(BeowulfMaydayQuestRef.QUEST_ID) == BeowulfMaydayQuestRef.STAGE_SAUCER_CONTACT:
 			GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_BEACON_ACTIVE)
+	if dest != BeowulfMaydayQuestRef.PHASE2_SYSTEM:
+		_phase2_outpost_sol = null
 	_customs_scanned_this_approach = false
 	_customs_scan_t = 0.0
 	_customs_scan_dur = 0.0
@@ -2605,8 +2611,8 @@ func _toggle_pause_menu(open: bool) -> void:
 		lbl.text = (
 			"FLIGHT:  [W/S] Throttle  ·  [A/D] Strafe  ·  [Space/C] Up/Down  ·  [Q/E] Roll  ·  [Arrows] Pitch/Yaw\n"
 			+ "         [Z] Mouse Aim  ·  [1/2/3] Gear  ·  [4/5/6/7] Pips (SYS/ENG/WEP/BAL)\n"
-			+ "         [O] Cruise  ·  [J] Hyperspace Jump  ·  [M] Galaxy Map  ·  [K] System Map  ·  [L] Auto-Dock\n"
-			+ "         [N/T] Target  ·  [B] Planets/Gates  ·  [H] System Scan  ·  [P] Survey Probe  ·  [V] Camera\n"
+			+ "         [O] Cruise  ·  [J] Hyperspace Jump  ·  [M] Galaxy Map  ·  [K] System Map  ·  [I] Mission Log\n"
+			+ "         [N/T] Target  ·  [B] Planets/Gates  ·  [L] Auto-Dock  ·  [H] Scan  ·  [P] Probe  ·  [V] Camera\n"
 			+ "COMBAT:  [R] Lock Hostile  ·  [X / LMB] Fire  ·  [Y] Seeker Missile  ·  [8/9/0] Chaff/SCB/Sink  ·  [G] Assist\n\n"
 			+ "DOCKED:  [E] Enter Hangar  ·  [Y] Station Menu  ·  [L] Auto-Launch\n"
 			+ "ON FOOT: [WASD] Move  ·  [E] Interact  ·  [U] Walk Ship / Helm  ·  [G] Zero-G\n"
@@ -2618,6 +2624,14 @@ func _toggle_pause_menu(open: bool) -> void:
 		SpaceUI.style_button(_pause_resume_btn, SpaceUI.COL_AMBER, true)
 		_pause_resume_btn.pressed.connect(func() -> void: _toggle_pause_menu(false))
 		shell.footer_box.add_child(_pause_resume_btn)
+		var qlog_btn := Button.new()
+		qlog_btn.text = "MISSION LOG [I]"
+		SpaceUI.style_button(qlog_btn, SpaceUI.COL_CYAN)
+		qlog_btn.pressed.connect(func() -> void:
+			_toggle_pause_menu(false)
+			_open_quest_log()
+		)
+		shell.footer_box.add_child(qlog_btn)
 		_pause_quit_btn = Button.new()
 		SpaceUI.style_button(_pause_quit_btn, SpaceUI.COL_SILVER)
 		_pause_quit_btn.pressed.connect(func() -> void:
@@ -2843,6 +2857,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_galaxy_map()
 			get_viewport().set_input_as_handled()
 		return
+	if _quest_log_open:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_I:
+			_close_quest_log()
+			get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_I and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
+		_open_quest_log()
+		get_viewport().set_input_as_handled()
+		return
 	if (event.keycode == KEY_M or event.keycode == KEY_K) and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
 		_open_galaxy_map(event.keycode == KEY_K)
 		get_viewport().set_input_as_handled()
@@ -2890,6 +2913,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_ENTER, KEY_F:
 			if _can_board_beowulf():
 				_enter_away_zone_beowulf()
+			elif _can_descend_phase2_outpost():
+				_enter_away_zone_outpost()
 		KEY_F1:
 			if event.ctrl_pressed and event.shift_pressed:
 				get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
@@ -3108,7 +3133,18 @@ func _on_hail_choice_picked(idx: int) -> void:
 		if idx == 0:
 			_show_toast("BEOWULF DISTRESS BEACON LOCKED — [O] SUPERCRUISE TO INVESTIGATE", 5.5, "chime")
 		else:
-			_show_toast("BEOWULF BEACON LOGGED — PRESS [B] TO SELECT IT ANYTIME", 5.5, "chime")
+			_show_toast("BEOWULF BEACON LOGGED — PRESS [I] MISSION LOG OR [B] TO SELECT ANYTIME", 5.5, "chime")
+		return
+	if String(_active_encounter.get("kind", "")) == BeowulfMaydayQuestRef.PHASE2_QUEST_ID:
+		_active_encounter.clear()
+		if idx == 0:
+			_on_quest_plot_system(BeowulfMaydayQuestRef.PHASE2_SYSTEM)
+		else:
+			_show_toast("PHASE 2 LEAD LOGGED — PRESS [I] MISSION LOG TO PLOT ROUTE ANYTIME", 5.0, "chime")
+		return
+	if String(_active_encounter.get("kind", "")) == BeowulfMaydayQuestRef.PHASE2_QUEST_ID + "_debrief":
+		_active_encounter.clear()
+		_show_toast("UFO TELEMETRY ARCHIVED — SUBSECTOR OPEN FOR EXPLORATION", 5.0, "chime")
 		return
 	var res := Encounters.resolve_choice(_active_encounter, idx, GameState)
 	_active_encounter.clear()
@@ -3126,9 +3162,86 @@ func _on_hail_choice_picked(idx: int) -> void:
 			asteroid_field.spawn_chunk(_ship_sol.plus(_sol_to_world.inverse() * off), String(salvage[i]), Vector3.ZERO)
 
 
+# --- Quest Log UI & Re-Targeting ---------------------------------------------------------------------------------
+
+func _open_quest_log() -> void:
+	if _quest_log_open:
+		return
+	if _quest_log_ui == null:
+		_quest_log_ui = QuestLogUIRef.new()
+		_quest_log_ui.name = "QuestLogUI"
+		add_child(_quest_log_ui)
+		_quest_log_ui.closed.connect(_on_quest_log_closed)
+		_quest_log_ui.target_waypoint_requested.connect(_on_quest_target_waypoint)
+		_quest_log_ui.plot_system_requested.connect(_on_quest_plot_system)
+	_quest_log_open = true
+	ship.pilot_active = false
+	if walking_interior and walk_player != null:
+		walk_player.set_physics_process(false)
+		walk_player.set_process_unhandled_input(false)
+	_quest_log_ui.open()
+
+
+func _close_quest_log() -> void:
+	if _quest_log_ui != null and _quest_log_ui.is_open:
+		_quest_log_ui.close()
+	else:
+		_on_quest_log_closed()
+
+
+func _on_quest_log_closed() -> void:
+	_quest_log_open = false
+	if _zone_kind == Zone.FLIGHT:
+		ship.pilot_active = not walking_interior and not _pause_open and not _galaxy_map_open
+		if walking_interior and walk_player != null:
+			walk_player.set_physics_process(true)
+			walk_player.set_process_unhandled_input(true)
+			if DisplayServer.get_name() != "headless":
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_quest_target_waypoint(wp_label: String) -> void:
+	var needle := wp_label.to_upper()
+	for i in waypoints.size():
+		var wname := String(waypoints[i].get("name", "")).to_upper()
+		if wname == needle or wname.contains(needle):
+			active_wp_idx = i
+			_show_toast("NAV TARGET LOCKED: %s — [O] SUPERCRUISE" % String(waypoints[i].get("name", wp_label)).to_upper(), 4.5, "chime")
+			return
+	_show_toast("WAYPOINT NOT IN CURRENT SYSTEM: %s" % wp_label.to_upper(), 3.5, "warn")
+
+
+func _on_quest_plot_system(dest_system: String) -> void:
+	if dest_system == "" or dest_system == GameState.current_system:
+		return
+	var route := GalaxyNetwork.find_route(GameState.current_system, dest_system)
+	var hops: Array = route.get("hops", [])
+	var hop_strings: Array[String] = []
+	for h in hops:
+		hop_strings.append(String(h))
+	if hop_strings.size() >= 2:
+		GameState.plotted_route = hop_strings
+		GameState.jump_destination = hop_strings[1]
+		_show_toast("ROUTE PLOTTED -> %s (%d HOP) — PRESS [J] TO JUMP" % [
+			StarSystems.system_label(dest_system).to_upper(), hop_strings.size() - 1], 5.5, "chime")
+	else:
+		GameState.plotted_route = [GameState.current_system, dest_system]
+		GameState.jump_destination = dest_system
+		_show_toast("DIRECT FSD JUMP LOCKED -> %s — PRESS [J] TO JUMP" % StarSystems.system_label(dest_system).to_upper(), 5.5, "chime")
+
+
 # --- Beowulf Mayday Quest & Zone.AWAY ----------------------------------------------------------------------------
 
 func _step_beowulf_mayday(delta: float) -> void:
+	# Phase 2: Abandoned Listening Outpost in Barnard's Star
+	if GameState.current_system == BeowulfMaydayQuestRef.PHASE2_SYSTEM:
+		var p2 := GameState.quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID)
+		if p2 == BeowulfMaydayQuestRef.PHASE2_TRAVEL or p2 == BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST:
+			if _phase2_outpost_sol == null:
+				_ensure_phase2_outpost_waypoint(true)
+			if p2 == BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST and _zone_kind == Zone.FLIGHT:
+				GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_TRAVEL)
+		return
 	if GameState.current_system != StarSystems.HOME:
 		return
 	var stage := GameState.quest_stage(BeowulfMaydayQuestRef.QUEST_ID)
@@ -3262,6 +3375,119 @@ func _can_board_beowulf() -> bool:
 	return _ship_sol.minus(_beowulf_beacon_sol).length() <= BeowulfMaydayQuestRef.BOARDING_RANGE_M
 
 
+func _ensure_phase2_outpost_waypoint(select_it: bool = false) -> void:
+	if _phase2_outpost_sol == null:
+		_phase2_outpost_sol = _station_sol_pos().plus(_sol_to_world.transposed() * BeowulfMaydayQuestRef.OUTPOST_BEACON_OFFSET_M)
+	var existing_idx := -1
+	for i in waypoints.size():
+		if waypoints[i].has("phase2_sol"):
+			waypoints[i]["quest_sol"] = _phase2_outpost_sol
+			existing_idx = i
+			break
+	if existing_idx == -1:
+		waypoints.append({
+			"name": BeowulfMaydayQuestRef.PHASE2_WAYPOINT_LABEL,
+			"short": "OUTPOST",
+			"quest_sol": _phase2_outpost_sol,
+			"phase2_sol": true,
+			"is_dock": false,
+		})
+		_buoy_nodes.append(null)
+		existing_idx = waypoints.size() - 1
+	if select_it:
+		active_wp_idx = existing_idx
+
+
+func _remove_phase2_outpost_waypoint() -> void:
+	for i in range(waypoints.size() - 1, -1, -1):
+		if waypoints[i].has("phase2_sol"):
+			waypoints.remove_at(i)
+			if i < _buoy_nodes.size():
+				_buoy_nodes.remove_at(i)
+			if active_wp_idx >= waypoints.size():
+				active_wp_idx = maxi(0, waypoints.size() - 1)
+	_phase2_outpost_sol = null
+
+
+func _can_descend_phase2_outpost() -> bool:
+	if _zone_kind != Zone.FLIGHT or ship.docked or walking_interior or _phase2_outpost_sol == null:
+		return false
+	if GameState.current_system != BeowulfMaydayQuestRef.PHASE2_SYSTEM:
+		return false
+	var p2 := GameState.quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID)
+	if p2 != BeowulfMaydayQuestRef.PHASE2_TRAVEL and p2 != BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST:
+		return false
+	return _ship_sol.minus(_phase2_outpost_sol).length() <= BeowulfMaydayQuestRef.OUTPOST_DESCENT_RANGE_M
+
+
+func _enter_away_zone_outpost() -> void:
+	if _zone_busy:
+		return
+	_zone_busy = true
+	var started := SceneFade.fade_then(get_tree(),
+		func() -> void: _perform_enter_outpost_away(),
+		func() -> void: _zone_busy = false)
+	if not started:
+		_perform_enter_outpost_away()
+		_zone_busy = false
+
+
+func _perform_enter_outpost_away() -> void:
+	if _away_zone != null and is_instance_valid(_away_zone) and _away_zone.mission_kind != "outpost":
+		_away_zone.queue_free()
+		_away_zone = null
+	if _away_zone == null or not is_instance_valid(_away_zone):
+		_away_zone = AwayZoneRef.new()
+		_away_zone.name = "AwayZone"
+		_away_zone.position = AWAY_ZONE_OFFSET
+		add_child(_away_zone)
+		_away_zone.return_to_flight_requested.connect(_on_away_return_to_flight)
+		var roster: Array[Dictionary] = GameState.crew_roster.duplicate(true)
+		if roster.is_empty():
+			roster.append(BeowulfMaydayQuestRef.build_ensign_member(GameState.commander_name))
+		_away_zone.load_outpost_mission(
+			BeowulfMaydayQuestRef.phase2_outpost_manifest(),
+			walk_player,
+			roster,
+			1 << ROOM_BODY_BIT,
+			true,
+			true
+		)
+		_isolate_room_node(_away_zone, _away_zone)
+	GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST)
+	ship.pilot_active = false
+	ship.autopilot = HeroShip.AutopilotMode.MANUAL
+	ship.gear = HeroShip.FlightGear.IMPULSE
+	ship.linear_velocity = Vector3.ZERO
+	ship.angular_vel_local = Vector3.ZERO
+	walk_player.ladder_count = 0
+	walk_player.velocity = Vector3.ZERO
+	walk_player.visible = true
+	walk_player.jump_enabled = false
+	walk_collider.disabled = false
+	walk_player.set_physics_process(true)
+	walk_player.set_process_unhandled_input(true)
+	_activate_zone(Zone.AWAY)
+	if _away_zone.combat != null and _away_zone.combat.player_hp <= 0.0:
+		_away_zone.retry_mission()
+	else:
+		_away_zone.enter_zone()
+
+
+func _open_phase2_hail(payload: Dictionary) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if _hail_ui == null:
+		_hail_ui = HailUI.new()
+		_hail_ui.name = "HailUI"
+		add_child(_hail_ui)
+		_hail_ui.choice_picked.connect(_on_hail_choice_picked)
+	_active_encounter = payload
+	ship.pilot_active = false
+	Sfx.play("hail", -5.0, 1.0)
+	_hail_ui.open(_active_encounter)
+
+
 func _enter_away_zone_beowulf() -> void:
 	if _zone_busy:
 		return
@@ -3340,11 +3566,48 @@ func _remove_beowulf_beacon_waypoint() -> void:
 
 
 func _perform_return_from_away(summary: Dictionary) -> void:
+	var mkind := String(summary.get("mission_kind", "ship"))
+	if mkind == "outpost":
+		var p2_done := bool(summary.get("outpost_data_logged", false))
+		var p2_bonus := bool(summary.get("outpost_bonus_logged", false))
+		if p2_done:
+			GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_COMPLETED)
+			GameState.set_quest_flag(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, "phase2_ufo_data", true)
+			var reward := 1800 + (450 if p2_bonus else 0)
+			GameState.credits += reward
+			GameState.adjust_faction_rep("TERRAN", 15)
+			GameState.adjust_faction_rep("ERANI", 12)
+			_remove_phase2_outpost_waypoint()
+			_show_toast("UFO TELEMETRY VERIFIED: +%s CR BOUNTY CREDITED!" % SpaceUI.format_int(reward), 6.0, "chime")
+		else:
+			GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_TRAVEL)
+			_show_toast("RETURNED TO ORBIT — OUTPOST REMAINS AVAILABLE", 4.0)
+		if _away_zone != null and is_instance_valid(_away_zone):
+			_away_zone.set_active(false)
+			if p2_done:
+				_away_zone.queue_free()
+				_away_zone = null
+		walk_player.visible = false
+		walk_player.velocity = Vector3.ZERO
+		walk_player.ladder_count = 0
+		walk_player.jump_enabled = true
+		walk_collider.disabled = true
+		walk_player.set_physics_process(false)
+		_activate_zone(Zone.FLIGHT)
+		ship.pilot_active = not _pause_open
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if p2_done:
+			_open_phase2_hail(BeowulfMaydayQuestRef.build_phase2_debrief_hail(GameState.commander_name, p2_bonus))
+		return
+
 	if bool(summary.get("telemetry_logged", false)):
 		GameState.set_quest_flag(BeowulfMaydayQuestRef.QUEST_ID, "saucer_telemetry", true)
 	var completed := bool(summary.get("captain_rescued", false))
 	if completed:
 		GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_COMPLETED)
+		if GameState.quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID) == BeowulfMaydayQuestRef.PHASE2_NOT_STARTED:
+			GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_TRAVEL)
 		GameState.claim_salvage_hull("beowulf")
 		if bool(summary.get("captain_recruited", false)):
 			GameState.set_quest_flag(BeowulfMaydayQuestRef.QUEST_ID, "captain_recruited", true)
@@ -3361,7 +3624,7 @@ func _perform_return_from_away(summary: Dictionary) -> void:
 			_beowulf_wreck = null
 		_remove_beowulf_beacon_waypoint()
 		active_wp_idx = 0
-		_show_toast("COMMAND TRANSFERRED: BEOWULF — [O] CRUISE TO PACIFICA STATION TO DOCK & SAVE", 6.5, "chime")
+		_show_toast("COMMAND TRANSFERRED: BEOWULF — PHASE 2 LEAD UNLOCKED [I] MISSION LOG", 6.5, "chime")
 	else:
 		GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD)
 		_show_toast("RETURNED TO SHUTTLE — BEOWULF REMAINS IN RANGE", 4.0)
@@ -3381,6 +3644,8 @@ func _perform_return_from_away(summary: Dictionary) -> void:
 	ship.pilot_active = not _pause_open
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if completed:
+		_open_phase2_hail(BeowulfMaydayQuestRef.build_phase2_lead_hail(GameState.commander_name))
 
 
 func _step_customs_scan(delta: float) -> void:
@@ -3688,6 +3953,8 @@ func _update_flight_hud() -> void:
 		_show_prompt("S", "EASE DOWN ONTO THE BERTH")
 	elif _can_board_beowulf():
 		_show_prompt("ENTER", "DOCK & BOARD FREE TRADER BEOWULF  ([F])")
+	elif _can_descend_phase2_outpost():
+		_show_prompt("ENTER", "DESCEND TO ABANDONED OUTPOST  ([F])")
 	elif _uses_classic_dock() and station_ext.to_station(ship.global_position).length() <= CLASSIC_DOCK_RANGE_M:
 		_show_prompt("L", "REQUEST DOCKING — %s" % GameState.station_name.to_upper())
 	elif _uses_classic_dock():
