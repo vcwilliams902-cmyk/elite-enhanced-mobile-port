@@ -183,20 +183,21 @@ func _ensure_3d_stage() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED if _paused else (SubViewport.UPDATE_ALWAYS if live_tx else SubViewport.UPDATE_ONCE)
 	_vp_container.add_child(_viewport)
 
-	# Portrait lighting: warm studio key + faction-tinted rim light + soft ambient fill
+	# Portrait lighting, 3-point Dreamcast/PSO rig: warm key 35 deg off-axis, faction rim from behind-side,
+	# and a low fill so the nose, brow and chin planes read instead of going flat (was ambient 0.72 = flat).
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.84, 0.88, 0.96)
-	env.ambient_light_energy = 0.72
+	env.ambient_light_energy = 0.22
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	_viewport.add_child(world_env)
 
 	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.96, 0.90)
-	key.light_energy = 1.15
-	key.rotation_degrees = Vector3(-24.0, 28.0, 0.0)
+	key.light_color = Color(1.0, 0.95, 0.88)
+	key.light_energy = 1.35
+	key.rotation_degrees = Vector3(-24.0, 35.0, 0.0)
 	_viewport.add_child(key)
 
 	_rim_light = DirectionalLight3D.new()
