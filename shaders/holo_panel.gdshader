@@ -1,14 +1,16 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
-// Floating cockpit hologram (starter_cockpit_holo.gd): the panel's 2D page, drawn additively so its dark
-// background vanishes and only the light of the readouts hangs in the air. power 0..1 unfolds it from a line.
+// Floating cockpit hologram (starter_cockpit_holo.gd): the panel's 2D page on a smoked obsidian backing.
+// Blend is mixed (not additive) so the dark glass dims the grey cockpit walls behind it (alpha ~0.70);
+// readouts, trim and the frame stay fully opaque. power 0..1 unfolds it from a line.
 
 uniform sampler2D page_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float power : hint_range(0.0, 1.0) = 1.0;
 uniform vec3 tint : source_color = vec3(0.55, 0.92, 1.0);
 uniform float aspect = 1.6;
 uniform float glow = 1.35;
+uniform float smoke_alpha : hint_range(0.0, 1.0) = 0.70;
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -31,5 +33,9 @@ void fragment() {
 
 	vec3 col = page * glow * scan * flicker;
 	col += tint * (frame * 0.55 + corner * 0.9 + wash + sweep * 0.5 + line);
-	ALBEDO = col * smoothstep(0.0, 0.15, power);
+	// Ink = how much of this pixel is lit readout or trim; the rest stays smoked glass.
+	float ink = clamp(max(max(page.r, max(page.g, page.b)) * glow, frame * 0.9 + corner * 0.9 + sweep * 0.5 + line), 0.0, 1.0);
+	float fade = smoothstep(0.0, 0.15, power);
+	ALBEDO = col;
+	ALPHA = clamp(mix(smoke_alpha, 1.0, ink), 0.0, 1.0) * fade;
 }

@@ -72,7 +72,8 @@ func set_contacts(list: Array[Dictionary]) -> void:
 		if bool(d.get("active", false)):
 			_tag.visible = true
 			_tag.text = String(d.get("label", ""))
-			_tag.position = Vector3(p.x, p.y + 0.10, p.z)
+			# Lifted clear of the console screen behind the scanner (was +0.10; the label collided with it).
+			_tag.position = Vector3(p.x, p.y + 0.22, p.z)
 			head.scale = Vector3.ONE * (1.25 + 0.2 * sin(Time.get_ticks_msec() * 0.006))
 		else:
 			head.scale = Vector3.ONE

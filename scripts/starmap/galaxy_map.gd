@@ -552,18 +552,10 @@ func _rebuild_route_mesh() -> void:
 # ---------------------------------------------------------------------------
 
 func _build_sidebar() -> void:
-	var panel := PanelContainer.new()
+	# Coalition house panel (chamfered obsidian, amber anchor), not the old square Elite-orange frame.
+	var panel := SpaceUI.make_panel(SpaceUI.COL_AMBER, ED_BG)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	panel.offset_right = SIDEBAR_W
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = ED_BG
-	sb.border_color = ED_ORANGE_DIM
-	sb.border_width_right = 1
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 12
-	sb.content_margin_bottom = 12
-	panel.add_theme_stylebox_override("panel", sb)
 	_galaxy_root.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -581,10 +573,10 @@ func _build_sidebar() -> void:
 	hdr_row.add_child(title_col)
 
 	var uc_top := SpaceUI.make_label(10, ED_DIM, true)
-	uc_top.text = "U N I V E R S A L"
+	uc_top.text = "COALITION"
 	title_col.add_child(uc_top)
 	var uc_bot := SpaceUI.make_label(14, ED_TEXT, true)
-	uc_bot.text = "CARTOGRAPHICS"
+	uc_bot.text = "ASTROGRAPHY"
 	title_col.add_child(uc_bot)
 
 	var vsep := ColorRect.new()
@@ -690,8 +682,7 @@ func _update_tab_styles() -> void:
 func _update_header() -> void:
 	if _clock_lbl != null:
 		var dt := Time.get_time_dict_from_system()
-		var day_num := 6 + (GameState.market_day % 24)
-		_clock_lbl.text = "%02d:%02d:%02d\n%d MAY 3306" % [int(dt["hour"]), int(dt["minute"]), int(dt["second"]), day_num]
+		_clock_lbl.text = "%02d:%02d:%02d" % [int(dt["hour"]), int(dt["minute"]), int(dt["second"])]
 	if _balance_lbl != null:
 		_balance_lbl.text = "%d CR" % GameState.credits
 

@@ -56,7 +56,7 @@ func _build() -> void:
 	_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg_col.add_child(_body_lbl)
 
-	_shell.footer_box.add_child(SpaceUI.make_prompt("1-3 / A", "SELECT RESPONSE"))
+	_shell.footer_box.add_child(SpaceUI.make_prompt("1-3 / " + SpaceUI.glyph("A"), "SELECT RESPONSE"))
 
 
 func open(enc: Dictionary) -> void:

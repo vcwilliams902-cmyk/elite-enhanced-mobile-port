@@ -142,7 +142,7 @@ func _build() -> void:
 	_shell.footer_box.add_child(_prompts)
 	_prompts.add_child(SpaceUI.make_prompt("A", "SELECT"))
 	_prompts.add_child(SpaceUI.make_prompt("B", "BACK / CLOSE", _on_back))
-	_prompts.add_child(SpaceUI.make_prompt("LB", "RB  TABS"))
+	_prompts.add_child(SpaceUI.make_prompt("LB", SpaceUI.glyph("RB") + "  TABS"))
 
 	_close_btn = Button.new()
 	_close_btn.visible = false  # B / the pill close the menu; kept for callers that look for it
@@ -150,7 +150,7 @@ func _build() -> void:
 	_shell.footer_box.add_child(_close_btn)
 
 	_launch_btn = Button.new()
-	_launch_btn.text = "LAUNCH  [Y]"
+	_launch_btn.text = "LAUNCH  [%s]" % SpaceUI.glyph("Y")
 	_launch_btn.custom_minimum_size = Vector2(170, 0)
 	SpaceUI.style_button(_launch_btn, SpaceUI.COL_AMBER, true)
 	_launch_btn.pressed.connect(func() -> void: launch_requested.emit())

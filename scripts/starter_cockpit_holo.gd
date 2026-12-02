@@ -229,15 +229,21 @@ class HoloPage extends Control:
 	var rows: Array = []
 	var footer := ""
 
-	func _draw() -> void:
+	## Text with a dark offset shadow, so light readouts stay legible over the grey cockpit behind the glass.
+	func _txt(pos: Vector2, s: String, align: HorizontalAlignment, width: float, fsize: int, col: Color) -> void:
 		var font := ThemeDB.fallback_font
+		draw_string(font, pos + Vector2(1.5, 1.5), s, align, width, fsize, Color(0, 0, 0, 0.9))
+		draw_string(font, pos, s, align, width, fsize, col)
+
+	func _draw() -> void:
 		var w := size.x
 		var hgt := size.y
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0))
+		# Smoked obsidian glass: near-black fill; the shader turns this into alpha so the walls show through dimly.
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.02, 0.025))
 		# Title strip
 		draw_rect(Rect2(14, 12, w - 28, 34), Color(accent, 0.22))
 		draw_rect(Rect2(14, 12, 6, 34), accent)
-		draw_string(font, Vector2(30, 38), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, accent)
+		_txt(Vector2(30, 38), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, accent)
 		var y := 62.0
 		for r: Dictionary in rows:
 			var col: Color = r.get("col", SpaceUI.COL_TEXT)
@@ -245,11 +251,11 @@ class HoloPage extends Control:
 				draw_line(Vector2(14, y + 4), Vector2(w - 14, y + 4), Color(accent, 0.35), 2.0)
 				y += 12.0
 			elif r.has("big"):
-				draw_string(font, Vector2(16, y + 30), String(r["big"]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, 32, col)
+				_txt(Vector2(16, y + 30), String(r["big"]), HORIZONTAL_ALIGNMENT_LEFT, w - 32, 32, col)
 				y += 42.0
 			elif r.has("bar"):
 				var v := clampf(float(r["bar"]), 0.0, 1.0)
-				draw_string(font, Vector2(16, y + 20), String(r.get("k", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, SpaceUI.COL_TEXT_DIM)
+				_txt(Vector2(16, y + 20), String(r.get("k", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, SpaceUI.COL_TEXT_DIM)
 				var bx := 150.0
 				var bw := w - bx - 100.0
 				draw_rect(Rect2(bx, y + 6, bw, 16), Color(col, 0.18))
@@ -257,13 +263,13 @@ class HoloPage extends Control:
 				for i in segs:
 					if float(i) / float(segs) < v - 0.001:
 						draw_rect(Rect2(bx + 2 + i * (bw - 4) / segs, y + 8, (bw - 4) / segs - 3, 12), col)
-				draw_string(font, Vector2(w - 92, y + 20), String(r.get("v", "")), HORIZONTAL_ALIGNMENT_RIGHT, 76, 18, col)
+				_txt(Vector2(w - 92, y + 20), String(r.get("v", "")), HORIZONTAL_ALIGNMENT_RIGHT, 76, 18, col)
 				y += 30.0
 			else:
-				draw_string(font, Vector2(16, y + 20), String(r.get("k", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, SpaceUI.COL_TEXT_DIM)
-				draw_string(font, Vector2(150, y + 20), String(r.get("v", "")), HORIZONTAL_ALIGNMENT_LEFT, w - 166, 20, col)
+				_txt(Vector2(16, y + 20), String(r.get("k", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, SpaceUI.COL_TEXT_DIM)
+				_txt(Vector2(150, y + 20), String(r.get("v", "")), HORIZONTAL_ALIGNMENT_LEFT, w - 166, 20, col)
 				y += 28.0
 			if y > hgt - 40:
 				break
 		if footer != "":
-			draw_string(font, Vector2(16, hgt - 16), footer, HORIZONTAL_ALIGNMENT_LEFT, w - 32, 16, Color(accent, 0.8))
+			_txt(Vector2(16, hgt - 16), footer, HORIZONTAL_ALIGNMENT_LEFT, w - 32, 16, Color(accent, 0.8))

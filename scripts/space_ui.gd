@@ -311,7 +311,26 @@ const PROMPT_COLORS := {"A": COL_CYAN, "B": COL_RED, "X": COL_X_BLUE, "Y": COL_A
 
 ## A gamepad prompt pill: a round key cap (A teal, B vermilion, X blue, Y amber, LB / RB grey) and its action.
 ## Clicking it runs `action` (when given), so the mouse can use the same prompts.
-static func make_prompt(key: String, text: String, action: Callable = Callable()) -> PanelContainer:
+## Keyboard stand-ins for the gamepad keys (the bindings in GameInput / station_menu): A = Enter, B = Esc,
+## Y = L (launch), LB / RB = Q / E (tabs). Used only while no gamepad is connected.
+const KEY_GLYPHS := {"A": "ENTER", "B": "ESC", "Y": "L", "LB": "Q", "RB": "E"}
+
+
+## True when a gamepad is connected, so prompts should show face buttons.
+static func gamepad_connected() -> bool:
+	return not Input.get_connected_joypads().is_empty()
+
+
+## The label to show for a gamepad key: the keyboard key on desktop, the pad key when a gamepad is connected.
+static func glyph(pad_key: String) -> String:
+	if gamepad_connected() or not KEY_GLYPHS.has(pad_key):
+		return pad_key
+	return String(KEY_GLYPHS[pad_key])
+
+
+static func make_prompt(pad_key: String, text: String, action: Callable = Callable()) -> PanelContainer:
+	var key := glyph(pad_key)           # what the cap says
+	var col_key := pad_key               # what the cap is coloured by (the pad button's colour)
 	var pill := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = COL_SURFACE
@@ -331,13 +350,13 @@ static func make_prompt(key: String, text: String, action: Callable = Callable()
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var round := key.length() == 1
 	var csb := StyleBoxFlat.new()
-	csb.bg_color = PROMPT_COLORS.get(key, COL_BORDER_HI)
+	csb.bg_color = PROMPT_COLORS.get(col_key, COL_BORDER_HI)
 	csb.set_corner_radius_all(11 if round else 4)
 	csb.content_margin_left = 0 if round else 5
 	csb.content_margin_right = 0 if round else 5
 	cap.add_theme_stylebox_override("panel", csb)
 	cap.custom_minimum_size = Vector2(22, 22)
-	var kl := make_label(12, COL_TEXT if key == "B" or not round else COL_INK, true)
+	var kl := make_label(12, COL_TEXT if col_key == "B" or not round else COL_INK, true)
 	kl.text = key
 	kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	kl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
