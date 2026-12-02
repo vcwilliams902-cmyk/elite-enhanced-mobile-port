@@ -159,10 +159,11 @@ static func outpost_compound() -> Array[Dictionary]:
 	for gz in [-4.0, -2.0, 0.0]:
 		list.append(_p("beam_trim", 7, Y1 - 0.1, gz, E, "coastal"))
 
-	# Exterior staircase climbing to Story 2 Balcony
+	# Exterior staircase climbing from courtyard (z=+5) flush to Story 2 Balcony front edge (z=+1, Y1)
 	list.append(_p("floor_2x2", 2, Y1, 0, S, "coastal"))
 	list.append(_p("beam_trim", 2, Y1 - 0.1, 1, S, "coastal"))
-	list.append(_p("stairs", 2, Y0, 3, S, "frontier"))
+	list.append(_p("stairs", 2, Y0, 4, S, "frontier"))
+	list.append(_p("half_floor", 2, Y0, 5.5, S, "frontier"))
 
 	list.append(_p("prop_terminal", 5.8, Y0, 0.2, 14, "coastal"))
 	list.append(_p("prop_crate", 6.1, Y0, -0.4, 0, "coastal"))

@@ -35,6 +35,11 @@ func _initialize() -> void:
 	# 2. Full 2-story Outpost Compound (~220 pieces) batches cleanly with colliders & terminals
 	var compound_pieces := OutpostPresets.outpost_compound()
 	_check(compound_pieces.size() >= 180, "outpost_compound has %d modular pieces" % compound_pieces.size())
+	var stair_z := -999.0
+	for cp: Dictionary in compound_pieces:
+		if String(cp.get("pieceId", "")) == "stairs":
+			stair_z = float(cp.get("z", 0.0))
+	_check(is_equal_approx(stair_z, 4.0), "outpost stairs placed at z=4.0 (top flush at z=+1.0 landing edge)")
 	var compound := OutpostKit.build_from_pieces(compound_pieces, "coastal")
 	var dc := int(compound.get_meta("draw_calls", 0))
 	_check(dc >= 6 and dc <= 13, "2-story outpost compound batched into only %d draw calls" % dc)
