@@ -172,9 +172,11 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F9:
-		reset_skirmish()
+		if get_viewport() != null:
+			get_viewport().set_input_as_handled()
+		call_deferred("reset_skirmish")
 
 
 func _setup_environment() -> void:
@@ -254,11 +256,15 @@ func reset_skirmish(use_avatar: bool = true, build_hud: bool = true) -> void:
 	var spawned := spawner.spawn_sandbox_manifest(actors_root, default_sandbox_manifest(), use_avatar)
 	player.position = spawned["player_spawn"] as Vector3
 	player.velocity = Vector3.ZERO
+	player.ladder_count = 0
+	player.set_physics_process(true)
 	player.yaw = float(spawned["player_yaw"])
 	player.pitch = 0.0
 	player.rotation.y = player.yaw
 	if player.head != null:
 		player.head.rotation.x = 0.0
+	if player.cam != null:
+		player.cam.make_current()
 
 	for a: AwayActorRef in spawned["actors"]:
 		actors.append(a)
@@ -278,6 +284,17 @@ func reset_skirmish(use_avatar: bool = true, build_hud: bool = true) -> void:
 	combat.setup(player, spawner, interior, actors, build_hud, interactables)
 	combat.set_crew_roster(crew_roster)
 	combat.set_objective("CLEAR CARGO HOLD · REACH DECK 2 BRIDGE (OVERRIDE LIFT OR CLIMB AFT LADDER)")
+	_restore_player_focus()
+	call_deferred("_restore_player_focus")
+
+
+func _restore_player_focus() -> void:
+	if is_inside_tree() and get_viewport() != null:
+		get_viewport().gui_release_focus()
+	if player != null and player.cam != null:
+		player.cam.make_current()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _make_profile(seed_val: int, role: String, gender: String) -> Dictionary:

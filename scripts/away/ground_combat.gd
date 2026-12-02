@@ -64,6 +64,7 @@ var _last_player_pos: Vector3 = Vector3.ZERO
 var _all_cleared_emitted: bool = false
 var _player_down_emitted: bool = false
 var _damage_flash_t: float = 0.0
+var _tactical_hint_shown: bool = false
 var _rescue_callback: Callable = Callable()
 
 # HUD widgets
@@ -92,6 +93,7 @@ var _crew_slots: Array[Dictionary] = []
 var _rescue_backdrop: ColorRect = null
 var _rescue_portrait: NpcPortrait = null
 var _rescue_body: Label = null
+var _downed_overlay: ColorRect = null
 
 
 func setup(
@@ -119,8 +121,10 @@ func setup(
 	_all_cleared_emitted = false
 	_player_down_emitted = false
 	_damage_flash_t = 0.0
+	locked_target = null
 	nearby_interactable = null
 	dialogue_open = false
+	_rescue_callback = Callable()
 	_clear_fx_nodes()
 	if player != null:
 		_last_player_pos = _player_local_pos()
@@ -128,6 +132,10 @@ func setup(
 		_build_hud()
 	if _rescue_backdrop != null:
 		_rescue_backdrop.visible = false
+	if _downed_overlay != null:
+		_downed_overlay.visible = false
+	if is_inside_tree() and get_viewport() != null:
+		get_viewport().gui_release_focus()
 	if _obj_label != null:
 		_obj_label.text = objective_text
 	_refresh_crew_slots()
@@ -205,6 +213,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			fire_phaser()
+		elif DisplayServer.get_name() != "headless":
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().gui_release_focus()
+			var pcam := player.get_node_or_null("Head/Camera3D") as Camera3D if player != null else null
+			if pcam != null and not pcam.current:
+				pcam.make_current()
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _player_on_ladder() -> bool:
@@ -274,6 +289,9 @@ func _advance_clock(walked_m: float, beat_step: float, real_delta: float) -> voi
 	tactical_active = any_alerted
 	if tactical_active != prev_tactical:
 		tactical_state_changed.emit(tactical_active)
+		if tactical_active and not _tactical_hint_shown:
+			_tactical_hint_shown = true
+			_set_feedback("TACTICAL TIME: WORLD MOVES WHEN YOU MOVE OR ACT · [TAB] LOCK · [LMB/F] FIRE", 5.5)
 
 	if not any_alive and not _all_cleared_emitted and not actors.is_empty():
 		_all_cleared_emitted = true
@@ -413,6 +431,8 @@ func _choose_rescue(recruit_captain: bool) -> void:
 	dialogue_open = false
 	if _rescue_backdrop != null:
 		_rescue_backdrop.visible = false
+	if _downed_overlay != null:
+		_downed_overlay.visible = false
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_play_sfx("chime", -8.0, 1.0, true)
@@ -429,16 +449,24 @@ func _ensure_valid_lock() -> void:
 
 
 func cycle_target() -> AwayActorRef:
-	var candidates: Array = []
+	var p_pos := _player_local_pos()
+	var same_deck: Array = []
+	var all_alive: Array = []
 	for a: AwayActorRef in actors:
 		if is_instance_valid(a) and a.is_alive():
-			candidates.append(a)
+			all_alive.append(a)
+			if absf(a.position.y - p_pos.y) <= 1.8:
+				same_deck.append(a)
+	var candidates: Array = same_deck if not same_deck.is_empty() else all_alive
 	if candidates.is_empty():
 		locked_target = null
 		return null
 	if locked_target == null or not candidates.has(locked_target):
 		locked_target = _pick_best_target(false)
+		if locked_target == null or not candidates.has(locked_target):
+			locked_target = candidates[0]
 		_play_sfx("select", -10.0, 1.0, true)
+		_set_feedback("LOCKED: %s" % locked_target.display_name)
 		return locked_target
 	var idx := candidates.find(locked_target)
 	locked_target = candidates[(idx + 1) % candidates.size()]
@@ -551,9 +579,14 @@ func fire_stun_pulse() -> Dictionary:
 	var origin := p_pos + Vector3(0.0, 1.32, 0.0)
 	var aim_pt := target.aim_local_pos()
 	if origin.distance_to(aim_pt) > PHASER_RANGE_M or absf(target.position.y - p_pos.y) > 1.8 or not _has_line_of_sight(origin, aim_pt):
-		_play_sfx("warn", -12.0, 1.0, true)
-		_set_feedback("LINE OF SIGHT BLOCKED")
-		return {"ok": false, "reason": "blocked"}
+		var alt := _pick_best_target(true)
+		if alt == null:
+			_play_sfx("warn", -12.0, 1.0, true)
+			_set_feedback("LINE OF SIGHT BLOCKED")
+			return {"ok": false, "reason": "blocked"}
+		target = alt
+		locked_target = alt
+		aim_pt = target.aim_local_pos()
 
 	player_energy -= STUN_COST
 	stun_cd = STUN_COOLDOWN
@@ -688,23 +721,37 @@ func _spawn_beam(from_pos: Vector3, to_pos: Vector3, col: Color) -> void:
 	var dist := diff.length()
 	if dist < 0.05:
 		return
-	var mi := MeshInstance3D.new()
+	var root_fx := Node3D.new()
+	var outer := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.045, 0.045, dist)
-	mi.mesh = bm
+	bm.size = Vector3(0.075, 0.075, dist)
+	outer.mesh = bm
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
-	mi.material_override = mat
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+	outer.material_override = mat
+	root_fx.add_child(outer)
+
+	var core := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.028, 0.028, dist)
+	core.mesh = cm
+	var cmat := StandardMaterial3D.new()
+	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cmat.albedo_color = Color(1.0, 0.98, 0.95)
+	core.material_override = cmat
+	root_fx.add_child(core)
+
 	if interior_root != null and is_instance_valid(interior_root):
-		interior_root.add_child(mi)
+		interior_root.add_child(root_fx)
 	else:
-		add_child(mi)
+		add_child(root_fx)
 	var dir := diff / dist
 	var up_ref := Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD
-	mi.transform = Transform3D(Basis.looking_at(dir, up_ref), (from_pos + to_pos) * 0.5)
-	_beam_fx.append({"node": mi, "mat": mat, "t": 0.18})
+	root_fx.transform = Transform3D(Basis.looking_at(dir, up_ref), (from_pos + to_pos) * 0.5)
+	_beam_fx.append({"node": root_fx, "mat": mat, "t": 0.18})
 
 
 func _step_beam_fx(delta: float) -> void:
@@ -776,8 +823,8 @@ static func _free_node(n: Variant) -> void:
 		(n as Node).queue_free()
 
 
-func _set_feedback(msg: String) -> void:
-	_feedback_timer = 2.2
+func _set_feedback(msg: String, duration: float = 2.2) -> void:
+	_feedback_timer = duration
 	if _feedback_label != null:
 		_feedback_label.text = msg
 
@@ -802,13 +849,13 @@ func _build_hud() -> void:
 	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(_damage_flash)
 
-	# Top tactical clock pill
+	# Top tactical clock pill (anchor-centered so it fits cleanly at 854x480 handheld & 1080p)
 	_pill_panel = PanelContainer.new()
-	_pill_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_pill_panel.offset_left = 300
-	_pill_panel.offset_right = -300
+	_pill_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pill_panel.offset_left = -155
+	_pill_panel.offset_right = 155
 	_pill_panel.offset_top = 14
-	_pill_panel.offset_bottom = 52
+	_pill_panel.offset_bottom = 48
 	_pill_style = StyleBoxFlat.new()
 	_pill_style.bg_color = SpaceUI.COL_BG_HUD
 	_pill_style.border_color = SpaceUI.COL_AMBER
@@ -821,7 +868,7 @@ func _build_hud() -> void:
 	_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pill_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_pill_label.add_theme_font_override("font", SpaceUI.font_header())
-	_pill_label.add_theme_font_size_override("font_size", 15)
+	_pill_label.add_theme_font_size_override("font_size", 13)
 	_pill_panel.add_child(_pill_label)
 	_ignore_mouse_recursive(_pill_panel)
 
@@ -931,14 +978,14 @@ func _build_hud() -> void:
 		var n_lbl := Label.new()
 		n_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n_lbl.add_theme_font_override("font", SpaceUI.font_header())
-		n_lbl.add_theme_font_size_override("font_size", 10)
+		n_lbl.add_theme_font_size_override("font_size", 11)
 		n_lbl.add_theme_color_override("font_color", SpaceUI.COL_TEXT)
 		sv.add_child(n_lbl)
 
 		var r_lbl := Label.new()
 		r_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		r_lbl.add_theme_font_override("font", SpaceUI.font_body())
-		r_lbl.add_theme_font_size_override("font_size", 9)
+		r_lbl.add_theme_font_size_override("font_size", 11)
 		sv.add_child(r_lbl)
 
 		_crew_slots.append({
@@ -1029,6 +1076,56 @@ func _build_hud() -> void:
 	_ignore_mouse_recursive(_target_bracket)
 
 	_build_rescue_modal()
+	_build_downed_overlay()
+
+
+func _build_downed_overlay() -> void:
+	_downed_overlay = ColorRect.new()
+	_downed_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_downed_overlay.color = Color(0.14, 0.02, 0.03, 0.68)
+	_downed_overlay.visible = false
+	_hud_layer.add_child(_downed_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_downed_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(460, 150)
+	var style := StyleBoxFlat.new()
+	style.bg_color = SpaceUI.COL_BG_DARK
+	style.border_color = SpaceUI.COL_RED
+	style.set_border_width_all(2)
+	style.border_width_left = 6
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
+	card.add_theme_stylebox_override("panel", style)
+	center.add_child(card)
+
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 10)
+	card.add_child(box)
+
+	var title := Label.new()
+	title.text = "AWAY TEAM DOWNED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", SpaceUI.font_header())
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", SpaceUI.COL_RED)
+	box.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "SUIT BREACHED — PRESS [F9] TO RETRY BOARDING"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_override("font", SpaceUI.font_body_bold())
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_color_override("font_color", SpaceUI.COL_AMBER_HI)
+	box.add_child(sub)
+
+	_ignore_mouse_recursive(_downed_overlay)
 
 
 func _build_rescue_modal() -> void:
@@ -1128,17 +1225,20 @@ func _update_hud(delta: float) -> void:
 		if _feedback_timer <= 0.0 and _feedback_label != null:
 			_feedback_label.text = ""
 
+	if _downed_overlay != null:
+		_downed_overlay.visible = player_hp <= 0.0
+
 	if player_hp <= 0.0:
 		_pill_label.text = "DOWNED — PRESS [F9] TO RETRY"
 		_pill_style.border_color = SpaceUI.COL_RED
 		_pill_label.add_theme_color_override("font_color", SpaceUI.COL_RED)
 	elif tactical_active:
 		if last_action_dt > 0.002:
-			_pill_label.text = "TACTICAL TIME — ADVANCING (TURN %.1f)" % turn_count
+			_pill_label.text = "TACTICAL · ADVANCING (T%.1f)" % turn_count
 			_pill_style.border_color = SpaceUI.COL_CYAN
 			_pill_label.add_theme_color_override("font_color", SpaceUI.COL_CYAN_HI)
 		else:
-			_pill_label.text = "TACTICAL TIME — MOVE OR ACT (PAUSED · TURN %.1f)" % turn_count
+			_pill_label.text = "TACTICAL · PAUSED (T%.1f)" % turn_count
 			_pill_style.border_color = SpaceUI.COL_AMBER
 			_pill_label.add_theme_color_override("font_color", SpaceUI.COL_AMBER_HI)
 	else:
@@ -1158,7 +1258,11 @@ func _update_hud(delta: float) -> void:
 	_hotbar_label.text = "[LMB/F] Phaser [1] Stun:%s [2] Hypo:%s [Tab] Lock [Space] Wait [E] Use" % [stun_txt, hypo_txt]
 
 	if _interact_panel != null:
-		if nearby_interactable != null and is_instance_valid(nearby_interactable) and not dialogue_open:
+		var on_ladder := player is PlayerController and (player as PlayerController).ladder_count > 0
+		if on_ladder and not dialogue_open:
+			_interact_panel.visible = true
+			_interact_label.text = "[SPACE] CLIMB UP  ·  [C] CLIMB DOWN"
+		elif nearby_interactable != null and is_instance_valid(nearby_interactable) and not dialogue_open:
 			_interact_panel.visible = true
 			_interact_label.text = "[E] %s" % nearby_interactable.get_prompt()
 		else:
@@ -1173,8 +1277,9 @@ func _update_hud(delta: float) -> void:
 				_target_bracket.visible = true
 				_target_bracket.position = sp + Vector2(22, -36)
 				var tag := "STUNNED" if locked_target.state == AwayActorRef.State.STUNNED else ("AIMING %.0f%%" % (locked_target.fire_charge * 100.0))
+				var cov_tag := " [COVER]" if locked_target.in_cover else ""
 				var dist_m := _player_local_pos().distance_to(locked_target.position)
-				_target_name_lbl.text = "%s (%.1fm)" % [locked_target.display_name, dist_m]
+				_target_name_lbl.text = "%s (%.1fm)%s" % [locked_target.display_name, dist_m, cov_tag]
 				_target_stats_lbl.text = "SHD %.0f/%.0f · HP %.0f/%.0f · %s" % [
 					locked_target.shield, locked_target.max_shield,
 					locked_target.hp, locked_target.max_hp, tag

@@ -492,6 +492,18 @@ static func to_hull(data: Dictionary, plan: Dictionary) -> Dictionary:
 					stock[key] = ShipModules.optional_id("scoop", size, "E")
 				"probes", "scanner":
 					stock[key] = ShipModules.optional_id(kind, mini(size, 3), "E")
+	# Ensure a .ship hull's stock E-grade reactor can power its own stock loadout.
+	var stock_draw := 0.0
+	for kind: String in ShipModules.CORE_KINDS:
+		var g := "C" if kind == "fuel_tank" else "E"
+		stock_draw += float(ShipModules.get_module(ShipModules.core_id(kind, int(core[kind]), g)).get("power", 0.0))
+	for k: String in stock.keys():
+		stock_draw += float(ShipModules.get_module(String(stock[k])).get("power", 0.0))
+	while int(core["power_plant"]) < 6:
+		var pp := ShipModules.get_module(ShipModules.core_id("power_plant", int(core["power_plant"]), "E"))
+		if float((pp.get("stats", {}) as Dictionary).get("output", 0.0)) + 0.0001 >= stock_draw:
+			break
+		core["power_plant"] = int(core["power_plant"]) + 1
 	var occupied := int(plan["occupied"])
 	return {
 		"id": String(meta["id"]),

@@ -19,6 +19,7 @@ var _core: AudioStreamPlayer
 var _rumble: AudioStreamPlayer
 var _whine: AudioStreamPlayer
 var _warp: AudioStreamPlayer
+var _waltz: AudioStreamPlayer
 var _charge: AudioStreamPlayer = null
 
 var _started := false
@@ -47,15 +48,16 @@ func _ready() -> void:
 	_rumble = _loop("engine_rumble")
 	_whine = _loop("engine_whine")
 	_warp = _loop("warp_bed")
+	_waltz = _loop("voices_of_spring", "UI")
 	_sfx.warm(["laser_0", "laser_1", "laser_2", "laser_3", "sc_charge", "sc_engage", "sc_drop",
-		"boost", "clamp", "release", "blip", "blip_down", "select"])
+		"boost", "clamp", "release", "blip", "blip_down", "select", "radio_squelch", "pad_hydraulic", "elevator_chime"])
 
 
-func _loop(sound: String) -> AudioStreamPlayer:
+func _loop(sound: String, bus_name: String = "Ship") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = "Loop_" + sound
 	p.stream = _sfx.stream(sound)
-	p.bus = "Ship"
+	p.bus = bus_name
 	p.volume_db = -80.0
 	add_child(p)
 	p.play()
@@ -89,31 +91,38 @@ func _process(delta: float) -> void:
 		thrust_target = 0.0  # the warp bed carries the sound in supercruise
 	_thrust = lerpf(_thrust, thrust_target, 1.0 - exp(-delta * 4.0))
 
+	var away_muted := not ship.visible
 	var speed_n := clampf(speed / 1200.0, 0.0, 2.0)
 	var spool := ship.supercruise_spool
 	var boost := 1.0 if ship.boost_active else 0.0
 
-	# Engine core: quiet idle on the pad, pitch climbs with speed and thrust.
-	var core_db := -24.0 if ship.docked else lerpf(-15.0, -8.0, _thrust)
+	# Engine core: silent when away from ship (Hangar/Site/Away), quiet idle on pad, pitch climbs with speed and thrust.
+	var core_db := -80.0 if away_muted else (-24.0 if ship.docked else lerpf(-15.0, -8.0, _thrust))
 	var core_pitch := 0.85 + 0.3 * minf(speed_n, 1.5) + 0.08 * _thrust + 0.25 * spool
 	_core.volume_db = lerpf(_core.volume_db, core_db, k)
 	_core.pitch_scale = lerpf(_core.pitch_scale, core_pitch, k)
 
-	var rumble_amp := 0.0 if ship.docked else 0.12 + 0.88 * _thrust
+	var rumble_amp := 0.0 if (away_muted or ship.docked) else 0.12 + 0.88 * _thrust
 	_rumble.volume_db = lerpf(_rumble.volume_db, linear_to_db(maxf(rumble_amp, 0.0001)) - 7.0, k)
 	_rumble.pitch_scale = lerpf(_rumble.pitch_scale, 0.8 + 0.4 * _thrust + 0.2 * boost, k)
 
-	var whine_amp := 0.0 if ship.docked else 0.04 + 0.4 * minf(speed_n, 1.0) + 0.5 * boost
+	var whine_amp := 0.0 if (away_muted or ship.docked) else 0.04 + 0.4 * minf(speed_n, 1.0) + 0.5 * boost
 	if sc:
 		whine_amp *= 1.0 - spool
 	_whine.volume_db = lerpf(_whine.volume_db, linear_to_db(maxf(whine_amp, 0.0001)) - 15.0, k)
 	_whine.pitch_scale = lerpf(_whine.pitch_scale, 0.85 + 0.3 * minf(speed_n, 1.0) + 0.18 * boost, k)
 
 	# Supercruise bed: in with the spool, pitch with speed on a log scale (it spans many decades).
-	var warp_amp := pow(spool, 1.5) if sc else 0.0
+	var warp_amp := (pow(spool, 1.5) if sc else 0.0) if not away_muted else 0.0
 	var sc_speed_n := clampf(log(maxf(speed, 320.0) / 320.0) / log(10.0) / 5.0, 0.0, 1.0)
 	_warp.volume_db = lerpf(_warp.volume_db, linear_to_db(maxf(warp_amp, 0.0001)) - 5.0, k)
 	_warp.pitch_scale = lerpf(_warp.pitch_scale, 0.8 + 0.5 * sc_speed_n, k)
+
+	# Auto-dock waltz ("Voices of Spring"): fades in cleanly during APPROACH_DOCK, just like classic Elite.
+	if _waltz != null:
+		var docking_music := not away_muted and ship.autopilot == HeroShip.AutopilotMode.APPROACH_DOCK and not ship.docked
+		var waltz_db := -11.0 if docking_music else -80.0
+		_waltz.volume_db = lerpf(_waltz.volume_db, waltz_db, 1.0 - exp(-delta * 2.5))
 
 	# Walking about inside: hear the drive through the hull.
 	_muffle = lerpf(_muffle, 0.0 if ship.pilot_active else 1.0, 1.0 - exp(-delta * 3.0))

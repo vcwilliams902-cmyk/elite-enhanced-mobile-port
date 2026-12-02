@@ -706,6 +706,7 @@ func buy_ship(hull_id: String) -> String:
 	if p != "":
 		return p
 	credits -= buy_ship_cost(hull_id)
+	add_owned_hull(hull_id)
 	set_loadout(ShipLoadout.stock(hull_id))
 	hull_hp = hull_max
 	shield_hp = shield_max
@@ -931,6 +932,20 @@ func add_owned_hull(hull_id: String) -> void:
 	if hull_id == "" or owned_hulls.has(hull_id):
 		return
 	owned_hulls.append(hull_id)
+
+
+## Award a hull via legal salvage / quest handover and switch the commander's active loadout to it.
+func claim_salvage_hull(hull_id: String) -> bool:
+	if hull_id == "" or not ShipHulls.has(hull_id):
+		return false
+	add_owned_hull(hull_id)
+	set_loadout(ShipLoadout.stock(hull_id))
+	hull_hp = hull_max
+	shield_hp = shield_max
+	fuel_pct = 100
+	if has_method("restock_ammo"):
+		call("restock_ammo")
+	return true
 
 
 func recruit_crew_member(member: Dictionary) -> bool:

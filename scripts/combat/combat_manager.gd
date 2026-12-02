@@ -135,9 +135,9 @@ func sync_turret_mounts(force: bool = false) -> void:
 		turrets.append(t)
 
 
-## True while the pilot can fight: in the flight scene and not on the pad.
+## True while the pilot can fight: in the flight scene, pilot has helm control, and not on the pad.
 func _active() -> bool:
-	return host != null and ship != null and not ship.docked and int(host.get("_zone_kind")) == int(host.Zone.FLIGHT)
+	return host != null and ship != null and ship.pilot_active and not ship.docked and int(host.get("_zone_kind")) == int(host.Zone.FLIGHT)
 
 
 func _ship_sol() -> Vec3D:

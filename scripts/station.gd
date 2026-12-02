@@ -166,6 +166,42 @@ func show_parked_ship() -> void:
 		parked_ship.process_mode = Node.PROCESS_MODE_INHERIT
 
 
+## Swap the parked walkable ship on the Starport Plaza pad when the player switches hulls (e.g., Linnet -> Beowulf).
+func sync_parked_ship_hull(hull_id: String) -> void:
+	if parked_ship == null or not is_instance_valid(parked_ship) or parked_ship.name != "ParkedStarterShip":
+		return
+	var target := hull_id if hull_id != "" else ShipHulls.STARTER
+	if String(parked_ship.get_meta("hull_id", "")) == target:
+		return
+	var parent_node := parked_ship.get_parent() as Node3D
+	if parent_node == null:
+		return
+	var saved_xf := parked_ship.transform
+	var new_ship := StarportPlazaHub.build_parked_ship_for_hull(target, 0.85)
+	if new_ship == null:
+		return
+	new_ship.name = "ParkedStarterShip"
+	new_ship.transform = saved_xf
+	parent_node.remove_child(parked_ship)
+	parked_ship.queue_free()
+	parent_node.add_child(new_ship)
+	parked_ship = new_ship
+	if _parked_ship_hidden:
+		hide_parked_ship()
+	if not _walk_collision_enabled:
+		set_walk_collision(false)
+	# Update the ship_helm interactable to match the new hull's bridge seat.
+	if parked_ship.has_meta("helm_pos"):
+		var ship_to_hull := parked_ship.transform
+		if parent_node != hull_pivot:
+			ship_to_hull = parent_node.transform * ship_to_hull
+		var helm_local: Vector3 = parked_ship.get_meta("helm_pos")
+		for st: Dictionary in promenade_stations:
+			if String(st.get("id", "")) == "ship_helm":
+				st["local_pos"] = ship_to_hull * helm_local
+				break
+
+
 ## Open the fore end cap so ships can see and fly through to the funnel and the mail slot.
 func open_fore_cap() -> void:
 	_fore_cap_open = true

@@ -7,7 +7,9 @@ extends RefCounted
 const PLAZA_GLB := "res://assets/models/starport_plaza.glb"
 const PLAZA_META := "res://data/deckplans/starport_plaza_meta.json"
 const SHIP_GLB := "res://assets/models/starter_ship.glb"
-const STARTER_SHIP_FILE := "res://ships/beowulf.ship"
+const STARTER_SHIP_FILE := "res://ships/linnet.ship"
+## Optional test/capture override for the parked starter .ship path (empty uses STARTER_SHIP_FILE).
+static var starter_ship_override: String = ""
 const ShipHullMesherRef := preload("res://scripts/ship/ship_hull_mesher.gd")
 const SHIP_META := "res://data/deckplans/starter_ship_meta.json"
 const RING_GLB := "res://assets/models/ships/modular/drive_twin_swept.glb"
@@ -212,6 +214,33 @@ static func sync_cargo_crates(ship_root: Node3D, cargo_slots: Array) -> void:
 		holder.add_child(mi)
 
 
+## Build the parked walkable .ship for `hull_id` (uses `.ship` file hulls directly, or starter shuttle for default).
+static func build_parked_ship_for_hull(hull_id: String = "", pad_lift_y: float = 0.85) -> Node3D:
+	var hull_def: Dictionary = {}
+	if hull_id != "" and hull_id != ShipHulls.STARTER:
+		var h := ShipHulls.get_hull(hull_id)
+		if String(h.get("source", "")) == "file":
+			hull_def = h
+	if hull_def.is_empty():
+		var starter_file := starter_ship_override if starter_ship_override != "" else STARTER_SHIP_FILE
+		if FileAccess.file_exists(starter_file):
+			var ship_res := ShipFile.load_path(starter_file)
+			if (ship_res["errors"] as Array).is_empty():
+				hull_def = ship_res["hull"] as Dictionary
+	if hull_def.is_empty():
+		return null
+	var node: Node3D = ShipHullMesherRef.build_ship_node(hull_def, {
+		"fold_t": 1.0,
+		"include_interior": true,
+		"add_boarding_ramp": true,
+		"ramp_drop_m": pad_lift_y,
+		"lighting_mode": "normal",
+	})
+	if node != null:
+		node.set_meta("hull_id", hull_id if hull_id != "" else ShipHulls.STARTER)
+	return node
+
+
 static func build(
 	parent: Node3D,
 	station_name: String,
@@ -241,22 +270,17 @@ static func build(
 	# 2. Spawn station-themed trees on the 9 turf planter slots
 	_spawn_themed_trees(root, plaza_meta.get("tree_slots", []), style)
 
-	# 3. Park the unified Hero_Ship_v4 + 3-Room Starter Ship directly on the circular landing pad!
-	#    StarterShip is exported Y-up with -Z nose and +Z stern ramp. Rotating Y by +90 deg (-PI*0.5 or +PI*0.5)
-	#    points the nose West (-X) and aims the lowered stern Boarding Ramp straight East (+X) onto the promenade!
+	# 3. Park the player's active walkable .ship (Linnet starter shuttle, or earned Beowulf / custom .ship) on the pad!
+	#    Oriented with -Z nose West (-X) and +Z stern Boarding Ramp East (+X) onto the promenade.
 	var pad_info: Dictionary = plaza_meta.get("ship_pad", {})
 	var pad_pos := _vec3(pad_info.get("pos", [-24.5, 0.08, 1.5]))
-	var parked_ship: Node3D = null
+	var active_hull_id := ""
+	if parent != null and parent.is_inside_tree():
+		var gs := parent.get_node_or_null("/root/GameState")
+		if gs != null and gs.has_method("ship_loadout"):
+			active_hull_id = String((gs.call("ship_loadout") as Dictionary).get("hull", ""))
 	var pad_lift_y := 0.85
-	if FileAccess.file_exists(STARTER_SHIP_FILE):
-		var ship_res := ShipFile.load_path(STARTER_SHIP_FILE)
-		if (ship_res["errors"] as Array).is_empty():
-			parked_ship = ShipHullMesherRef.build_ship_node(ship_res["hull"], {
-				"fold_t": 1.0,
-				"include_interior": true,
-				"add_boarding_ramp": true,
-				"ramp_drop_m": pad_lift_y,
-			})
+	var parked_ship: Node3D = build_parked_ship_for_hull(active_hull_id, pad_lift_y)
 	if parked_ship != null:
 		parked_ship.name = "ParkedStarterShip"
 		parked_ship.position = pad_pos + Vector3(0.0, pad_lift_y, 0.0)
@@ -284,11 +308,11 @@ static func build(
 			"radius": float(s.get("radius", 4.5)),
 		})
 
-	# Add the Boarding Ramp prompt at the stern + Pilot Chair inside the Bridge of the parked Starter Ship.
+	# Add the Boarding Ramp prompt at the stern + Pilot Chair inside the Bridge of the parked ship.
 	if parked_ship != null:
 		var ship_to_hull := anchor_xform * parked_ship.transform
 		# No "board" prompt at the ramp foot: you walk up the stern ramp yourself (2026-11-30).
-		var pilot_local := _vec3(ship_meta.get("pilot_seat", {}).get("pos", [0.0, 1.05, -7.45]))
+		var pilot_local: Vector3 = parked_ship.get_meta("helm_pos", _vec3(ship_meta.get("pilot_seat", {}).get("pos", [0.0, 1.05, -7.45])))
 		stations.append({
 			"id": "ship_helm",
 			"label": "[E] Sit in the Pilot's Chair",

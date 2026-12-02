@@ -240,6 +240,7 @@ static func build_interior(hull: Dictionary, opts: Dictionary = {}) -> Node3D:
 	# Room props, hero dressing, lighting, and spawn metadata.
 	var walk_spawn := Vector3(0.0, 1.05, 0.0)
 	var helm_pos := Vector3(0.0, 1.05, -2.0)
+	var bridge_cam_pos := Vector3(0.0, 1.58, -1.6)
 	var board_spawn := Vector3(0.0, 1.05, 0.0)
 	var lights_added := 0
 
@@ -271,6 +272,8 @@ static func build_interior(hull: Dictionary, opts: Dictionary = {}) -> Node3D:
 			var az := float(to_z.call(float(aft_c.x)))
 			helm_pos = Vector3(fx, deck_y + 1.05, fz)
 			walk_spawn = Vector3(ax, deck_y + 1.05, az + 0.15)
+			var br_z := lerpf(az, fz, 0.50)
+			bridge_cam_pos = Vector3(fx, deck_y + 1.58, br_z + 0.30)
 			_add_bridge_hero_props(root, kit_parent, buckets, col_body, Vector3(fx, deck_y, fz), Vector3(ax, deck_y, az))
 		elif ch == "A" and lv == base_lv:
 			board_spawn = Vector3(rx, deck_y + 1.05, rz)
@@ -301,6 +304,7 @@ static func build_interior(hull: Dictionary, opts: Dictionary = {}) -> Node3D:
 
 	root.set_meta("walk_spawn", walk_spawn)
 	root.set_meta("helm_pos", helm_pos)
+	root.set_meta("bridge_cam_pos", bridge_cam_pos)
 	root.set_meta("board_spawn", board_spawn)
 	root.set_meta("interior_bounds", int_bounds)
 	root.set_meta("grid_meta", {
@@ -332,14 +336,14 @@ static func _create_buckets() -> Dictionary:
 static func _apply_room_light_mode(light: OmniLight3D, ch: String, lighting_mode: String) -> void:
 	var base_e := 1.65 if (ch == "B" or ch == "G") else (2.10 if ch == "C" else 1.25)
 	if lighting_mode == "emergency":
-		light.omni_range = 9.0
-		light.light_energy = base_e * 0.52
+		light.omni_range = 4.8
+		light.light_energy = base_e * 0.56
 		if ch == "B" or ch == "G" or ch == "Q" or ch == "M":
 			light.light_color = Color(1.0, 0.52, 0.24)
 		else:
 			light.light_color = Color(1.0, 0.34, 0.18)
 	else:
-		light.omni_range = 10.5
+		light.omni_range = 6.2
 		light.light_energy = base_e
 		if ch == "B":
 			light.light_color = Color(0.98, 0.88, 0.74)
@@ -410,36 +414,36 @@ static func _commit_buckets(buckets: Dictionary, lighting_mode: String = "normal
 static func _make_material(kind: String, lighting_mode: String = "normal") -> Material:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	match kind:
 		"deck":
 			m.albedo_texture = _load_tex(TEX_DECK)
-			m.roughness = 0.78
-			m.metallic = 0.18
+			m.roughness = 0.84
+			m.metallic = 0.14
 		"ind_deck":
 			m.albedo_texture = _load_tex(TEX_SBS_GRATING)
-			m.roughness = 0.66
-			m.metallic = 0.36
+			m.roughness = 0.80
+			m.metallic = 0.28
 		"wall_warm":
 			m.albedo_texture = _load_tex(TEX_SBS_PLASTER)
-			m.roughness = 0.74
-			m.metallic = 0.06
+			m.roughness = 0.86
+			m.metallic = 0.04
 		"wall_ind":
 			m.albedo_texture = _load_tex(TEX_SBS_METAL)
-			m.roughness = 0.56
-			m.metallic = 0.32
+			m.roughness = 0.82
+			m.metallic = 0.22
 		"rib_dark":
 			m.albedo_texture = _load_tex(TEX_SBS_STEEL_ALT)
-			m.roughness = 0.62
-			m.metallic = 0.28
+			m.roughness = 0.82
+			m.metallic = 0.22
 		"leather":
 			m.albedo_texture = _load_tex(TEX_SBS_CLOTH)
-			m.roughness = 0.84
+			m.roughness = 0.88
 			m.metallic = 0.02
 		"hazard":
 			m.albedo_texture = _load_tex(TEX_HAZARD)
-			m.roughness = 0.68
-			m.metallic = 0.15
+			m.roughness = 0.82
+			m.metallic = 0.12
 		"screen":
 			var stex := _load_tex(TEX_SCREEN)
 			m.albedo_texture = stex
@@ -634,7 +638,27 @@ static func _add_bridge_viewport_wall(kit_parent: Node3D, col_body: StaticBody3D
 	_add_box_collider(col_body, Transform3D(Basis.IDENTITY, edge_center + Vector3(0.0, 2.46, 0.0)), Vector3(cell_m, 0.44, thick))
 	var yaw := atan2(-in_dir.x, -in_dir.z)
 	var sc := Vector3(cell_m / 2.0, H_CEIL / 3.32, 0.72)
-	_spawn_kit(kit_parent, "wall_window_2m", edge_center + in_dir * 0.02, yaw, sc, false)
+	var win_node := _spawn_kit(kit_parent, "wall_window_2m", edge_center + in_dir * 0.02, yaw, sc, false)
+	if win_node != null:
+		# Replace milky glass panes with ultra-clear subtle viewport glazing so space reads deep black.
+		var clear_glass := StandardMaterial3D.new()
+		clear_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		clear_glass.albedo_color = Color(0.55, 0.85, 0.95, 0.05)
+		clear_glass.roughness = 0.08
+		clear_glass.metallic = 0.1
+		clear_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for mi in win_node.find_children("*", "MeshInstance3D", true, false):
+			var mesh_inst := mi as MeshInstance3D
+			if mesh_inst.mesh == null:
+				continue
+			for s in mesh_inst.mesh.get_surface_count():
+				var smat := mesh_inst.get_active_material(s)
+				var is_glass := mesh_inst.name.to_lower().contains("glass") or mesh_inst.name.to_lower().contains("window")
+				if not is_glass and smat is BaseMaterial3D:
+					var bm := smat as BaseMaterial3D
+					is_glass = bm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or bm.albedo_color.a < 0.95
+				if is_glass:
+					mesh_inst.set_surface_override_material(s, clear_glass)
 
 
 ## Builds an open airlock doorway vestibule + flush walkable boarding ramp out through the outer hull flank.

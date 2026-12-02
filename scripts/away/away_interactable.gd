@@ -60,15 +60,30 @@ func _build_barrier() -> void:
 	_barrier_col.disabled = not locked
 	body.add_child(_barrier_col)
 
+	# Floor & ceiling metallic emitter rails so the barrier reads as hardware, not a bare cube
+	var rail_mat := StandardMaterial3D.new()
+	rail_mat.albedo_color = Color(0.18, 0.21, 0.26)
+	rail_mat.roughness = 0.78
+	rail_mat.metallic = 0.35
+	for ry: float in [0.05, 2.42]:
+		var rail := MeshInstance3D.new()
+		var rm := BoxMesh.new()
+		rm.size = Vector3(1.38, 0.10, 0.22)
+		rail.mesh = rm
+		rail.position = Vector3(0.0, ry, 0.0)
+		rail.material_override = rail_mat
+		add_child(rail)
+
 	_barrier_mesh = MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(1.32, 2.45, 1.32)
+	bm.size = Vector3(1.32, 2.30, 0.10)
 	_barrier_mesh.mesh = bm
 	_barrier_mesh.position = Vector3(0.0, 1.24, 0.0)
 	var bmat := StandardMaterial3D.new()
 	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bmat.albedo_color = Color(0.95, 0.22, 0.16, 0.30)
+	bmat.albedo_color = Color(0.98, 0.22, 0.14, 0.42)
 	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_barrier_mesh.material_override = bmat
 	_barrier_mesh.visible = locked
@@ -106,10 +121,39 @@ func _build_terminal() -> void:
 	scr.position = Vector3(0.0, 1.06, 0.04)
 	scr.rotation_degrees.x = -34.0
 	_screen_mat = StandardMaterial3D.new()
-	_screen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_screen_mat.albedo_color = Color(0.24, 0.92, 0.90) if used else Color(1.0, 0.68, 0.22)
+	var stex := load("res://assets/models/interiors/v4_bridge_T_V4_Screen.png") as Texture2D
+	if stex != null:
+		_screen_mat.albedo_texture = stex
+		_screen_mat.emission_enabled = true
+		_screen_mat.emission_texture = stex
+		_screen_mat.emission = Color(0.24, 0.92, 0.90) if used else Color(1.0, 0.72, 0.26)
+		_screen_mat.emission_energy_multiplier = 1.25
+		_screen_mat.albedo_color = Color(0.75, 0.95, 0.95) if used else Color(1.0, 0.85, 0.60)
+	else:
+		_screen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_screen_mat.albedo_color = Color(0.24, 0.92, 0.90) if used else Color(1.0, 0.68, 0.22)
 	scr.material_override = _screen_mat
 	add_child(scr)
+
+	# Local beacon glow + crisp overhead signage so terminals read clearly in emergency lighting
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(0.0, 1.25, 0.15)
+	glow.light_color = Color(0.28, 0.90, 0.95) if used else Color(1.0, 0.72, 0.28)
+	glow.light_energy = 0.65
+	glow.omni_range = 3.2
+	glow.shadow_enabled = false
+	add_child(glow)
+
+	var lbl := Label3D.new()
+	lbl.text = display_name.to_upper()
+	lbl.position = Vector3(0.0, 1.56, 0.0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 22
+	lbl.pixel_size = 0.0045
+	lbl.modulate = Color(0.28, 0.92, 0.96) if used else Color(1.0, 0.80, 0.34)
+	lbl.outline_size = 4
+	lbl.outline_modulate = Color(0.04, 0.05, 0.07)
+	add_child(lbl)
 
 
 func _build_lift_pad() -> void:

@@ -13,7 +13,9 @@ signal notice(text: String)  # something the pilot should be told
 
 const BASE_CHASE_FOV := 68.0
 const BASE_COCKPIT_FOV := 74.0
-const STARTER_SHIP_FILE := "res://ships/beowulf.ship"
+const STARTER_SHIP_FILE := "res://ships/linnet.ship"
+## Optional test/capture override for the starter .ship path (empty uses STARTER_SHIP_FILE).
+static var starter_ship_override: String = ""
 
 
 static func _load_hull_mesher() -> Script:
@@ -153,8 +155,9 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 	var walkable_proc := false
 	var hull_def_for_interior: Dictionary = {}
 	var creator_id := String(hull.get("creator_id", ""))
-	if target_id == ShipHulls.STARTER and FileAccess.file_exists(STARTER_SHIP_FILE):
-		var ship_res := ShipFile.load_path(STARTER_SHIP_FILE)
+	var starter_file := starter_ship_override if starter_ship_override != "" else STARTER_SHIP_FILE
+	if target_id == ShipHulls.STARTER and FileAccess.file_exists(starter_file):
+		var ship_res := ShipFile.load_path(starter_file)
 		if (ship_res["errors"] as Array).is_empty():
 			var mesher := _load_hull_mesher()
 			if mesher != null:
@@ -182,6 +185,7 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 	ship_refs.clear()
 	_canopy_mat = null
 	_gear_node = null
+	cockpit_holo = null
 	ship_model = new_model
 	ship_visual_root.transform = Transform3D.IDENTITY
 
@@ -189,12 +193,26 @@ func sync_hull_model(hull_id: String, force: bool = false) -> bool:
 		is_starter_ship = true
 		ship_model.name = "StarterShipModel" if target_id == ShipHulls.STARTER else ("ProcShip_%s" % target_id)
 		ship_visual_root.add_child(ship_model)
+		ensure_interior_built()
 		var bounds: AABB = ship_model.get_meta("bounds", AABB())
 		var cockpit: Vector3 = ship_model.get_meta("cockpit_pos", Vector3(0.0, 4.6, -5.5))
-		cockpit_base_pos = Vector3(cockpit.x, bounds.end.y + 0.35, cockpit.z - 2.2)
+		if ship_model.has_meta("bridge_cam_pos"):
+			cockpit_base_pos = ship_model.get_meta("bridge_cam_pos") as Vector3
+		else:
+			cockpit_base_pos = Vector3(cockpit.x, cockpit.y, cockpit.z)
 		cockpit_cam.position = cockpit_base_pos
 		cockpit_cam.fov = 76.0
-		cockpit_cam.near = 0.12
+		cockpit_cam.near = 0.08
+		# Attach the 3D holographic radar, curved outside viewscreen, and flanking NAV/SHIP panels in the Bridge.
+		cockpit_holo = StarterCockpitHolo.new()
+		cockpit_holo.position = cockpit_base_pos - Vector3(0.0, 2.22, -7.15)
+		cockpit_holo.nose_cam_local = Vector3(
+			0.0,
+			(bounds.end.y + 0.45) - cockpit_holo.position.y,
+			(cockpit_base_pos.z - 0.55) - cockpit_holo.position.z
+		)
+		ship_model.add_child(cockpit_holo)
+		cockpit_holo.setup_viewscreen(self)
 		orbit_target = bounds.get_center()
 		orbit_dist = 52.0
 		orbit_dist_min = 20.0
@@ -231,8 +249,13 @@ func ensure_interior_built() -> void:
 	_interior_built = true
 	var interior := ShipInteriorMesher.build_interior(_active_hull_def, {"fold_t": 1.0, "skip_turret_domes": true, "include_interior": true})
 	if interior != null:
+		# Disable interior physics bodies on the flown HeroShip so only the visual bridge renders in cockpit view.
+		for co in interior.find_children("*", "CollisionObject3D", true, false):
+			var cobj := co as CollisionObject3D
+			cobj.collision_layer = 0
+			cobj.collision_mask = 0
 		ship_model.add_child(interior)
-		for meta_key: String in ["walk_spawn", "helm_pos", "board_spawn", "interior_bounds"]:
+		for meta_key: String in ["walk_spawn", "helm_pos", "bridge_cam_pos", "board_spawn", "interior_bounds"]:
 			if interior.has_meta(meta_key):
 				ship_model.set_meta(meta_key, interior.get_meta(meta_key))
 
@@ -1219,6 +1242,7 @@ func camera_lag_roll() -> float:
 
 
 func update_cameras() -> void:
+	_sync_bridge_shell_visibility()
 	if not pilot_active:
 		return
 	if chase_cam != null and cockpit_cam != null:
@@ -1228,6 +1252,28 @@ func update_cameras() -> void:
 		else:
 			eyes.current = false
 		chase_cam.current = not use_cockpit_cam
+
+
+## In cockpit view on walkable .ship hulls, show the real Bridge interior + CockpitHolo while keeping
+## the exterior bow/fuselage visible outside (only hiding the canopy cap right over the bridge window);
+## in chase view, show the full outer hull and hide the interior.
+func _sync_bridge_shell_visibility() -> void:
+	if not is_starter_ship or ship_model == null or not is_instance_valid(ship_model):
+		return
+	var interior := ship_model.get_node_or_null("ShipInterior") as Node3D
+	if interior == null:
+		return
+	var show_bridge := use_cockpit_cam
+	interior.visible = show_bridge
+	for ch in ship_model.get_children():
+		if ch == interior or ch == cockpit_holo:
+			continue
+		if ch is Node3D:
+			var n := String(ch.name)
+			if n == "BridgeCanopyFrame" or n == "SuperstructureWindows":
+				(ch as Node3D).visible = not show_bridge
+			else:
+				(ch as Node3D).visible = true
 
 
 func get_max_gear_speed() -> float:

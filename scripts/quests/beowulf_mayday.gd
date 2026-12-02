@@ -16,7 +16,7 @@ const STAGE_COMPLETED := "COMPLETED"
 
 const BEACON_OFFSET_M := Vector3(16000.0, 4200.0, -48000.0)
 const ENCOUNTER_SPAWN_RANGE_M := 8500.0
-const BOARDING_RANGE_M := 220.0
+const BOARDING_RANGE_M := 280.0
 const BEACON_STOP_M := 1400.0
 
 
@@ -74,9 +74,9 @@ static func boarding_manifest() -> Dictionary:
 		"name": "Port Airlock Hatch",
 		"prompt_text": "RETURN TO SHIP (UNDOCK AIRLOCK)",
 		"deck": 0,
-		"x": 13,
+		"x": 14,
 		"y": 2,
-		"radius": 2.2,
+		"radius": 1.7,
 	})
 	m["interactables"] = items
 	return m

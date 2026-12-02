@@ -36,10 +36,11 @@ Prove the core *ROGUE-FP* boarding feel inside Cargo Hold (`C`) of [beowulf.ship
 - Added `"observe_and_ghost"` standoff behavior (`ghosted_out`) to [saucer.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/combat/saucer.gd) and exact Sol-frame spawning (`spawn_saucer_at_sol`, `despawn_saucer`) to [combat_manager.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/combat/combat_manager.gd).
 - Built reusable [away_zone.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/away/away_zone.gd) (`Zone.AWAY` at `AWAY_ZONE_OFFSET` with `frame_node` local-space math + `ROOM_BODY_BIT` isolation) and wired distress hail → beacon waypoint → adrift `beowulf.ship` + saucer standoff → `[E] DOCK & BOARD` → airlock return in [space_playground.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/space_playground.gd).
 
-### Step 4 — Starter Shuttle → Salvage Handover *(Next)*
-- Start new commanders in the cramped starter shuttle (`linnet.ship`), preserving test/capture overrides.
-- Wire the Bridge rescue dialogue to award `beowulf` as legal salvage and recruit the Captain into Slot #2, returning to `Zone.FLIGHT` in the warm-lit Beowulf.
-- Run full end-to-end manual and headless Godot verification.
+### Step 4 — Starter Shuttle → Salvage Handover *(Complete)*
+- Switched default starter shuttle in [hero_ship.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/hero_ship.gd) and [starport_plaza_hub.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/starport_plaza_hub.gd) to `linnet.ship` with `starter_ship_override` preserved for test/capture scripts, and added `sync_parked_ship_hull()` in [station.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/station.gd).
+- Added `GameState.claim_salvage_hull()` in [game_state.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/game_state.gd) and wired `_perform_return_from_away()` in [space_playground.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/space_playground.gd) to switch the active loadout, `HeroShip` exterior, and station parked ship to the warm-lit `beowulf`, recruit Capt. Sato, and clear the wreck and distress beacon waypoint.
+- Fixed `ShipFile.to_hull()` in [ship_file.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/scripts/ship/ship_file.gd) so `.ship` hulls (including `beowulf`) size their stock reactor to power their stock loadout and jump drive.
+- Added [beowulf_slice_test.gd](file:///home/vivianc/Documents/Projects/Elite%20Enhanced%20Mobile%20Port/tests/beowulf_slice_test.gd) and verified end-to-end plus regression tests in headless Godot.
 
 ### Step 5 — Post-Slice Generalization
 - First `.site` planetary outpost + 3-second ship/shuttle descent cut (`hull.style` vs. `V` shuttle bay rule) + 2-silhouette generic trim-sheet kit (`Sci-Fi Canted` + `Contemporary Orthogonal`).

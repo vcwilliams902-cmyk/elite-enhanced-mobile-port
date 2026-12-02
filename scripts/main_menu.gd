@@ -8,6 +8,7 @@ const GAME_SCENE := "res://scenes/SpacePlayground.tscn"
 
 var _pages: Dictionary = {}     # page name -> VBoxContainer
 var _page := ""
+var _name_input: LineEdit = null
 var _stars: PackedVector3Array = PackedVector3Array()   # x, y, brightness
 
 
@@ -97,11 +98,7 @@ func _show_page(page: String) -> void:
 			cont.pressed.connect(_start_from_slot.bind(0))
 			if bool(last["exists"]):
 				_caption(box, "Last dock: %s" % _slot_text(last))
-			_button(box, "NEW GAME", SpaceUI.COL_AMBER).pressed.connect(func() -> void:
-				if SaveGame.slot_exists(0):
-					_show_page("new")
-				else:
-					_start_new())
+			_button(box, "NEW GAME", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("new"))
 			_button(box, "LOAD COMMANDER", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("load"))
 			_button(box, "QUIT", SpaceUI.COL_SILVER).pressed.connect(func() -> void: get_tree().quit())
 		"load":
@@ -114,9 +111,30 @@ func _show_page(page: String) -> void:
 				b.pressed.connect(_start_from_slot.bind(slot))
 			_button(box, "BACK", SpaceUI.COL_SILVER).pressed.connect(_show_page.bind("root"))
 		"new":
-			_caption(box, "START A NEW COMMANDER?")
-			_caption(box, "Your commander slots are kept. Continue will open the new game from its first dock.")
-			_button(box, "START NEW COMMANDER", SpaceUI.COL_AMBER, true).pressed.connect(_start_new)
+			_caption(box, "NEW COMMANDER COMMISSION")
+			_caption(box, "CALLSIGN / SURNAME (ENSIGN):")
+			_name_input = LineEdit.new()
+			_name_input.text = "Vance"
+			_name_input.placeholder_text = "Enter commander name..."
+			_name_input.max_length = 22
+			_name_input.custom_minimum_size = Vector2(0, 44)
+			_name_input.add_theme_font_override("font", SpaceUI.font_header())
+			_name_input.add_theme_font_size_override("font_size", 18)
+			_name_input.add_theme_color_override("font_color", SpaceUI.COL_AMBER_HI)
+			var nsb := StyleBoxFlat.new()
+			nsb.bg_color = SpaceUI.COL_BG_HUD
+			nsb.border_color = SpaceUI.COL_AMBER
+			nsb.set_border_width_all(2)
+			nsb.content_margin_left = 12
+			nsb.content_margin_right = 12
+			_name_input.add_theme_stylebox_override("normal", nsb)
+			_name_input.add_theme_stylebox_override("focus", nsb)
+			_name_input.text_submitted.connect(func(t: String) -> void: _start_new(t))
+			box.add_child(_name_input)
+			if SaveGame.slot_exists(0):
+				_caption(box, "Your commander slots are kept. Continue updates on your next dock.")
+			_button(box, "LAUNCH INTO SOL", SpaceUI.COL_AMBER, true).pressed.connect(func() -> void:
+				_start_new(_name_input.text if _name_input != null else "Vance"))
 			_button(box, "BACK", SpaceUI.COL_SILVER).pressed.connect(_show_page.bind("root"))
 	_focus_first.call_deferred(box)
 
@@ -150,6 +168,10 @@ func _caption(box: VBoxContainer, text: String) -> void:
 
 func _focus_first(box: VBoxContainer) -> void:
 	for c in box.get_children():
+		if c is LineEdit:
+			(c as LineEdit).grab_focus()
+			(c as LineEdit).select_all()
+			return
 		if c is Button and not (c as Button).disabled:
 			(c as Button).grab_focus()
 			return
@@ -163,9 +185,11 @@ func _start_from_slot(slot: int) -> void:
 	SceneFade.change_scene(get_tree(), GAME_SCENE)
 
 
-func _start_new() -> void:
+func _start_new(commander_name: String = "Vance") -> void:
 	GameState.reset_new_game()
-	GameState.spawn_docked_in_hangar = true  # a new commander starts docked at Pacifica, like Elite at Lave
+	var cleaned := commander_name.strip_edges()
+	GameState.commander_name = cleaned if cleaned != "" else "Vance"
+	GameState.spawn_docked_in_hangar = false  # start in open orbital flight outside Pacifica Station
 	SceneFade.change_scene(get_tree(), GAME_SCENE)
 
 

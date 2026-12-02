@@ -212,6 +212,101 @@ func find_path(from_cell: Vector3i, to_cell: Vector3i, occupied: Dictionary = {}
 	return rev
 
 
+## Score how good `cell` is as tactical cover against `threat_cell` (cargo crates, doorway corners, bulkheads).
+func cover_score(cell: Vector3i, threat_cell: Vector3i) -> float:
+	if cell.z != threat_cell.z or not _walk_graph.has(cell):
+		return 0.0
+	var to_threat := Vector2(float(threat_cell.x - cell.x), float(threat_cell.y - cell.y))
+	var threat_len := to_threat.length()
+	if threat_len < 0.01:
+		return 0.0
+	var threat_dir := to_threat / threat_len
+
+	var neighbors: Array = _walk_graph.get(cell, [])
+	var linked_set := {}
+	for n: Vector3i in neighbors:
+		linked_set[n] = true
+
+	var score := 0.0
+	var has_side_wall := false
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var nb := Vector3i(cell.x + d.x, cell.y + d.y, cell.z)
+		var align := Vector2(float(d.x), float(d.y)).dot(threat_dir)
+		if blocked_cells.has(nb):
+			# Waist-high cargo crate / prop cover (lets actor fire over/around it)
+			score += 3.0 if align > 0.25 else 1.5
+		elif not linked_set.has(nb):
+			# Solid bulkhead: directly in front blocks LOS (penalize), beside us is a peek corner
+			if align > 0.65:
+				score -= 2.5
+			elif absf(align) <= 0.65:
+				has_side_wall = true
+				score += 0.9
+
+	# Doorway jamb / corner bonus: standing at or next to a door with a side wall to peek around
+	if has_side_wall:
+		var near_door := _door_links.has(cell)
+		if not near_door:
+			for n: Vector3i in neighbors:
+				if _door_links.has(n):
+					near_door = true
+					break
+		if near_door:
+			score += 2.2
+	return maxf(0.0, score)
+
+
+## Bounded same-deck BFS from `from_cell` to pick a nearby crate/doorway cover cell facing `threat_cell`.
+func find_cover_cell(
+	from_cell: Vector3i,
+	threat_cell: Vector3i,
+	preferred_range_m: float,
+	occupied: Dictionary = {},
+	max_steps: int = 4
+) -> Vector3i:
+	if from_cell.z != threat_cell.z or not _walk_graph.has(from_cell):
+		return from_cell
+
+	var queue: Array[Vector3i] = [from_cell]
+	var dist_map := {from_cell: 0}
+	var head := 0
+	var threat_pos := cell3_to_local(threat_cell, 0.0)
+
+	var best_cell := from_cell
+	var best_val := -9999.0
+
+	while head < queue.size():
+		var cur := queue[head]
+		head += 1
+		var steps := int(dist_map[cur])
+
+		if cur != threat_cell and (cur == from_cell or not occupied.has(cur)):
+			var cov := cover_score(cur, threat_cell)
+			if cov > 0.0 or cur == from_cell:
+				var d_m := cell3_to_local(cur, 0.0).distance_to(threat_pos)
+				var range_pen := absf(d_m - preferred_range_m) * 0.35
+				if d_m < 2.6:
+					range_pen += (2.6 - d_m) * 1.4
+				elif d_m > preferred_range_m + 5.0:
+					range_pen += (d_m - (preferred_range_m + 5.0)) * 0.8
+				var val := cov - range_pen - float(steps) * 0.45
+				if val > best_val:
+					best_val = val
+					best_cell = cur
+
+		if steps >= max_steps:
+			continue
+		for nxt: Vector3i in _walk_graph.get(cur, []):
+			if nxt.z != from_cell.z or dist_map.has(nxt):
+				continue
+			if nxt == threat_cell or occupied.has(nxt):
+				continue
+			dist_map[nxt] = steps + 1
+			queue.append(nxt)
+
+	return best_cell
+
+
 func spawn_sandbox_manifest(parent: Node3D, manifest: Dictionary, use_avatar: bool = true) -> Dictionary:
 	var ps_cfg: Dictionary = manifest.get("player_spawn", {"deck": 0, "x": 13, "y": 2, "yaw": -PI * 0.5})
 	var p_deck := int(ps_cfg.get("deck", 0))

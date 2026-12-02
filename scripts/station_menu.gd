@@ -37,9 +37,20 @@ func _ready() -> void:
 	visible = false
 
 
-func open() -> void:
+func open(initial_tab: String = "") -> void:
 	OutfitterUI.reset()
 	ShipyardUI.reset()
+	if initial_tab != "":
+		var mapped := initial_tab
+		match initial_tab:
+			"goods": mapped = "market"
+			"bar": mapped = "contracts"
+			"parts": mapped = "outfitter"
+			"repair": mapped = "services"
+			"recruit": mapped = "pilot"
+		var idx := TAB_IDS.find(mapped)
+		if idx >= 0:
+			_tab_idx = idx
 	is_open = true
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

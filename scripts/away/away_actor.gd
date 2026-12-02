@@ -23,6 +23,7 @@ enum State { IDLE, ALERT, ENGAGE, STUNNED, DOWNED }
 var state: State = State.IDLE
 var stun_turns: float = 0.0
 var fire_charge: float = 0.0
+var in_cover: bool = false
 
 var _visual_root: Node3D
 var _avatar: StudioAvatar = null
@@ -229,6 +230,8 @@ func _process(delta: float) -> void:
 		_avatar.play(_cur_anim)
 	var breath := 1.0 + sin(_breath_clock * 2.4 + float(avatar_seed)) * 0.014
 	_visual_root.scale = Vector3(1.0 + _hit_flash * 0.08, breath, 1.0 + _hit_flash * 0.08)
+	var crouch_y := -0.09 if (in_cover and state == State.ENGAGE and _move_t >= 0.99) else 0.0
+	_visual_root.position.y = lerpf(_visual_root.position.y, crouch_y, clampf(delta * 8.0, 0.0, 1.0))
 	_visual_root.rotation.x = -_stagger * 0.18
 	if _stun_ring != null:
 		_stun_ring.visible = (state == State.STUNNED)
@@ -297,15 +300,27 @@ func advance_action_time(
 		position = _move_from.lerp(_move_to, _move_t)
 
 	if state == State.ENGAGE:
-		if _move_t >= 1.0 and (not has_los or dist > preferred_range_m + 1.5) and spawner != null:
-			var path: Array = spawner.find_path(grid_cell, player_cell, occupied)
-			if not path.is_empty():
-				var nxt: Vector3i = path[0]
-				if nxt != player_cell:
-					grid_cell = nxt
-					_move_from = position
-					_move_to = spawner.cell3_to_local(nxt, 0.0)
-					_move_t = 0.0
+		var cur_cov: float = float(spawner.cover_score(grid_cell, player_cell)) if (spawner != null and spawner.has_method("cover_score")) else 0.0
+		in_cover = has_los and cur_cov >= 1.2
+		if _move_t >= 1.0 and spawner != null:
+			var goal_cell := player_cell
+			var wants_move := (not has_los) or (dist > preferred_range_m + 1.5)
+			if has_los and spawner.has_method("find_cover_cell"):
+				if not in_cover or dist < 2.6 or dist > preferred_range_m + 1.8:
+					var cover_cell: Vector3i = spawner.find_cover_cell(grid_cell, player_cell, preferred_range_m, occupied, 4)
+					if cover_cell != grid_cell and float(spawner.cover_score(cover_cell, player_cell)) > cur_cov + 0.35:
+						goal_cell = cover_cell
+						wants_move = true
+			if wants_move:
+				var path: Array = spawner.find_path(grid_cell, goal_cell, occupied)
+				if not path.is_empty():
+					var nxt: Vector3i = path[0]
+					if nxt != player_cell:
+						grid_cell = nxt
+						_move_from = position
+						_move_to = spawner.cell3_to_local(nxt, 0.0)
+						_move_t = 0.0
+						in_cover = false
 
 		if has_los and dist <= fire_range_m:
 			fire_charge += action_dt * 0.72

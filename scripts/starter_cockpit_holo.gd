@@ -33,6 +33,7 @@ var nose_camera: Camera3D
 var reticle: SpaceUI.FlightReticleOverlay
 var power := 0.0
 var want_on := false
+var nose_cam_local: Vector3 = NOSE_CAM_POS
 
 var _ship: HeroShip = null
 var _view_vp: SubViewport
@@ -62,7 +63,7 @@ func _ready() -> void:
 	nose_camera.name = "NoseCamera"
 	nose_camera.near = 0.3
 	nose_camera.far = _ship.cockpit_cam.far if (_ship != null and _ship.cockpit_cam != null) else 800000.0
-	nose_camera.cull_mask = ShipWindows.ALL_LAYERS & ~(ShipWindows.ROOM_LAYER | ShipWindows.OWN_HULL_LAYER)
+	nose_camera.cull_mask = ShipWindows.ALL_LAYERS & ~ShipWindows.ROOM_LAYER
 	_view_vp.add_child(nose_camera)
 	nose_camera.current = true
 
@@ -163,7 +164,7 @@ func _sync_nose_view() -> void:
 			reticle.scale = Vector2(k, k)
 			reticle.position = Vector2.ZERO
 			reticle.size = Vector2(want) / k
-	nose_camera.global_transform = global_transform * Transform3D(Basis.IDENTITY, NOSE_CAM_POS)
+	nose_camera.global_transform = global_transform * Transform3D(Basis.IDENTITY, nose_cam_local)
 	var fov_boost := (_ship.cockpit_cam.fov - HeroShip.BASE_COCKPIT_FOV) if (_ship != null and _ship.cockpit_cam != null) else 0.0
 	nose_camera.fov = SCREEN_FOV + fov_boost
 

@@ -19,6 +19,7 @@ const NAMES := [
 	"clamp", "release", "impact",
 	"blip", "blip_down", "select", "chime", "warn",
 	"honk", "probe", "cannon", "missile", "chaff", "scoop_tick", "scan_warn", "hail",
+	"voices_of_spring", "radio_squelch", "pad_hydraulic", "elevator_chime",
 ]
 
 
@@ -49,6 +50,10 @@ static func make(sound: String) -> AudioStreamWAV:
 		"scoop_tick": return _blip([1760.0, 2093.0], 0.03)
 		"scan_warn": return _blip([880.0, 659.2, 880.0], 0.07)
 		"hail": return _blip([784.0, 987.8, 1318.5], 0.08)
+		"voices_of_spring": return _voices_of_spring()
+		"radio_squelch": return _radio_squelch()
+		"pad_hydraulic": return _pad_hydraulic()
+		"elevator_chime": return _elevator_chime()
 	push_warning("SfxSynth: no recipe for '%s'" % sound)
 	return null
 
@@ -466,3 +471,158 @@ static func _wav(samples: PackedFloat32Array, rate: int, loop: bool = false) -> 
 		w.loop_begin = 0
 		w.loop_end = samples.size()
 	return w
+
+
+# --- Auto-Dock Waltz ("Voices of Spring" / Frühlingsstimmen, Op. 410) & Station SFX -----
+
+static func _midi_hz(m: int) -> float:
+	return 440.0 * pow(2.0, float(m - 69) / 12.0)
+
+
+## 16-bar 3/4 Viennese waltz synth inspired by Johann Strauss II's "Voices of Spring" (Bb major).
+## Seamless looping AudioStreamWAV rendered once at LOOP_RATE for Auto-Dock guidance.
+static func _voices_of_spring() -> AudioStreamWAV:
+	var beat_s := 0.345  # ~174 BPM 3/4 waltz pulse
+	var bars := 16
+	var total_beats := bars * 3
+	var total_s := float(total_beats) * beat_s
+	var n := int(roundf(total_s * float(LOOP_RATE)))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+
+	# Melody events: [start_beat, dur_beats, midi_note] (Bb major soaring waltz theme)
+	var melody := [
+		# Bars 1-2: rising Bb major triad arpeggio -> soaring F5
+		[0.0, 1.0, 70], [1.0, 1.0, 74], [2.0, 1.0, 77],
+		[3.0, 2.5, 82], [5.5, 0.5, 81],
+		# Bars 3-4: graceful chromatic turn around G5 -> F5 -> Eb5 -> D5
+		[6.0, 1.0, 79], [7.0, 1.0, 77], [8.0, 1.0, 75],
+		[9.0, 2.0, 74], [11.0, 1.0, 72],
+		# Bars 5-6: dominant F7 answer (C5 -> D5 -> C5 -> Bb4 -> A4)
+		[12.0, 1.0, 72], [13.0, 1.0, 74], [14.0, 1.0, 72],
+		[15.0, 2.0, 70], [17.0, 1.0, 69],
+		# Bars 7-8: joyful climb back to tonic Bb
+		[18.0, 1.0, 65], [19.0, 1.0, 69], [20.0, 1.0, 72],
+		[21.0, 2.0, 74], [23.0, 1.0, 77],
+		# Bars 9-10: sparkling Eb subdominant lift
+		[24.0, 1.5, 79], [25.5, 0.5, 81], [26.0, 1.0, 82],
+		[27.0, 2.0, 79], [29.0, 1.0, 75],
+		# Bars 11-12: radiant Bb return
+		[30.0, 1.0, 74], [31.0, 1.0, 77], [32.0, 1.0, 82],
+		[33.0, 2.0, 77], [35.0, 1.0, 74],
+		# Bars 13-14: sweeping F7 cadence
+		[36.0, 1.0, 75], [37.0, 1.0, 74], [38.0, 1.0, 72],
+		[39.0, 2.0, 69], [41.0, 1.0, 72],
+		# Bars 15-16: warm tonic resolution + pickup into Bar 1
+		[42.0, 3.0, 70],
+		[45.0, 2.0, 70], [47.0, 1.0, 65],
+	]
+
+	# Classic waltz oom-pah-pah chords per bar: [bass_midi, chord_m1, chord_m2, chord_m3]
+	var chords := [
+		[46, 58, 62, 65], [46, 58, 62, 65], [41, 57, 60, 63], [41, 57, 60, 63],
+		[41, 57, 60, 63], [41, 57, 60, 63], [46, 58, 62, 65], [46, 58, 62, 65],
+		[51, 58, 63, 67], [51, 58, 63, 67], [46, 58, 62, 65], [46, 58, 62, 65],
+		[41, 57, 60, 63], [41, 57, 60, 63], [46, 58, 62, 65], [41, 57, 60, 63],
+	]
+
+	# Render warm string/music-box melody
+	for ev: Array in melody:
+		var t0 := float(ev[0]) * beat_s
+		var dur := float(ev[1]) * beat_s
+		var hz := _midi_hz(int(ev[2]))
+		var i0 := clampi(int(t0 * LOOP_RATE), 0, n - 1)
+		var i1 := clampi(int((t0 + dur + 0.12) * LOOP_RATE), 0, n)
+		for i in range(i0, i1):
+			var lt := float(i - i0) / float(LOOP_RATE)
+			var env := minf(1.0, lt / 0.025) * exp(-maxf(0.0, lt - dur * 0.65) * 4.5)
+			if lt > dur:
+				env *= exp(-(lt - dur) * 14.0)
+			var vib := 1.0 + 0.004 * sin(TAU * 5.2 * lt)
+			var ph := TAU * hz * vib * lt
+			var sig := sin(ph) * 0.68 + sin(ph * 2.0) * 0.24 + sin(ph * 3.0) * 0.08
+			buf[i] += sig * env * 0.34
+
+	# Render oom-pah-pah accompaniment (beat 0 = cello bass, beats 1 & 2 = pizzicato/harp triad)
+	for b in bars:
+		var ch: Array = chords[b]
+		var bar_t := float(b * 3) * beat_s
+		# Beat 1: warm cello bass
+		var b0 := clampi(int(bar_t * LOOP_RATE), 0, n - 1)
+		var b1 := clampi(int((bar_t + beat_s * 1.1) * LOOP_RATE), 0, n)
+		var bhz := _midi_hz(int(ch[0]))
+		for i in range(b0, b1):
+			var lt := float(i - b0) / float(LOOP_RATE)
+			var env := minf(1.0, lt / 0.015) * exp(-lt * 4.2)
+			var ph := TAU * bhz * lt
+			buf[i] += (sin(ph) * 0.75 + sin(ph * 2.0) * 0.25) * env * 0.30
+		# Beats 2 & 3: light waltz chord pulses
+		for sub in [1, 2]:
+			var st := bar_t + float(sub) * beat_s
+			var s0 := clampi(int(st * LOOP_RATE), 0, n - 1)
+			var s1 := clampi(int((st + beat_s * 0.72) * LOOP_RATE), 0, n)
+			for i in range(s0, s1):
+				var lt := float(i - s0) / float(LOOP_RATE)
+				var env := minf(1.0, lt / 0.012) * exp(-lt * 9.0)
+				var chord_s := 0.0
+				for k in range(1, 4):
+					chord_s += sin(TAU * _midi_hz(int(ch[k])) * lt)
+				buf[i] += chord_s * env * 0.085
+
+	return _wav(_normalize(buf, 0.72), LOOP_RATE, true)
+
+
+## Crisp VHF / subspace radio squelch crackle + soft roger chirp.
+static func _radio_squelch() -> AudioStreamWAV:
+	var n := int(0.28 * SHOT_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4109
+	var st := [0.0, 0.0]
+	for i in n:
+		var t := float(i) / float(SHOT_RATE)
+		var nz := _svf_band(st, rng.randf_range(-1.0, 1.0), 2100.0, 0.35, SHOT_RATE)
+		var burst := exp(-t * 14.0) if t < 0.14 else exp(-(t - 0.14) * 24.0) * 0.55
+		var chirp := sin(TAU * 1860.0 * t) * exp(-absf(t - 0.18) * 55.0) * 0.45
+		buf[i] = nz * burst * 0.65 + chirp
+	return _wav(_fade_tail(_normalize(buf, 0.65), 0.03), SHOT_RATE)
+
+
+## Heavy hydraulic hangar pad descent hiss + mechanical deck-lock clunk.
+static func _pad_hydraulic() -> AudioStreamWAV:
+	var n := int(1.45 * SHOT_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7731
+	var st := [0.0, 0.0]
+	for i in n:
+		var t := float(i) / float(SHOT_RATE)
+		var sweep_hz := lerpf(980.0, 260.0, clampf(t / 1.15, 0.0, 1.0))
+		var hiss := _svf_band(st, rng.randf_range(-1.0, 1.0), sweep_hz, 0.45, SHOT_RATE)
+		var motor := sin(TAU * lerpf(88.0, 54.0, clampf(t / 1.2, 0.0, 1.0)) * t) * 0.45
+		var env := minf(1.0, t / 0.12) * (1.0 - smoothstep(1.05, 1.35, t))
+		var clunk := 0.0
+		if t >= 1.12:
+			var ct := t - 1.12
+			clunk = (sin(TAU * 62.0 * ct) * 0.8 + sin(TAU * 145.0 * ct) * 0.35) * exp(-ct * 16.0)
+		buf[i] = (hiss * 0.55 + motor) * env + clunk * 0.9
+	return _wav(_fade_tail(_normalize(buf, 0.80), 0.05), SHOT_RATE)
+
+
+## Warm starport two-tone elevator ding (E5 -> C#5).
+static func _elevator_chime() -> AudioStreamWAV:
+	var n := int(0.75 * SHOT_RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var notes := [[0.0, 659.25], [0.22, 554.37]]
+	for note: Array in notes:
+		var t0 := float(note[0])
+		var hz := float(note[1])
+		var i0 := int(t0 * SHOT_RATE)
+		for i in range(i0, n):
+			var lt := float(i - i0) / float(SHOT_RATE)
+			var env := minf(1.0, lt / 0.008) * exp(-lt * 5.8)
+			buf[i] += (sin(TAU * hz * lt) * 0.72 + sin(TAU * hz * 2.0 * lt) * 0.22 + sin(TAU * hz * 3.0 * lt) * 0.06) * env * 0.55
+	return _wav(_fade_tail(_normalize(buf, 0.72), 0.04), SHOT_RATE)
