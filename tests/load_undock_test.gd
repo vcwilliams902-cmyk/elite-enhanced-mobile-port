@@ -23,7 +23,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 
-	# --- Case 1: Classic-dock station (Centauri Gateway, Ring) loaded from save, launched from HangarZone
+	# --- Case 1: Classic-dock station (Centauri Gateway, Ring) loaded from save: outpost vista + station menu, launched from the menu
 	gs.reset_new_game()
 	gs.current_system = "Rigil Kentaurus"
 	gs.station_name = "Centauri Gateway"
@@ -35,23 +35,23 @@ func _run() -> void:
 	root.add_child(pg1)
 	await _wait(15)
 	var ship1 = pg1.ship
-	_check("classic load starts docked in hangar", ship1.docked and int(pg1.get("_zone_kind")) == _hangar(),
-		"docked=%s zone=%s" % [ship1.docked, str(pg1.get("_zone_kind"))])
+	_check("classic load starts docked in the outpost vista", ship1.docked and int(pg1.get("_zone_kind")) == 0 and _in_vista() and bool(pg1.call("station_menu_open")),
+		"docked=%s zone=%s view=%s" % [ship1.docked, str(pg1.get("_zone_kind")), str(gs.get("view_mode"))])
 	_check("classic load uses classic dock", bool(pg1.call("_uses_classic_dock")))
 
-	# Trigger launch via HangarZone signal (same as pressing L or E at helm/launch terminal)
-	pg1.call("_on_hangar_launch_requested")
+	# Launch from the station menu (same as the LAUNCH button / Y)
+	pg1.call("_launch_from_station_menu")
 	await _wait(90)  # allow SceneFade out (0.35s) + in (0.35s) + margin
 	var dist1: float = pg1.station_ext.to_station(ship1.global_position).length()
-	_check("classic load undocks after hangar launch", not ship1.docked and ship1.pilot_active and dist1 > 18000.0,
+	_check("classic load undocks after menu launch", not ship1.docked and ship1.pilot_active and dist1 > 18000.0 and not _in_vista(),
 		"docked=%s pilot=%s dist=%.0f zone=%s busy=%s" % [ship1.docked, ship1.pilot_active, dist1, str(pg1.get("_zone_kind")), str(pg1.get("_zone_busy"))])
 
-	# Dock back at the classic station and verify it enters HangarZone cleanly and can launch again
+	# Dock back at the classic station and verify it returns to the outpost vista and can launch again
 	ship1.toggle_auto_dock()
 	await _wait(90)
-	_check("classic re-dock enters hangar", ship1.docked and int(pg1.get("_zone_kind")) == _hangar(),
-		"docked=%s zone=%s" % [ship1.docked, str(pg1.get("_zone_kind"))])
-	pg1.call("_on_hangar_launch_requested")
+	_check("classic re-dock returns to the outpost vista", ship1.docked and int(pg1.get("_zone_kind")) == 0 and _in_vista() and bool(pg1.call("station_menu_open")),
+		"docked=%s zone=%s view=%s" % [ship1.docked, str(pg1.get("_zone_kind")), str(gs.get("view_mode"))])
+	pg1.call("_launch_from_station_menu")
 	await _wait(90)
 	_check("classic re-launch undocks again", not ship1.docked and ship1.pilot_active,
 		"docked=%s pilot=%s" % [ship1.docked, ship1.pilot_active])
@@ -89,6 +89,11 @@ func _run() -> void:
 	SaveGame.base_dir = "user://"
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _in_vista() -> bool:
+	var vm: Dictionary = gs.get_script().get_script_constant_map()["ViewMode"]
+	return int(gs.get("view_mode")) == int(vm["OUTPOST_VISTA"])
 
 
 func _hangar() -> int:

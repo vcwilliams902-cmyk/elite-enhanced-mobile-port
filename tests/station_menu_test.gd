@@ -9,8 +9,12 @@ var wait := 0
 var fails := 0
 
 func _initialize() -> void:
-	# Headless runs load no save, so start docked on the pad on purpose
-	root.get_node("GameState").set("spawn_docked_in_hangar", true)
+	# Headless runs load no save, so start docked on the pad on purpose. The menu belongs to classic-dock stations
+	# (outpost vista); O'Neill hubs walk you to the promenade instead, so dock at Centauri Gateway.
+	var gs := root.get_node("GameState")
+	gs.set("current_system", "Rigil Kentaurus")
+	gs.set("station_name", "Centauri Gateway")
+	gs.set("spawn_docked_in_hangar", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
 	root.add_child(pg)
 
@@ -47,7 +51,9 @@ func _process(_d: float) -> bool:
 				print("SUMMARY: FAIL (no station menu, nothing else to check)")
 				quit(1)
 				return false
-			_check("still in flight zone, not on foot", pg._zone_kind == 0 and not pg.walking_interior)
+			_check("still in flight zone, not on foot", pg._zone_kind == 0 and not pg.walk_player.visible)
+			var gsv := root.get_node("GameState")
+			_check("game is in the outpost vista view", int(gsv.get("view_mode")) == int((gsv.get_script().get_script_constant_map()["ViewMode"] as Dictionary)["OUTPOST_VISTA"]))
 			_check("ship controls locked while menu open", not pg.ship.pilot_active)
 			var f := _focus()
 			_check("a menu button has controller focus", f != null and m._shell.is_ancestor_of(f), str(f.text if f is Button else f))

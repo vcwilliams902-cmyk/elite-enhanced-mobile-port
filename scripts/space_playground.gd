@@ -252,9 +252,7 @@ func _ready() -> void:
 		if WALKABLE_INTERIORS and not _uses_classic_dock():
 			_perform_enter_hangar(false)
 		else:
-			ship.use_cockpit_cam = false
-			GameState.land_at_outpost(GameState.station_name, String(_station_host_body().get("name", "")))
-			_open_station_menu()
+			_enter_outpost_vista()
 	elif not GameState.pending_flight.is_empty():
 		_restore_flight()
 	elif GameState.resume_space_coords:
@@ -592,6 +590,19 @@ const CLASSIC_DOCK_RANGE_M := 25000.0
 const CLASSIC_LAUNCH_POS := Vector3(0.0, 0.0, 21500.0)  # off the station's nose, in station coordinates
 
 
+## Docked at a classic (non-O'Neill) station: the outpost vista view with the station menu, however we got here
+## (manual dock request, auto-dock, or loading a docked save).
+func _enter_outpost_vista() -> void:
+	if not ship.docked:
+		return
+	if ship.use_cockpit_cam:
+		ship.use_cockpit_cam = false
+		_refresh_view()
+	if GameState.view_mode != GameState.ViewMode.OUTPOST_VISTA or GameState.docked_location_id != GameState.station_name:
+		GameState.land_at_outpost(GameState.station_name, String(_station_host_body().get("name", "")))
+	_open_station_menu()
+
+
 func _uses_classic_dock() -> bool:
 	return _has_station and station_ext != null and station_ext.archetype != "ONEILL"
 
@@ -609,10 +620,7 @@ func _request_classic_dock() -> bool:
 	_show_toast("DOCKING GRANTED — %s" % GameState.station_name.to_upper(), 2.5, "chime")
 	var started := SceneFade.fade_then(get_tree(), func() -> void:
 		_begin_docked()
-		ship.use_cockpit_cam = false
-		_refresh_view()
-		GameState.land_at_outpost(GameState.station_name, String(_station_host_body().get("name", "")))
-		_open_station_menu())
+		_enter_outpost_vista())
 	if not started:
 		ship.pilot_active = true
 	return true
@@ -2557,7 +2565,9 @@ func _physics_process(delta: float) -> void:
 			_show_toast("%d CONTRACT(S) READY TO TURN IN AT LOUNGE BBS!" % ready.size(), 5.0, "chime")
 		elif not current_station_theme.is_empty():
 			_show_toast(String(current_station_theme.get("welcome", "")), 5.5, "chime")
-		if (not WALKABLE_INTERIORS or _uses_classic_dock()) and _zone_kind == Zone.FLIGHT:
+		if _uses_classic_dock() and _zone_kind == Zone.FLIGHT:
+			_enter_outpost_vista()
+		elif not WALKABLE_INTERIORS and _zone_kind == Zone.FLIGHT:
 			_open_station_menu()
 	_saved_docked = ship.docked
 	if _collision_timer > 0.0:
