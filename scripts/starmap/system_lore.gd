@@ -79,6 +79,303 @@ const ANCHOR_LORE := {
 	"Altair": "Bustling Freeport crossroads famous for neon cantinas, black-market auctions, and high-stakes courier runs. Fortunes are won and lost overnight along Altair Freehub's crowded trade decks.",
 }
 
+## Traveller-style Starport classifications (A = premier orbital shipyard, E = bare frontier pad, X = none).
+const STARPORT_INFO := {
+	"A": {"label": "Class A — Excellent", "short": "A-HIGHPORT", "desc": "Full orbital shipyard, refined fuel, dry-dock overhaul, and Coalition customs."},
+	"B": {"label": "Class B — Good", "short": "B-STARPORT", "desc": "Orbital dry-dock repairs, refined fuel, and active commercial exchange."},
+	"C": {"label": "Class C — Routine", "short": "C-ROUTINE", "desc": "Standard berths, unrefined fuel, and hull patch bays."},
+	"D": {"label": "Class D — Frontier", "short": "D-FRONTIER", "desc": "Limited landing pads, basic fuel skimmers, minimal port authority."},
+	"E": {"label": "Class E — Bare Pad", "short": "E-BARE", "desc": "Marked beacon and bare docking collar; no fuel or shipyard services."},
+	"X": {"label": "Class X — No Starport", "short": "X-NONE", "desc": "Uncharted or interdicted orbital space; no dockable port."},
+}
+
+## SWN / Traveller-inspired World Tags that drive World Cards and local Patron contracts.
+const WORLD_TAGS := {
+	"ORBITAL_RINGYARDS": {
+		"name": "Orbital Ring-Yards",
+		"desc": "Massive dry-docks and ring-habitats dominate orbital traffic and hull contracts.",
+		"job_kind": "delivery",
+		"patron_role": "Yardmaster",
+		"hook": "Urgent shipyard component haul needed before the dry-dock window closes.",
+	},
+	"CIVIC_GARDENS": {
+		"name": "Civic Gardens",
+		"desc": "Sunlit O'Neill botanical parks and high-trust Terran civic governance.",
+		"job_kind": "courier",
+		"patron_role": "Civic Attache",
+		"hook": "Sealed diplomatic pouch requires a discreet, fast-jump courier.",
+	},
+	"DIPLOMATIC_SEAT": {
+		"name": "Diplomatic Seat",
+		"desc": "Treaty councils and sector envoys keep VIP charter demand steady.",
+		"job_kind": "courier",
+		"patron_role": "Consulate Envoy",
+		"hook": "Priority treaty dispatch must reach a neighboring starport ahead of the wire.",
+	},
+	"TERRAFORMING_RING": {
+		"name": "Hydroponic Ring",
+		"desc": "Vast agricultural ring-habitats export fresh produce across the subsector.",
+		"job_kind": "delivery",
+		"patron_role": "Agri-Factor",
+		"hook": "Perishable hydroponic culture stock needs immediate express haulage.",
+	},
+	"FLARE_MINERS": {
+		"name": "Flare-Belt Miners",
+		"desc": "Armored belt prospectors harvest core crystals between red-dwarf CME storms.",
+		"job_kind": "mining",
+		"patron_role": "Belt Foreman",
+		"hook": "Smelter quota is short on raw ore before the next flare window.",
+	},
+	"OUTLAW_CLANS": {
+		"name": "Outlaw Clans",
+		"desc": "Armed mercenary houses and border raiders contest the outer jump lanes.",
+		"job_kind": "patrol",
+		"patron_role": "Lane Warden",
+		"hook": "Raider pickets are ambushing freighters near the outer beacon.",
+	},
+	"AVIONICS_HUB": {
+		"name": "Avionics Hub",
+		"desc": "Quantum chip foundries and helm-computer labs set subsector tech standards.",
+		"job_kind": "delivery",
+		"patron_role": "Chief Architect",
+		"hook": "Prototype avionics wafers require an insured transfer to an allied lab.",
+	},
+	"CORPORATE_CHARTER": {
+		"name": "Corporate Charter",
+		"desc": "Megacorp trade syndicates run 24/7 exchanges with private lane security.",
+		"job_kind": "courier",
+		"patron_role": "Charter Broker",
+		"hook": "Encrypted quarterly ledger must beat the rival syndicate's jump packet.",
+	},
+	"XENO_ARCHIVES": {
+		"name": "Xeno Archives",
+		"desc": "Curators and xenobiologists pay top credits for Pre-Dryas relics and deep telemetry.",
+		"job_kind": "courier",
+		"patron_role": "Archivist",
+		"hook": "Sealed survey telemetry core needs hand-delivery to an Enclave vault.",
+	},
+	"SAUCER_SIGHTINGS": {
+		"name": "Saucer Sightings",
+		"desc": "Unexplained trans-medium contacts and silent distress beacons haunt the outer shell.",
+		"job_kind": "patrol",
+		"patron_role": "Listening Officer",
+		"hook": "Sweep the outer sensor lane and log hostile contacts near the anomaly.",
+	},
+	"FREEPORT_HAVEN": {
+		"name": "Freeport Haven",
+		"desc": "No-questions-asked docking clamps and booming off-manifest broker decks.",
+		"job_kind": "smuggle",
+		"patron_role": "Freeport Fixer",
+		"hook": "Quiet off-manifest cargo needs a captain who ignores customs transponders.",
+	},
+	"BLACK_MARKET": {
+		"name": "Black Market",
+		"desc": "Restricted hardware, synth-stims, and unmarked salvage change hands after dark.",
+		"job_kind": "smuggle",
+		"patron_role": "Shadow Broker",
+		"hook": "High-margin restricted lot waiting for a discreet berth transfer.",
+	},
+	"LISTEN_POST": {
+		"name": "Listening Post",
+		"desc": "Deep-space Coalition relay arrays monitor subsector jump signatures.",
+		"job_kind": "courier",
+		"patron_role": "Signals Chief",
+		"hook": "Encrypted burst-log cassette needs physical courier verification.",
+	},
+	"SALVAGE_GRAVEYARD": {
+		"name": "Salvage Graveyard",
+		"desc": "Decommissioned hulks and derelict tugs drift in slow parking orbits.",
+		"job_kind": "mining",
+		"patron_role": "Salvage Boss",
+		"hook": "Hull-breakers need refined alloys and silicates to finish a tug refit.",
+	},
+	"ICE_HARVESTERS": {
+		"name": "Ice Harvesters",
+		"desc": "Cryo-tankers skim cometary water and deuterium for frontier fuel depots.",
+		"job_kind": "mining",
+		"patron_role": "Cryo-Captain",
+		"hook": "Skimmer fleet needs mineral ballast and hull metals at the depot.",
+	},
+	"BORDER_CLASH": {
+		"name": "Border Clash",
+		"desc": "Terran patrols and Crimson privateers trade warning shots along the rim.",
+		"job_kind": "patrol",
+		"patron_role": "Patrol Commander",
+		"hook": "Hostile picket vessels have crossed the buffer line; clear them out.",
+	},
+	"QUARANTINE_ZONE": {
+		"name": "Quarantine Zone",
+		"desc": "Strict bio-containment protocols and amber travel advisories limit dock traffic.",
+		"job_kind": "delivery",
+		"patron_role": "Medical Officer",
+		"hook": "Stabilized medical isotopes and supplies are urgently needed past the cordon.",
+	},
+	"PRETECH_RUINS": {
+		"name": "Pretech Ruins",
+		"desc": "Silent Pre-Dryas orbital beacons and fractured monoliths draw bold prospectors.",
+		"job_kind": "courier",
+		"patron_role": "Relic Factor",
+		"hook": "Authenticated ruin survey chips need rapid transport to a buyer.",
+	},
+	"REFUGEE_CONCOURSE": {
+		"name": "Refugee Concourse",
+		"desc": "Crowded transit rings swell with colonists seeking berths to core worlds.",
+		"job_kind": "delivery",
+		"patron_role": "Aid Coordinator",
+		"hook": "Relief food and textiles are running short on the lower concourse.",
+	},
+	"DEBT_COLONY": {
+		"name": "Debt Colony",
+		"desc": "Company-scrip mining contracts and tight port tariffs keep haulers hustling.",
+		"job_kind": "mining",
+		"patron_role": "Factor Steward",
+		"hook": "Independent ore delivery bypasses the company monopoly for cash.",
+	},
+	"DEEP_SURVEY": {
+		"name": "Deep Survey",
+		"desc": "Cartographic vessels stage here before plunging into uncharted frontier hexes.",
+		"job_kind": "courier",
+		"patron_role": "Survey Director",
+		"hook": "Fresh stellar drift charts need delivery to Universal Cartographics.",
+	},
+	"PILGRIMAGE_SHRINE": {
+		"name": "Pilgrimage Ring",
+		"desc": "Quiet contemplative habitats draw travelers and scholars from across the sector.",
+		"job_kind": "courier",
+		"patron_role": "Ring Curator",
+		"hook": "Historic archival manuscripts require safe, unhurried passage.",
+	},
+	"SMUGGLER_COVE": {
+		"name": "Smuggler's Cove",
+		"desc": "Shadowed asteroid pockets hide cold-running freighters from customs sweeps.",
+		"job_kind": "smuggle",
+		"patron_role": "Dockmaster's Cousin",
+		"hook": "Unlisted crates sit in Bay 9—no manifests, double hazard pay.",
+	},
+	"RESTRICTED_ORBIT": {
+		"name": "Restricted Orbit",
+		"desc": "Military sensor buoys and active exclusion zones guard sensitive installations.",
+		"job_kind": "patrol",
+		"patron_role": "Sector Marshal",
+		"hook": "Unidentified intruders are probing the exclusion perimeter.",
+	},
+}
+
+## Curated 24-star subsector World Cards (Sol + 23 real nearby stars around the 1-parsec hex chart).
+const CURATED_WORLDS := {
+	"Sol": {
+		"starport": "A", "law": 6, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["ORBITAL_RINGYARDS", "CIVIC_GARDENS"],
+	},
+	"Rigil Kentaurus": {
+		"starport": "A", "law": 5, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["TERRAFORMING_RING", "DIPLOMATIC_SEAT"],
+	},
+	"Barnard's Star": {
+		"starport": "C", "law": 2, "gas_giant": false, "travel_zone": "AMBER",
+		"tags": ["FREEPORT_HAVEN", "SALVAGE_GRAVEYARD"],
+	},
+	"Wolf 359": {
+		"starport": "C", "law": 2, "gas_giant": false, "travel_zone": "AMBER",
+		"tags": ["FLARE_MINERS", "OUTLAW_CLANS"],
+	},
+	"Lalande 21185": {
+		"starport": "C", "law": 5, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["LISTEN_POST", "BORDER_CLASH"],
+		"blurb": "Coalition signals relay perched along the Wolf 359 border corridor. Listening Post crews monitor flare-band traffic and pay generously for courier runs and outer-lane sweeps.",
+	},
+	"Gl 65A": {
+		"starport": "D", "law": 3, "gas_giant": false, "travel_zone": "AMBER",
+		"tags": ["FLARE_MINERS", "SAUCER_SIGHTINGS"],
+		"blurb": "Twin flare-star binary Luyten 726-8 hosts hardy ore-skimmers and nervous sensor operators. Persistent reports of silent metallic discs near the outer belt keep hazard premiums high.",
+	},
+	"Sirius": {
+		"starport": "A", "law": 7, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["AVIONICS_HUB", "CORPORATE_CHARTER"],
+	},
+	"Ross 154": {
+		"starport": "D", "law": 2, "gas_giant": false, "travel_zone": "AMBER",
+		"tags": ["SMUGGLER_COVE", "ICE_HARVESTERS"],
+		"blurb": "A cold red-dwarf ice depot tucked off the main Terran patrol grid. Cryo-haulers top off deuterium tanks here while discreet brokers move unmanifested crates through the shadows.",
+	},
+	"Ross 248": {
+		"starport": "D", "law": 4, "gas_giant": false, "travel_zone": "GREEN",
+		"tags": ["DEEP_SURVEY", "ICE_HARVESTERS"],
+		"blurb": "Quiet frontier staging anchorage favored by cartographers mapping the outer rim. Modest ice-refineries supply cheap fuel to scouts heading beyond the jump-gate web.",
+	},
+	"Ran": {
+		"starport": "A", "law": 6, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["XENO_ARCHIVES", "PRETECH_RUINS"],
+	},
+	"Lacaille 9352": {
+		"starport": "B", "law": 5, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["CORPORATE_CHARTER", "ORBITAL_RINGYARDS"],
+		"blurb": "Orderly charter-corp transfer hub linking the inner core to the southern mining arc. Precision dry-docks and punctual freight schedules make Lacaille 9352 a favorite of tramp captains.",
+	},
+	"Ross 128": {
+		"starport": "B", "law": 6, "gas_giant": false, "travel_zone": "GREEN",
+		"tags": ["TERRAFORMING_RING", "QUARANTINE_ZONE"],
+		"blurb": "Calm red-dwarf colony world under strict Coalition bio-survey protocols. Medical isotopes and clean-room hardware command premium rates at the orbital quarantine ring.",
+	},
+	"EZ Aqr": {
+		"starport": "D", "law": 1, "gas_giant": false, "travel_zone": "AMBER",
+		"tags": ["BLACK_MARKET", "SALVAGE_GRAVEYARD"],
+		"blurb": "Triple-star salvage boneyard where retired freighters are stripped down to bare ribs. Freeport fixers run midnight auctions out of hollowed-out cargo barges.",
+	},
+	"Struve 2398 A": {
+		"starport": "C", "law": 4, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["DEBT_COLONY", "ICE_HARVESTERS"],
+		"blurb": "Twin-dwarf industrial outpost built around company-owned ore barges and comet skimmers. Independent haulers who bypass factor tariffs are quietly welcomed by the dock crews.",
+	},
+	"61    Cyg": {
+		"starport": "B", "law": 5, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["DEEP_SURVEY", "SAUCER_SIGHTINGS"],
+		"blurb": "Historic twin-orange jump crossroads and staging yard for deep-rim expeditions. Survey captains swap rumors of anomalous hyper-wakes logged beyond the outer comets.",
+	},
+	"Procyon": {
+		"starport": "A", "law": 7, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["AVIONICS_HUB", "XENO_ARCHIVES"],
+	},
+	"Groombridge 34": {
+		"starport": "C", "law": 3, "gas_giant": false, "travel_zone": "GREEN",
+		"tags": ["REFUGEE_CONCOURSE", "DEBT_COLONY"],
+		"blurb": "Bustling waystation habitat housing displaced frontier miners and outer-rim transit passengers. Food staples and passenger berths heading coreward are always in short supply.",
+	},
+	"Eps Ind": {
+		"starport": "B", "law": 6, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["LISTEN_POST", "RESTRICTED_ORBIT"],
+		"blurb": "Fortified Coalition naval anchorage watching the southern approaches. Strict customs checks keep lanes safe, while military couriers pay well for reliable bonded haulers.",
+	},
+	"GJ 1111": {
+		"starport": "E", "law": 0, "gas_giant": false, "travel_zone": "RED",
+		"tags": ["SAUCER_SIGHTINGS", "PRETECH_RUINS"],
+		"blurb": "Dim red-dwarf anomaly zone under Coalition Red Travel Advisory. Only a bare emergency beacon orbits a field of silent Pre-Dryas debris where patrol probes routinely vanish.",
+	},
+	"52Tau Cet": {
+		"starport": "A", "law": 6, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["TERRAFORMING_RING", "PILGRIMAGE_SHRINE"],
+	},
+	"Luyten's Star": {
+		"starport": "C", "law": 5, "gas_giant": false, "travel_zone": "GREEN",
+		"tags": ["PILGRIMAGE_SHRINE", "XENO_ARCHIVES"],
+		"blurb": "Quiet academic orbital retreat tucked near the Procyon jump lane. Scholars and archivists charter steady middle-berth passage between Luyten's Star and the Erani cores.",
+	},
+	"Kapteyn's Star": {
+		"starport": "D", "law": 2, "gas_giant": false, "travel_zone": "AMBER",
+		"tags": ["PRETECH_RUINS", "BORDER_CLASH"],
+		"blurb": "Ancient halo-star system scarred by Pre-Dryas orbital shards and contested claim beacons. Bold prospectors brave raider skirmishes to haul relics back to Eridani Spire.",
+	},
+	"Lacaille 8760": {
+		"starport": "C", "law": 4, "gas_giant": true, "travel_zone": "GREEN",
+		"tags": ["ICE_HARVESTERS", "REFUGEE_CONCOURSE"],
+		"blurb": "Bright southern red-dwarf refueling depot with sprawling transit concourses. Gas-giant skimmers keep fuel cheap for long-range merchants.",
+	},
+	"Altair": {
+		"starport": "B", "law": 1, "gas_giant": true, "travel_zone": "AMBER",
+		"tags": ["FREEPORT_HAVEN", "BLACK_MARKET"],
+	},
+}
+
 ## Elite-1984-style "Goat Soup" token tables keyed by economy and flavor.
 const SOUP_FAMOUS := [
 	"best known for",
@@ -279,12 +576,14 @@ static func population_info(system: String) -> Dictionary:
 	return {"pop_text": pop_text, "gdp_text": "%d M Cr" % gdp}
 
 
-## Two-sentence system description: curated for anchor systems, Goat-Soup procedural for all others.
+## Two-sentence system description: curated for anchor & subsector worlds, Goat-Soup procedural for all others.
 static func blurb(system: String, surveyed: Dictionary = {}) -> String:
 	if Frontier.is_frontier(system) and not Frontier.has_survey_data(system, surveyed):
 		return frontier_stub_text(system)
 	if ANCHOR_LORE.has(system):
 		return String(ANCHOR_LORE[system])
+	if CURATED_WORLDS.has(system) and (CURATED_WORLDS[system] as Dictionary).has("blurb"):
+		return String((CURATED_WORLDS[system] as Dictionary)["blurb"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = absi(hash("soup|" + system))
 	var label := StarSystems.system_label(system)
@@ -300,6 +599,137 @@ static func blurb(system: String, surveyed: Dictionary = {}) -> String:
 	var line2 := String(seconds[rng.randi() % seconds.size()])
 
 	return "%s is %s its %s %s and %s. %s" % [label, famous, adj, landmark, quirk, line2]
+
+
+## Human-readable Traveller Law Level label (0 = No Law .. 9 = Martial Lockdown).
+static func law_label(law_level: int) -> String:
+	if law_level <= 0:
+		return "NONE (OPEN)"
+	if law_level <= 2:
+		return "LOW (PERMISSIVE)"
+	if law_level <= 4:
+		return "MODERATE"
+	if law_level <= 6:
+		return "STRICT (COALITION)"
+	if law_level <= 8:
+		return "HIGH (HEAVY SCANS)"
+	return "EXTREME (LOCKDOWN)"
+
+
+## Traveller / SWN World Card: Starport class, Tech Level, Law Level, Gas Giant, Travel Zone, and 2 World Tags.
+## Uses CURATED_WORLDS for the 24-star Sol subsector and deterministic derivation for every other star.
+static func world_card(system: String) -> Dictionary:
+	if Frontier.is_frontier(system):
+		var rng_f := RandomNumberGenerator.new()
+		rng_f.seed = absi(hash("wc_front|" + system))
+		var gg_f := rng_f.randf() < 0.45
+		var t_ids_f := ["DEEP_SURVEY", "PRETECH_RUINS"] if rng_f.randf() < 0.5 else ["DEEP_SURVEY", "SAUCER_SIGHTINGS"]
+		var tags_f: Array[Dictionary] = []
+		for tid in t_ids_f:
+			var td: Dictionary = (WORLD_TAGS[tid] as Dictionary).duplicate()
+			td["id"] = tid
+			tags_f.append(td)
+		return {
+			"system": system,
+			"starport": "X",
+			"starport_info": STARPORT_INFO["X"],
+			"tech_level": 0,
+			"law_level": 0,
+			"law_label": law_label(0),
+			"gas_giant": gg_f,
+			"travel_zone": "AMBER",
+			"tag_ids": t_ids_f,
+			"tags": tags_f,
+			"uwp_line": "SP-X · TL0 · LAW 0 · %s · FRONTIER" % ("GG" if gg_f else "NO-GG"),
+			"curated": false,
+		}
+
+	var meta := GalaxyNetwork.system_info(system)
+	var inhabited := bool(meta.get("inhabited", true))
+	var tl := tech_level(system) if inhabited else 0
+	var sp := "C"
+	var law := 4
+	var gg := false
+	var zone := "GREEN"
+	var tag_ids: Array[String] = []
+	var is_curated := CURATED_WORLDS.has(system)
+
+	if is_curated:
+		var cw: Dictionary = CURATED_WORLDS[system]
+		sp = String(cw.get("starport", "C"))
+		law = int(cw.get("law", 4))
+		gg = bool(cw.get("gas_giant", false))
+		zone = String(cw.get("travel_zone", "GREEN"))
+		for t in cw.get("tags", []):
+			tag_ids.append(String(t))
+	else:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = absi(hash("wc|" + system))
+		if not inhabited:
+			sp = "X"
+			law = 0
+			gg = rng.randf() < 0.45
+			zone = "AMBER" if rng.randf() < 0.3 else "GREEN"
+		else:
+			var stype := String(meta.get("station_type", "OUTPOST"))
+			var sec := String(meta.get("security", "MEDIUM"))
+			var gid := government_id(system)
+			match stype:
+				"ONEILL":
+					sp = "A"
+				"RING":
+					sp = "A" if sec == "HIGH" else "B"
+				"CORIOLIS":
+					sp = "B" if tl >= 7 else "C"
+				_:
+					sp = "C" if sec != "LOW" else ("D" if rng.randf() < 0.7 else "E")
+			match gid:
+				"COALITION_DEMOCRACY":
+					law = rng.randi_range(5, 7)
+				"ENCLAVE_TECHNOCRACY":
+					law = rng.randi_range(5, 8)
+				"CORPORATE_CHARTER":
+					law = rng.randi_range(3, 5)
+				"CLAN_HOLD":
+					law = rng.randi_range(1, 3)
+				"FREEPORT_ANARCHY":
+					law = rng.randi_range(0, 2)
+			gg = rng.randf() < 0.55
+			if gid == "FREEPORT_ANARCHY" or (sec == "LOW" and rng.randf() < 0.55):
+				zone = "AMBER"
+			elif rng.randf() < 0.06:
+				zone = "RED"
+			else:
+				zone = "GREEN"
+
+		var all_keys := WORLD_TAGS.keys()
+		var idx1 := rng.randi() % all_keys.size()
+		var idx2 := (idx1 + 1 + (rng.randi() % (all_keys.size() - 1))) % all_keys.size()
+		tag_ids = [String(all_keys[idx1]), String(all_keys[idx2])]
+
+	var tags: Array[Dictionary] = []
+	for tid in tag_ids:
+		if WORLD_TAGS.has(tid):
+			var td: Dictionary = (WORLD_TAGS[tid] as Dictionary).duplicate()
+			td["id"] = tid
+			tags.append(td)
+
+	var sp_info: Dictionary = STARPORT_INFO.get(sp, STARPORT_INFO["C"])
+	var uwp := "SP-%s · TL%d · LAW %d · %s · %s" % [sp, tl, law, "GG" if gg else "NO-GG", zone]
+	return {
+		"system": system,
+		"starport": sp,
+		"starport_info": sp_info,
+		"tech_level": tl,
+		"law_level": law,
+		"law_label": law_label(law),
+		"gas_giant": gg,
+		"travel_zone": zone,
+		"tag_ids": tag_ids,
+		"tags": tags,
+		"uwp_line": uwp,
+		"curated": is_curated,
+	}
 
 
 ## Complete system dossier dictionary for Galaxy Map and Terminal Intel screens.
@@ -325,6 +755,7 @@ static func dossier(system: String, surveyed: Dictionary = {}) -> Dictionary:
 			"gdp": "None",
 			"bodies": int(srec.get("bodies", 0)),
 			"blurb": blurb(system, surveyed),
+			"world_card": world_card(system),
 			"uncharted": false,
 		}
 	var meta := GalaxyNetwork.system_info(system)
@@ -345,6 +776,7 @@ static func dossier(system: String, surveyed: Dictionary = {}) -> Dictionary:
 		"population": String(pop["pop_text"]),
 		"gdp": String(pop["gdp_text"]),
 		"blurb": blurb(system),
+		"world_card": world_card(system),
 	}
 
 

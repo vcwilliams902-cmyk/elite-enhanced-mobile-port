@@ -167,18 +167,39 @@ func _draw() -> void:
 		prev = c
 		have_prev = true
 
-	# Stars: dot, label, current / selected / cursor marks
+	# Stars: dot, Traveller starport letter, gas-giant pip, travel-zone ring, label, current / selected / cursor marks
 	for h: Vector2i in _hex_of:
 		var n := String(_hex_of[h])
 		var c := _center_px(h, s)
 		if c.x < -s or c.x > size.x + s or c.y < -s or c.y > size.y + s:
 			continue
+		var wc := SystemLore.world_card(n)
+		var sp := String(wc.get("starport", "C"))
+		var gg := bool(wc.get("gas_giant", false))
+		var tzone := String(wc.get("travel_zone", "GREEN"))
+		var star_pt := c + Vector2(0.0, 2.0)
+
+		# Travel zone warning ring (Traveller Amber / Red zones)
+		if tzone == "AMBER":
+			draw_arc(star_pt, s * 0.56, 0.0, TAU, 24, Color(SpaceUI.COL_AMBER_HI, 0.85), 1.8, true)
+		elif tzone == "RED":
+			draw_arc(star_pt, s * 0.58, 0.0, TAU, 24, Color(SpaceUI.COL_RED, 0.92), 2.2, true)
+
 		var col := SpaceUI.COL_AMBER
 		if color_fn.is_valid():
 			col = color_fn.call(n) as Color
-		draw_circle(c + Vector2(0.0, -s * 0.05), 4.0, col)
+		draw_circle(star_pt, 4.2, col)
+
+		# Starport class letter above the star dot
+		var sp_col := SpaceUI.COL_AMBER_HI if sp == "A" or sp == "B" else (SpaceUI.COL_TEXT_DIM if sp == "X" else SpaceUI.COL_TEXT)
+		draw_string(font, star_pt + Vector2(-s * 0.35, -7.0), sp, HORIZONTAL_ALIGNMENT_CENTER, s * 0.7, 11, sp_col)
+
+		# Gas giant refuel pip (upper-right of star dot)
+		if gg:
+			draw_circle(star_pt + Vector2(s * 0.30, -s * 0.16), 2.6, SpaceUI.COL_CYAN_HI)
+
 		var label := StarSystems.system_label(n)
-		draw_string(font, c + Vector2(-s * 0.7, s * 0.55), label, HORIZONTAL_ALIGNMENT_CENTER, s * 1.4, 11, SpaceUI.COL_TEXT)
+		draw_string(font, c + Vector2(-s * 0.7, s * 0.58), label, HORIZONTAL_ALIGNMENT_CENTER, s * 1.4, 11, SpaceUI.COL_TEXT)
 		if n == current:
 			draw_arc(c, s * 0.42, 0.0, TAU, 24, SpaceUI.COL_AMBER_HI, 2.0, true)
 	if systems.has(selected):
@@ -187,10 +208,11 @@ func _draw() -> void:
 	var cc := _center_px(cursor_hex, s)
 	draw_arc(cc, s * 0.92, 0.0, TAU, 28, SpaceUI.COL_CYAN_HI, 1.5, true)
 
-	# Header: subsector and the selected hex
+	# Header & legend
 	var sel_hex := hex_code(cursor_hex)
 	draw_string(font, Vector2(14, 22), "SUBSECTOR 0101-0810  //  HEX %s" % sel_hex, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, SpaceUI.COL_AMBER_HI)
 	draw_string(font, Vector2(14, 40), "1 HEX = 1 PARSEC  ·  JUMP RANGE %d HEX" % jump_hexes, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, SpaceUI.COL_TEXT_DIM)
+	draw_string(font, Vector2(14, size.y - 14.0), "A-E STARPORT  ·  CYAN PIP: GAS GIANT  ·  AMBER/RED RING: TRAVEL ZONE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, SpaceUI.COL_TEXT_DIM)
 
 
 func _hex_of_current() -> Vector2i:

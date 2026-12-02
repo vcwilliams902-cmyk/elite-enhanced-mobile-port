@@ -133,6 +133,9 @@ static func snapshot(gs: Node, flight: Dictionary = {}) -> Dictionary:
 		"owned_hulls": (gs.get("owned_hulls") as Array).duplicate(),
 		"crew_roster": (gs.get("crew_roster") as Array).duplicate(true),
 		"story_quests": (gs.get("story_quests") as Dictionary).duplicate(true),
+		"active_passengers": (gs.get("active_passengers") as Array).duplicate(true),
+		"upkeep_last_paid_day": int(gs.get("upkeep_last_paid_day")),
+		"upkeep_overdue": int(gs.get("upkeep_overdue")),
 	}
 
 
@@ -254,6 +257,15 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 		gs.set("story_quests", (sq as Dictionary).duplicate(true))
 	else:
 		gs.set("story_quests", {"beowulf_mayday": {"stage": "NOT_STARTED", "saucer_telemetry": false, "captain_recruited": false}})
+	var pax: Variant = d.get("active_passengers", [])
+	var pax_out: Array[Dictionary] = []
+	if pax is Array:
+		for entry in (pax as Array):
+			if entry is Dictionary:
+				pax_out.append((entry as Dictionary).duplicate(true))
+	gs.set("active_passengers", pax_out)
+	gs.set("upkeep_last_paid_day", int(d.get("upkeep_last_paid_day", gs.market_day)))
+	gs.set("upkeep_overdue", maxi(0, int(d.get("upkeep_overdue", 0))))
 	# Elite rules: every save opens docked at its system's station. Older saves made in flight carry a "flight"
 	# entry; it is ignored, so they resume at the station of the system they were made in.
 	var meta := GalaxyNetwork.system_info(gs.current_system)

@@ -771,6 +771,11 @@ func _rebuild_sidebar_content() -> void:
 			_add_section("ROUTE")
 			_add_kv("CURRENT LOC", StarSystems.system_label(cur_name).to_upper(), ED_CYAN)
 			_add_kv("SELECTED LOC", String(info["label"]).to_upper(), ED_ORANGE_HI)
+			var nav_wc := SystemLore.world_card(selected_name)
+			var nav_hex := HexChart.hex_code(HexChart.hex_of_pos(info["pos"] as Vector3))
+			var nav_tz := String(nav_wc.get("travel_zone", "GREEN"))
+			var nav_tz_col := SpaceUI.COL_RED if nav_tz == "RED" else (ED_ORANGE_HI if nav_tz == "AMBER" else SpaceUI.COL_GREEN)
+			_add_kv("WORLD CARD", "HEX %s · %s" % [nav_hex, String(nav_wc.get("uwp_line", ""))], nav_tz_col)
 
 			_add_section("JUMP DATA")
 			var eco_btn := Button.new()
@@ -862,12 +867,37 @@ func _rebuild_sidebar_content() -> void:
 			if _is_uncharted(info) and not Frontier.has_survey_data(selected_name, GameState.surveyed_systems):
 				_add_uncharted_info(info, systems[cur_name]["pos"] as Vector3)
 				return
-			_add_section(String(info["label"]).to_upper())
+			var wc := SystemLore.world_card(selected_name)
+			var hex_str := HexChart.hex_code(HexChart.hex_of_pos(info["pos"] as Vector3))
+			_add_section("%s  //  HEX %s" % [String(info["label"]).to_upper(), hex_str])
 			var fcol := GalaxyNetwork.faction_color(String(info["faction"]))
 			var gov := SystemLore.government_info(selected_name)
 			var pop := SystemLore.population_info(selected_name)
 			var cur_pos := systems[cur_name]["pos"] as Vector3
 			var dist_here := cur_pos.distance_to(info["pos"] as Vector3)
+
+			var sp_info: Dictionary = wc.get("starport_info", {})
+			var tzone := String(wc.get("travel_zone", "GREEN"))
+			var tz_col := SpaceUI.COL_RED if tzone == "RED" else (ED_ORANGE_HI if tzone == "AMBER" else SpaceUI.COL_GREEN)
+			_add_kv("STARPORT", String(sp_info.get("label", "Class C")).to_upper(), ED_ORANGE_HI)
+			_add_kv("LAW LEVEL", "%d — %s" % [int(wc.get("law_level", 4)), String(wc.get("law_label", "MODERATE"))])
+			_add_kv("TRAVEL ZONE", tzone, tz_col)
+			_add_kv("GAS GIANT", "YES (FUEL SCOOPING)" if bool(wc.get("gas_giant", false)) else "NONE", ED_CYAN if bool(wc.get("gas_giant", false)) else ED_DIM)
+
+			var wc_tags: Array = wc.get("tags", [])
+			if not wc_tags.is_empty():
+				var tag_row := HBoxContainer.new()
+				tag_row.add_theme_constant_override("separation", 6)
+				for td in wc_tags:
+					var badge := SpaceUI.make_badge(String((td as Dictionary).get("name", "")).to_upper(), SpaceUI.COL_AMBER, SpaceUI.COL_INK, 10, 6, 2)
+					tag_row.add_child(badge)
+				_sidebar_content.add_child(tag_row)
+				for td in wc_tags:
+					var td_lbl := SpaceUI.make_label(11, ED_DIM)
+					td_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					td_lbl.text = "• %s: %s" % [String((td as Dictionary).get("name", "")), String((td as Dictionary).get("desc", ""))]
+					_sidebar_content.add_child(td_lbl)
+			_sidebar_content.add_child(_make_divider(ED_ORANGE_DIM))
 
 			_add_kv("ALLEGIANCE", GalaxyNetwork.faction_name(String(info["faction"])).to_upper(), fcol)
 			_add_kv("GOVERNMENT", String(gov["name"]).to_upper())

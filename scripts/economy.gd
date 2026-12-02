@@ -462,3 +462,162 @@ static func generate_contracts(system: String, day: int, neighbor_systems: Array
 			})
 
 	return out
+
+
+const PATRON_FIRST_NAMES := [
+	"Helena", "Marcus", "Taro", "Nadia", "Corvin", "Sora", "Darius", "Mei-Ling",
+	"Tomasz", "Inez", "Gideon", "Amina", "Kieran", "Yuki", "Bram", "Leila",
+]
+const PATRON_LAST_NAMES := [
+	"Voss", "Kowalski", "Sato", "Al-Mansoor", "Chen", "Lindqvist", "Okafor", "Reyes",
+	"Nakamura", "Halvorsen", "Moreau", "Petrov", "castellano", "Bauer", "Takahashi", "Solis",
+]
+const PASSENGER_ROLES := {
+	"HIGH": ["Coalition Envoy", "Charter Executive", "Enclave Scholar", "Ring-Yard Inspector"],
+	"MIDDLE": ["Survey Botanist", "Trade Factor", "Med-Tech Specialist", "Avionics Engineer"],
+	"BASIC": ["Belt Prospector", "Transit Colonist", "Off-Duty Deckhand", "Courier Runner"],
+}
+
+
+static func _inhabited_destinations(system: String, neighbor_systems: Array) -> Array[String]:
+	var dest_candidates: Array[String] = []
+	for n in neighbor_systems:
+		var ns := String(n)
+		if ns != system and bool(GalaxyNetwork.system_info(ns).get("inhabited", false)):
+			dest_candidates.append(ns)
+	if dest_candidates.is_empty():
+		for fallback in ["Rigil Kentaurus", "Wolf 359", "Sirius", "52Tau Cet", "Barnard's Star", "Sol"]:
+			if fallback != system:
+				dest_candidates.append(fallback)
+	return dest_candidates
+
+
+## Traveller / SWN Patron Job Board: generates 2 tag-driven contracts shaped by the system's 2 World Tags,
+## Law Level, and Travel Zone. Compatible with GameState.accept_contract / turn_in_contract.
+static func generate_patron_jobs(system: String, day: int, neighbor_systems: Array = []) -> Array[Dictionary]:
+	var wc := SystemLore.world_card(system)
+	var tags: Array = wc.get("tags", [])
+	if tags.is_empty():
+		return []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(hash("patron|%s|%d" % [system, day]))
+	var theme := StationTheme.for_system(system)
+	var sys_meta := GalaxyNetwork.system_info(system)
+	var faction := String(sys_meta.get("faction", "TERRAN")).to_upper()
+	var tzone := String(wc.get("travel_zone", "GREEN"))
+	var zone_mult := 1.40 if tzone == "RED" else (1.20 if tzone == "AMBER" else 1.0)
+	var dests := _inhabited_destinations(system, neighbor_systems)
+	var out: Array[Dictionary] = []
+
+	for idx in mini(2, tags.size()):
+		var td: Dictionary = tags[idx]
+		var tag_id := String(td.get("id", ""))
+		var tag_name := String(td.get("name", "Frontier"))
+		var kind := String(td.get("job_kind", "courier"))
+		var role := String(td.get("patron_role", "Local Patron"))
+		var hook := String(td.get("hook", "Priority local charter."))
+		var pname := "%s %s" % [
+			String(PATRON_FIRST_NAMES[rng.randi() % PATRON_FIRST_NAMES.size()]),
+			String(PATRON_LAST_NAMES[rng.randi() % PATRON_LAST_NAMES.size()]).capitalize(),
+		]
+		var dest := dests[(rng.randi() + idx) % dests.size()]
+		var c: Dictionary = {
+			"id": "patron|%s|%d|%s" % [system, day, tag_id],
+			"kind": kind,
+			"is_patron": true,
+			"patron_name": pname,
+			"patron_role": role,
+			"world_tag": tag_name,
+			"brief": hook,
+			"client": "%s (%s)" % [pname, role],
+			"station_style": String(theme["style_id"]),
+			"faction": "FREEPORT" if kind == "smuggle" else faction,
+			"rep_reward": 12,
+			"origin_system": system,
+			"dest_system": dest,
+		}
+		match kind:
+			"mining":
+				var raw_item := String(RAW_MATERIALS[rng.randi() % RAW_MATERIALS.size()])
+				var raw_qty := rng.randi_range(2, 4) if raw_item == "Core Crystals" else rng.randi_range(3, 5)
+				var raw_rew := roundi(float(sell_price(system, raw_item, day) * raw_qty * 1.65 + 240) * zone_mult)
+				c["item"] = raw_item
+				c["qty"] = raw_qty
+				c["dest_system"] = system
+				c["reward"] = raw_rew
+				c["title"] = "[%s] Source %dt %s" % [tag_name, raw_qty, raw_item]
+			"delivery":
+				var trades := best_trades(system, dest, day, 3)
+				var del_item := String(trades[0]["item"]) if not trades.is_empty() else "Medical Isotopes"
+				var del_qty := rng.randi_range(2, 4)
+				var del_rew := roundi(float(sell_price(dest, del_item, day) * del_qty * 1.55 + 310) * zone_mult)
+				c["item"] = del_item
+				c["qty"] = del_qty
+				c["reward"] = del_rew
+				c["title"] = "[%s] Haul %dt %s -> %s" % [tag_name, del_qty, del_item, StarSystems.system_label(dest)]
+			"smuggle":
+				var sm_item := "Narcotics" if rng.randi() % 2 == 0 else "Battle Weapons"
+				var sm_qty := rng.randi_range(2, 3)
+				var sm_rew := roundi(float(sell_price(dest, sm_item, day) * sm_qty * 1.85 + 460) * zone_mult)
+				c["item"] = sm_item
+				c["qty"] = sm_qty
+				c["rep_reward"] = 15
+				c["reward"] = sm_rew
+				c["title"] = "[%s] Off-Manifest %dt %s -> %s" % [tag_name, sm_qty, sm_item, StarSystems.system_label(dest)]
+			"patrol":
+				var kills_need := rng.randi_range(2, 4)
+				c["kills_needed"] = kills_need
+				c["dest_system"] = ""
+				c["rep_reward"] = 14
+				c["reward"] = roundi(float(kills_need * 320 + 220) * zone_mult)
+				c["title"] = "[%s] Clear %d Hostile Contacts" % [tag_name, kills_need]
+			_:
+				c["kind"] = "courier"
+				c["reward"] = roundi(float(rng.randi_range(420, 740)) * zone_mult)
+				c["title"] = "[%s] Sealed Dispatch -> %s" % [tag_name, StarSystems.system_label(dest)]
+		out.append(c)
+	return out
+
+
+## Traveller Berth Passengers: High (2 berths, premium fare), Middle (1 berth), and Basic (1 berth) charters.
+static func generate_passengers(system: String, day: int, neighbor_systems: Array = []) -> Array[Dictionary]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = absi(hash("pax|%s|%d" % [system, day]))
+	var sys_meta := GalaxyNetwork.system_info(system)
+	var faction := String(sys_meta.get("faction", "TERRAN")).to_upper()
+	var wc := SystemLore.world_card(system)
+	var dests := _inhabited_destinations(system, neighbor_systems)
+	var tiers := [
+		{"tier": "HIGH", "berths": 2, "base": 680, "rep": 6},
+		{"tier": "MIDDLE", "berths": 1, "base": 360, "rep": 4},
+		{"tier": "BASIC", "berths": 1, "base": 210, "rep": 2},
+	]
+	var out: Array[Dictionary] = []
+	var sp := String(wc.get("starport", "C"))
+	var sp_mult := 1.15 if (sp == "A" or sp == "B") else 1.0
+	for i in tiers.size():
+		var t: Dictionary = tiers[i]
+		var tier_id := String(t["tier"])
+		var dest := dests[(rng.randi() + i) % dests.size()]
+		var roles: Array = PASSENGER_ROLES[tier_id]
+		var role := String(roles[rng.randi() % roles.size()])
+		var pname := "%s %s" % [
+			String(PATRON_FIRST_NAMES[rng.randi() % PATRON_FIRST_NAMES.size()]),
+			String(PATRON_LAST_NAMES[rng.randi() % PATRON_LAST_NAMES.size()]).capitalize(),
+		]
+		var fare := roundi(float(int(t["base"]) + rng.randi_range(0, 140)) * sp_mult)
+		out.append({
+			"id": "pax|%s|%s|%d|%d" % [system, dest, day, i],
+			"kind": "passenger",
+			"tier": tier_id,
+			"berths": int(t["berths"]),
+			"passenger_name": pname,
+			"passenger_role": role,
+			"title": "%s Passage: %s (%s) -> %s" % [tier_id.capitalize(), pname, role, StarSystems.system_label(dest)],
+			"origin_system": system,
+			"dest_system": dest,
+			"reward": fare,
+			"faction": faction,
+			"rep_reward": int(t["rep"]),
+		})
+	return out

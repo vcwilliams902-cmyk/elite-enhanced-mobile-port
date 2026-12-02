@@ -80,6 +80,13 @@ var completed_contracts: int = 0
 var hired_crew: Array[String] = []
 var fines: Dictionary = {}  # faction_id -> credits owed in unpaid customs/crime fines
 
+## Traveller Berth Passengers & Operating Upkeep Cycle (Step 5B).
+const UPKEEP_CYCLE_DAYS := 4
+const UPKEEP_PER_CREW := 120
+var active_passengers: Array[Dictionary] = []
+var upkeep_last_paid_day: int = 0
+var upkeep_overdue: int = 0
+
 ## Tabletop RPG Commander, Crew & Story Quest state (Step 3).
 var commander_name: String = "Vance"
 var commander_rank: String = "Ensign"
@@ -938,8 +945,11 @@ func add_owned_hull(hull_id: String) -> void:
 func claim_salvage_hull(hull_id: String) -> bool:
 	if hull_id == "" or not ShipHulls.has(hull_id):
 		return false
+	var prev_cargo := total_cargo()
 	add_owned_hull(hull_id)
 	set_loadout(ShipLoadout.stock(hull_id))
+	if prev_cargo > cargo_cap:
+		cargo_cap = prev_cargo
 	hull_hp = hull_max
 	shield_hp = shield_max
 	fuel_pct = 100
@@ -960,3 +970,153 @@ func recruit_crew_member(member: Dictionary) -> bool:
 	if tag != "" and not hired_crew.has(tag):
 		hired_crew.append(tag)
 	return true
+
+
+# ---------------------------------------------------------------------------
+# Traveller Berth Passengers & Crew / Hull Operating Upkeep (Step 5B)
+# ---------------------------------------------------------------------------
+
+## Passenger stateroom berths available on the active hull.
+func passenger_berths() -> int:
+	var lo := ship_loadout()
+	var hid := String(lo.get("hull", ShipHulls.STARTER))
+	match hid:
+		"linnet":
+			return 1
+		"wren", "sidewinder":
+			return 2
+		"beowulf":
+			return 4
+		"cobra", "viper", "adder":
+			return 3
+		"hauler", "type6", "keelback":
+			return 4
+		"asp", "python", "krait":
+			return 6
+	var h := ShipHulls.get_hull(hid)
+	var hull_base := int(h.get("hull_max", 100))
+	return clampi(int(hull_base / 50), 1, 8)
+
+
+func used_berths() -> int:
+	var used := 0
+	for p: Dictionary in active_passengers:
+		used += maxi(1, int(p.get("berths", 1)))
+	return used
+
+
+func free_berths() -> int:
+	return maxi(0, passenger_berths() - used_berths())
+
+
+func has_passenger(pax_id: String) -> bool:
+	for p: Dictionary in active_passengers:
+		if String(p.get("id", "")) == pax_id:
+			return true
+	return false
+
+
+func board_passenger(pax: Dictionary) -> bool:
+	var pid := String(pax.get("id", ""))
+	var need := maxi(1, int(pax.get("berths", 1)))
+	if pid == "" or has_passenger(pid) or free_berths() < need:
+		return false
+	active_passengers.append(pax.duplicate(true))
+	return true
+
+
+func can_disembark_passenger(pax: Dictionary) -> bool:
+	var dest := String(pax.get("dest_system", ""))
+	return dest != "" and dest == current_system
+
+
+func ready_passengers_here() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p: Dictionary in active_passengers:
+		if can_disembark_passenger(p):
+			out.append(p)
+	return out
+
+
+func disembark_passenger(pax_id: String) -> int:
+	for i in active_passengers.size():
+		var p := active_passengers[i]
+		if String(p.get("id", "")) != pax_id:
+			continue
+		if not can_disembark_passenger(p):
+			return 0
+		var pay := int(p.get("reward", 0))
+		credits += pay
+		trade_profit_total += pay
+		var fac := String(p.get("faction", ""))
+		var rep_gain := int(p.get("rep_reward", 0))
+		if fac != "" and rep_gain != 0:
+			adjust_faction_rep(fac, rep_gain)
+		active_passengers.remove_at(i)
+		return pay
+	return 0
+
+
+func crew_count() -> int:
+	return maxi(crew_roster.size(), hired_crew.size())
+
+
+func hull_cycle_upkeep() -> int:
+	var lo := ship_loadout()
+	var hid := String(lo.get("hull", ShipHulls.STARTER))
+	match hid:
+		"linnet":
+			return 80
+		"beowulf":
+			return 220
+	return clampi(roundi(float(hull_max) * 1.4), 80, 480)
+
+
+func cycle_upkeep_breakdown() -> Dictionary:
+	var c_cnt := crew_count()
+	var c_cost := c_cnt * UPKEEP_PER_CREW
+	var h_cost := hull_cycle_upkeep()
+	var total := c_cost + h_cost
+	var since_paid := maxi(0, market_day - upkeep_last_paid_day)
+	var rem := UPKEEP_CYCLE_DAYS - (since_paid % UPKEEP_CYCLE_DAYS)
+	if since_paid > 0 and since_paid % UPKEEP_CYCLE_DAYS == 0:
+		rem = UPKEEP_CYCLE_DAYS
+	return {
+		"crew_count": c_cnt,
+		"crew_cost": c_cost,
+		"hull_cost": h_cost,
+		"cycle_total": total,
+		"days_until_due": rem,
+		"overdue": upkeep_overdue,
+	}
+
+
+## Advance market_day by `days` (on jump) and bill crew/hull operating upkeep every UPKEEP_CYCLE_DAYS.
+func advance_market_day(days: int = 1) -> Dictionary:
+	var step := maxi(1, days)
+	var prev_cycles := int(maxi(0, market_day - upkeep_last_paid_day) / UPKEEP_CYCLE_DAYS)
+	market_day += step
+	var new_cycles := int(maxi(0, market_day - upkeep_last_paid_day) / UPKEEP_CYCLE_DAYS)
+	var cycles_crossed := maxi(0, new_cycles - prev_cycles)
+	var billed := 0
+	if cycles_crossed > 0:
+		var bd := cycle_upkeep_breakdown()
+		billed = int(bd["cycle_total"]) * cycles_crossed
+		upkeep_overdue += billed
+	return {
+		"day": market_day,
+		"cycles_crossed": cycles_crossed,
+		"upkeep_billed": billed,
+		"overdue": upkeep_overdue,
+	}
+
+
+## Pay outstanding crew & hull operating upkeep. Returns credits paid (0 if none or insufficient funds).
+func pay_upkeep() -> int:
+	if upkeep_overdue <= 0 or credits < upkeep_overdue:
+		return 0
+	var paid := upkeep_overdue
+	credits -= paid
+	upkeep_overdue = 0
+	upkeep_last_paid_day = market_day
+	return paid

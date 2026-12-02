@@ -1434,7 +1434,14 @@ func _jump_to(dest: String, restoring: bool = false, via_drive: bool = false) ->
 	_customs_scan_t = 0.0
 	_customs_scan_dur = 0.0
 	if not restoring:
-		GameState.market_day += 1
+		var day_res := GameState.advance_market_day(1)
+		var billed := int(day_res.get("upkeep_billed", 0))
+		if billed > 0:
+			_show_toast("CREW & HULL UPKEEP DUE: %s CR (PAY IN STATION SERVICES)" % SpaceUI.format_int(GameState.upkeep_overdue), 4.5, "warn")
+		else:
+			var pax_ready := GameState.ready_passengers_here()
+			if not pax_ready.is_empty():
+				_show_toast("%d PASSENGER(S) ARRIVED — DOCK TO DISEMBARK & COLLECT FARE" % pax_ready.size(), 4.5, "chime")
 	_solar.rebuild(def)
 	_solar.set_time_days(OrbitFrame.FROZEN_DAY)
 	_gates.rebuild(dest, _stars)

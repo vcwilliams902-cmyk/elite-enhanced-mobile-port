@@ -260,8 +260,10 @@ static func build_contracts(list: VBoxContainer, on_changed: Callable) -> void:
 	var day := GameState.market_day
 
 	var stats_lbl := SpaceUI.make_label(12, SpaceUI.COL_CYAN_HI, true)
-	stats_lbl.text = "ACTIVE CONTRACTS: %d   |   COMPLETED: %d   |   SYSTEM: %s" % [
+	stats_lbl.text = "ACTIVE CONTRACTS: %d   |   BERTHS: %d/%d   |   COMPLETED: %d   |   SYSTEM: %s" % [
 		GameState.active_contracts.size(),
+		GameState.used_berths(),
+		GameState.passenger_berths(),
 		GameState.completed_contracts,
 		StarSystems.system_label(sys).to_upper(),
 	]
@@ -339,12 +341,160 @@ static func build_contracts(list: VBoxContainer, on_changed: Callable) -> void:
 			row.add_child(drop_btn)
 			list.add_child(row_panel)
 
-	# 2. Local BBS Available Contracts
+	# 1b. Boarded Berth Passengers (with DISEMBARK buttons at destination)
+	if not GameState.active_passengers.is_empty():
+		var pax_act_hdr := SpaceUI.make_label(12, SpaceUI.COL_GREEN, true)
+		pax_act_hdr.text = "\nBOARDED PASSENGERS (%d/%d BERTHS OCCUPIED)" % [GameState.used_berths(), GameState.passenger_berths()]
+		list.add_child(pax_act_hdr)
+		var pa_idx := 0
+		for p in GameState.active_passengers.duplicate():
+			var pid := String(p.get("id", ""))
+			var ready := GameState.can_disembark_passenger(p)
+			var dest := StarSystems.system_label(String(p.get("dest_system", "")))
+			var row_panel := _make_row_panel(pa_idx % 2 == 1)
+			pa_idx += 1
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			row_panel.add_child(row)
+
+			var tier := String(p.get("tier", "MIDDLE"))
+			var badge := SpaceUI.make_badge("%s · %dB" % [tier, int(p.get("berths", 1))], SpaceUI.COL_GREEN if ready else SpaceUI.COL_CYAN, SpaceUI.COL_INK, 10, 6, 2)
+			badge.custom_minimum_size = Vector2(78, 0)
+			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(badge)
+
+			var info_col := VBoxContainer.new()
+			info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var lbl := SpaceUI.make_label(13, SpaceUI.COL_GREEN if ready else SpaceUI.COL_TEXT, false)
+			lbl.text = "%s  (+%d CR)  [%s]" % [String(p.get("title", "")), int(p.get("reward", 0)), "ARRIVED" if ready else "DEST: %s" % dest.to_upper()]
+			info_col.add_child(lbl)
+			row.add_child(info_col)
+
+			if ready:
+				var dis_btn := Button.new()
+				dis_btn.text = "DISEMBARK"
+				dis_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				SpaceUI.style_button(dis_btn, SpaceUI.COL_GREEN, true)
+				dis_btn.pressed.connect(func() -> void:
+					var pay := GameState.disembark_passenger(pid)
+					if pay > 0:
+						last_feedback = "PASSENGER DISEMBARKED! FARE PAID +%d CR" % pay
+						last_feedback_color = SpaceUI.COL_GREEN
+						Sfx.ui("chime")
+						on_changed.call()
+				)
+				row.add_child(dis_btn)
+			list.add_child(row_panel)
+
+	var neighbors := StarSystems.links(sys)
+
+	# 2. Patron Board (SWN / Traveller World-Tag Contracts)
+	var patrons := Economy.generate_patron_jobs(sys, day, neighbors)
+	if not patrons.is_empty():
+		var pat_hdr := SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI, true)
+		pat_hdr.text = "\nPATRON BOARD — WORLD TAG CONTRACTS (%s)" % StarSystems.system_label(sys).to_upper()
+		list.add_child(pat_hdr)
+		var p_idx := 0
+		for pc in patrons:
+			var pcid := String(pc.get("id", ""))
+			var accepted := GameState.has_contract(pcid)
+			var contact_info := NpcPortrait.profile_for_contract(pc, sys)
+			var row_panel := _make_row_panel(p_idx % 2 == 1)
+			p_idx += 1
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			row_panel.add_child(row)
+
+			var portrait := NpcPortrait.new()
+			portrait.custom_minimum_size = Vector2(54, 54)
+			portrait.set_profile(contact_info["profile"] as Dictionary, String(contact_info["faction"]))
+			portrait.set_expression("neutral")
+			row.add_child(portrait)
+
+			var badge := SpaceUI.make_badge("PATRON", SpaceUI.COL_AMBER_HI, SpaceUI.COL_INK, 10, 6, 2)
+			badge.custom_minimum_size = Vector2(78, 0)
+			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(badge)
+
+			var info_col := VBoxContainer.new()
+			info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info_col.add_theme_constant_override("separation", 2)
+			var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT, false)
+			lbl.text = "%s  (%d CR)" % [String(pc.get("title", "")), int(pc.get("reward", 0))]
+			info_col.add_child(lbl)
+			var brief_lbl := SpaceUI.make_label(11, SpaceUI.COL_SILVER, false)
+			brief_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			brief_lbl.text = "\"%s\" — %s" % [String(pc.get("brief", "")), String(pc.get("client", ""))]
+			info_col.add_child(brief_lbl)
+			row.add_child(info_col)
+
+			var btn := Button.new()
+			btn.text = "ACCEPTED" if accepted else "ACCEPT"
+			btn.disabled = accepted
+			btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			SpaceUI.style_button(btn, SpaceUI.COL_AMBER, not accepted)
+			btn.pressed.connect(func() -> void:
+				if GameState.accept_contract(pc):
+					last_feedback = "PATRON CONTRACT ACCEPTED: %s" % String(pc.get("title", ""))
+					last_feedback_color = SpaceUI.COL_CYAN_HI
+					Sfx.ui("select")
+					on_changed.call()
+			)
+			row.add_child(btn)
+			list.add_child(row_panel)
+
+	# 3. Traveller Passenger Berths
+	var pax_board := Economy.generate_passengers(sys, day, neighbors)
+	if not pax_board.is_empty():
+		var pax_hdr := SpaceUI.make_label(12, SpaceUI.COL_CYAN_HI, true)
+		pax_hdr.text = "\nPASSENGER BERTHS (%d FREE / %d TOTAL ON HULL)" % [GameState.free_berths(), GameState.passenger_berths()]
+		list.add_child(pax_hdr)
+		var px_idx := 0
+		for px in pax_board:
+			var pxid := String(px.get("id", ""))
+			var boarded := GameState.has_passenger(pxid)
+			var need_b := maxi(1, int(px.get("berths", 1)))
+			var can_board := (not boarded) and GameState.free_berths() >= need_b
+			var row_panel := _make_row_panel(px_idx % 2 == 1)
+			px_idx += 1
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			row_panel.add_child(row)
+
+			var tier := String(px.get("tier", "MIDDLE"))
+			var tcol := SpaceUI.COL_AMBER_HI if tier == "HIGH" else (SpaceUI.COL_CYAN if tier == "MIDDLE" else SpaceUI.COL_SILVER)
+			var badge := SpaceUI.make_badge("%s · %dB" % [tier, need_b], tcol, SpaceUI.COL_INK, 10, 6, 2)
+			badge.custom_minimum_size = Vector2(78, 0)
+			badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(badge)
+
+			var info_col := VBoxContainer.new()
+			info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT, false)
+			lbl.text = "%s  (%d CR)" % [String(px.get("title", "")), int(px.get("reward", 0))]
+			info_col.add_child(lbl)
+			row.add_child(info_col)
+
+			var btn := Button.new()
+			btn.text = "ABOARD" if boarded else ("BOARD" if can_board else "NO BERTH")
+			btn.disabled = not can_board
+			btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			SpaceUI.style_button(btn, SpaceUI.COL_CYAN, can_board)
+			btn.pressed.connect(func() -> void:
+				if GameState.board_passenger(px):
+					last_feedback = "BOARDED: %s (%d BERTH)" % [String(px.get("passenger_name", "")), need_b]
+					last_feedback_color = SpaceUI.COL_GREEN
+					Sfx.ui("select")
+					on_changed.call()
+			)
+			row.add_child(btn)
+			list.add_child(row_panel)
+
+	# 4. Local BBS Available Contracts
 	var avail_hdr := SpaceUI.make_label(12, SpaceUI.COL_AMBER, true)
 	avail_hdr.text = "\nLOCAL BBS POSTINGS (%s // DAY %d)" % [GameState.station_name.to_upper(), day]
 	list.add_child(avail_hdr)
 
-	var neighbors := StarSystems.links(sys)
 	var board := Economy.generate_contracts(sys, day, neighbors, true)
 	var b_idx := 0
 	for c in board:
@@ -431,6 +581,14 @@ static func build_system_intel(list: VBoxContainer) -> void:
 		String(d["gdp"]).to_upper(),
 	]
 	list.add_child(stats)
+
+	var wc: Dictionary = d.get("world_card", SystemLore.world_card(sys))
+	var wc_lbl := SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI, true)
+	var tag_names: PackedStringArray = []
+	for td in wc.get("tags", []):
+		tag_names.append(String((td as Dictionary).get("name", "")).to_upper())
+	wc_lbl.text = "WORLD CARD: %s  ·  TAGS: %s" % [String(wc.get("uwp_line", "")), ", ".join(tag_names)]
+	list.add_child(wc_lbl)
 
 	var blurb_lbl := SpaceUI.make_label(13, SpaceUI.COL_TEXT, false)
 	blurb_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -620,6 +778,33 @@ static func build_services(list: VBoxContainer, on_changed: Callable) -> void:
 		)
 		list.add_child(rearm_btn)
 
+	# Traveller Crew & Hull Operating Upkeep Cycle
+	var uk := GameState.cycle_upkeep_breakdown()
+	var uk_info := SpaceUI.make_label(12, SpaceUI.COL_TEXT_DIM, true)
+	uk_info.text = "\nOPERATING UPKEEP: %s CR / %d JUMPS (HULL %d CR + %d CREW × %d CR)  ·  NEXT DUE IN %d JUMPS" % [
+		SpaceUI.format_int(int(uk["cycle_total"])),
+		GameState.UPKEEP_CYCLE_DAYS,
+		int(uk["hull_cost"]),
+		int(uk["crew_count"]),
+		GameState.UPKEEP_PER_CREW,
+		int(uk["days_until_due"]),
+	]
+	list.add_child(uk_info)
+	if int(uk["overdue"]) > 0:
+		var uk_btn := Button.new()
+		uk_btn.text = "PAY CREW & HULL UPKEEP DUE  (%s CR)" % SpaceUI.format_int(int(uk["overdue"]))
+		uk_btn.disabled = GameState.credits < int(uk["overdue"])
+		SpaceUI.style_button(uk_btn, SpaceUI.COL_AMBER_HI, true)
+		uk_btn.pressed.connect(func() -> void:
+			var paid := GameState.pay_upkeep()
+			if paid > 0:
+				last_feedback = "CREW & HULL UPKEEP PAID (-%s CR)" % SpaceUI.format_int(paid)
+				last_feedback_color = SpaceUI.COL_GREEN
+				Sfx.ui("chime")
+				on_changed.call()
+		)
+		list.add_child(uk_btn)
+
 
 ## Pilot rank with progress to the next one, then the installed hardpoints.
 static func build_pilot_status(list: VBoxContainer) -> void:
@@ -662,8 +847,13 @@ static func build_pilot_status(list: VBoxContainer) -> void:
 		weapon_names.append(ShipModules.display_name(String(w["id"])))
 	var upg_lbl := SpaceUI.make_label(13, SpaceUI.COL_CYAN_HI)
 	upg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	upg_lbl.text = "\n%s  ·  JUMP %.2f LY  ·  WEAPONS: %s" % [String(ShipHulls.get_hull(String(st["hull"]))["name"]).to_upper(),
-		float(st["jump_range_ly"]), ", ".join(weapon_names) if not weapon_names.is_empty() else "NONE"]
+	upg_lbl.text = "\n%s  ·  JUMP %.2f LY  ·  BERTHS %d/%d  ·  WEAPONS: %s" % [
+		String(ShipHulls.get_hull(String(st["hull"]))["name"]).to_upper(),
+		float(st["jump_range_ly"]),
+		GameState.used_berths(),
+		GameState.passenger_berths(),
+		", ".join(weapon_names) if not weapon_names.is_empty() else "NONE",
+	]
 	list.add_child(upg_lbl)
 
 	if not GameState.hired_crew.is_empty():
@@ -671,3 +861,13 @@ static func build_pilot_status(list: VBoxContainer) -> void:
 		crew_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		crew_lbl.text = "CREW ABOARD: %s  (Active Nav/Eng/Tac bonuses applied)" % ", ".join(GameState.hired_crew)
 		list.add_child(crew_lbl)
+
+	var uk := GameState.cycle_upkeep_breakdown()
+	var uk_lbl := SpaceUI.make_label(12, SpaceUI.COL_RED if int(uk["overdue"]) > 0 else SpaceUI.COL_TEXT_DIM, true)
+	if int(uk["overdue"]) > 0:
+		uk_lbl.text = "UPKEEP OVERDUE: %s CR  (Pay in Station Services · %s CR / %d jumps)" % [
+			SpaceUI.format_int(int(uk["overdue"])), SpaceUI.format_int(int(uk["cycle_total"])), GameState.UPKEEP_CYCLE_DAYS]
+	else:
+		uk_lbl.text = "OPERATING UPKEEP: %s CR / %d jumps  ·  Next due in %d jumps" % [
+			SpaceUI.format_int(int(uk["cycle_total"])), GameState.UPKEEP_CYCLE_DAYS, int(uk["days_until_due"])]
+	list.add_child(uk_lbl)
