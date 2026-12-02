@@ -2490,9 +2490,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_E:
 			if ship.docked:
 				_exit_to_promenade()
-		KEY_F1:
-			if event.ctrl_pressed and event.shift_pressed:
-				get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 		KEY_F3:
 			if ps2_post != null:
 				ps2_post.cycle_preset()

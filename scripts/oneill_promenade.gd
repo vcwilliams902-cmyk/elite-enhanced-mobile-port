@@ -530,8 +530,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_terminal(String(nearby_station["id"]))
 	elif event.keycode == KEY_R:
 		_spawn_player_on_promenade()
-	elif event.keycode == KEY_F1:
-		get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 	elif event.keycode == KEY_F2:
 		transition_requested.emit("flight", 0)
 	elif event.keycode == KEY_F3 and ps2_post != null:

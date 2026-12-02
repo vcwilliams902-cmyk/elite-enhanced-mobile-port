@@ -593,7 +593,7 @@ const PALETTE := {
 	"d1_rib": "7c8c9e", "d1_wall": "acb8c2", "d1_wall2": "92a0ae", "d3_rib": "a09a94", "d3_wall": "d4ccbc",
 	"d3_wall2": "c2b49c", "d4_wall2": "bcbeba", "d5_rib": "606e86", "d5_wall": "b6c0cc", "d5_wall2": "96a4b8",
 	"hazard": "e2a82c",
-	# ship floors as the game draws them (TNG_Carpet_Teal / _Crimson / Deck_Grate in tng_ship_interior_scene.gd)
+	# ship floors as the game draws them (TNG_Carpet_Teal / _Crimson / Deck_Grate, from the retired walkable interior)
 	"carpet_teal": "1f5670", "carpet_bridge": "22406a", "grate": "8c96a4",
 	# hero hull (HeroShipBuilder HS_* colours)
 	"hs_silver": "dbe0e6", "hs_cobalt": "295cc2", "hs_dark": "333d52", "hs_amber": "eb8a29",

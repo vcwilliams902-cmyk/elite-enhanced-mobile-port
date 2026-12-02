@@ -35,7 +35,7 @@ func _run() -> void:
 	root.add_child(pg1)
 	await _wait(15)
 	var ship1 = pg1.ship
-	_check("classic load starts docked in hangar", ship1.docked and int(pg1.get("_zone_kind")) == 4,
+	_check("classic load starts docked in hangar", ship1.docked and int(pg1.get("_zone_kind")) == _hangar(),
 		"docked=%s zone=%s" % [ship1.docked, str(pg1.get("_zone_kind"))])
 	_check("classic load uses classic dock", bool(pg1.call("_uses_classic_dock")))
 
@@ -49,7 +49,7 @@ func _run() -> void:
 	# Dock back at the classic station and verify it enters HangarZone cleanly and can launch again
 	ship1.toggle_auto_dock()
 	await _wait(90)
-	_check("classic re-dock enters hangar", ship1.docked and int(pg1.get("_zone_kind")) == 4,
+	_check("classic re-dock enters hangar", ship1.docked and int(pg1.get("_zone_kind")) == _hangar(),
 		"docked=%s zone=%s" % [ship1.docked, str(pg1.get("_zone_kind"))])
 	pg1.call("_on_hangar_launch_requested")
 	await _wait(90)
@@ -70,7 +70,7 @@ func _run() -> void:
 	root.add_child(pg2)
 	await _wait(15)
 	var ship2 = pg2.ship
-	_check("O'Neill load starts docked in hangar", ship2.docked and int(pg2.get("_zone_kind")) == 4,
+	_check("O'Neill load starts docked in hangar", ship2.docked and int(pg2.get("_zone_kind")) == _hangar(),
 		"docked=%s zone=%s" % [ship2.docked, str(pg2.get("_zone_kind"))])
 
 	# Trigger launch via StationMenu -> LAUNCH from inside hangar
@@ -89,6 +89,11 @@ func _run() -> void:
 	SaveGame.base_dir = "user://"
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+func _hangar() -> int:
+	var consts: Dictionary = (load("res://scripts/space_playground.gd") as GDScript).get_script_constant_map()
+	return int((consts.get("Zone", {}) as Dictionary).get("HANGAR", -1))
 
 
 func _wait(frames: int) -> void:

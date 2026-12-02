@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Headless check for the whole loop in one scene (berth ring, 2026-11-29; Pad 0 is retired): on foot at the foot of
-## the stern ramp on pad A-1 in the docking hall (StationBerths), board, lift off the berth, fly out of the mail slot to open space, fly back in and
+## the stern ramp on pad A-1 in the docking hall (StationBerths), board straight into the cockpit (no walkable
+## interior since the coalition-privateer GDD), lift off the berth, fly out of the mail slot to open space, fly back in and
 ## settle on berth A-1, walk down the ramp. Nothing is teleported: the ship flies the whole way.
 ## Run: godot --headless --path <project> --fixed-fps 60 --script res://tests/launch_dock_loop_test.gd
 
@@ -23,6 +24,7 @@ var prev_vel := Vector3.ZERO
 
 
 var skipped := false
+var zone_ids: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -34,6 +36,7 @@ func _initialize() -> void:
 		skipped = true
 		quit(0)
 		return
+	zone_ids = consts.get("Zone", {})
 	var gs := root.get_node("GameState")
 	gs.set("spawn_in_promenade", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
@@ -51,26 +54,23 @@ func _physics_process(_delta: float) -> bool:
 	match phase:
 		0:
 			if frame == 30:
-				_check("starts on foot", int(pg.get("_zone_kind")) == 1 and pg.walk_player.cam.current)
+				_check("starts on foot", _on_foot() and pg.walk_player.cam.current, "zone %d" % int(pg.get("_zone_kind")))
 				_check("ship is docked on berth A-1", ship.docked and ship.at_berth() and pg.pad.global_position.length() < 0.05, "%.3f m" % pg.pad.global_position.length())
 				var ramp_d: float = pg.walk_player.global_position.distance_to(pg.berth_port.ramp_foot_world())
 				_check("player stands at the foot of the stern ramp", ramp_d < 2.0, "%.2f m" % ramp_d)
 				var floor_gap := _floor_gap()
 				_check("gantry holds the player", floor_gap < 3.0, "%.2f m to floor" % floor_gap)
-				var cls: GDScript = load("res://scripts/tng_ship_interior_scene.gd")
-				pg.call("_begin_transition", "ship", cls.call("bridge_deck"))
+				pg.call("_begin_transition", "launch", 0)
 				_next()
 		1:
-			if phase_frame == 90:
-				_check("boards the ship", int(pg.get("_zone_kind")) == 2)
-				_check("bridge windows show the outside", pg._windows.is_drawing() and pg.sector_root.visible)
-				pg._zones[2].emit_signal("transition_requested", "launch", 0)
+			if phase_frame == 120:
+				_check("boards straight into the cockpit", int(pg.get("_zone_kind")) == int(zone_ids.get("FLIGHT", 0)) and ship.use_cockpit_cam)
+				_check("boarding puts the pilot on the berth, not in space",
+					ship.docked and ship.pilot_active and ship.region == StationFlightVolume.Region.TUNNEL and pg.pad.global_position.length() < 0.05)
+				_check("the station is drawn around the ship", pg.sector_root.visible)
 				_next()
 		2:
-			if phase_frame == 120:
-				_check("bridge launch puts the pilot on the berth, not in space",
-					ship.docked and ship.pilot_active and ship.region == StationFlightVolume.Region.TUNNEL and pg.pad.global_position.length() < 0.05)
-				_check("pilot is in the captain's chair", pg._bridge.is_seated() and pg.walk_player.cam.current)
+			if phase_frame == 2:
 				_key(KEY_W)
 				_next()
 		3:
@@ -121,7 +121,7 @@ func _physics_process(_delta: float) -> bool:
 				_next()
 		7:
 			if phase_frame == 120:
-				_check("E walks down the ramp onto the gantry", int(pg.get("_zone_kind")) == 1 and pg.walk_player.cam.current)
+				_check("E walks down the ramp onto the gantry", _on_foot() and pg.walk_player.cam.current, "zone %d" % int(pg.get("_zone_kind")))
 				var ramp_d: float = pg.walk_player.global_position.distance_to(pg.berth_port.ramp_foot_world())
 				_check("at the foot of the ramp", ramp_d < 2.5, "%.2f m" % ramp_d)
 				_next()
@@ -132,6 +132,12 @@ func _physics_process(_delta: float) -> bool:
 				_check("still the same scene", is_instance_id_valid(host_id) and instance_from_id(host_id) == pg)
 				return _finish()
 	return false
+
+
+## On foot in the docking hall: the hangar zone (or the promenade, which the hall belongs to).
+func _on_foot() -> bool:
+	var z := int(pg.get("_zone_kind"))
+	return z == int(zone_ids.get("HANGAR", -1)) or z == int(zone_ids.get("PROMENADE", -1))
 
 
 func _next() -> void:

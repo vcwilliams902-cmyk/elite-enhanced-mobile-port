@@ -2,7 +2,7 @@ class_name TradeTerminalUI
 extends RefCounted
 
 ## Shared Tactical Terminal views for Commodities Markets, BBS Contracts, and System Intel,
-## used by both ONeillPromenade and TNGShipInterior so trade UX is identical everywhere.
+## used by ONeillPromenade and the station menus so trade UX is identical everywhere.
 
 static var last_feedback: String = ""
 static var last_feedback_color: Color = SpaceUI.COL_GREEN

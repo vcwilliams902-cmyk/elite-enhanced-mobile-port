@@ -104,13 +104,7 @@ var commander_name: String = "Vance"
 var commander_rank: String = "Ensign"
 var owned_hulls: Array[String] = [ShipHulls.STARTER]
 var crew_roster: Array[Dictionary] = []
-var story_quests: Dictionary = {
-	"beowulf_mayday": {
-		"stage": "NOT_STARTED",
-		"saucer_telemetry": false,
-		"captain_recruited": false,
-	},
-}
+var story_quests: Dictionary = {}
 
 ## Legacy mission list kept for backward compatibility with older saves/tests.
 var missions: Array[Dictionary] = [
