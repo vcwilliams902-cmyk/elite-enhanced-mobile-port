@@ -214,6 +214,9 @@ static func build_ship_node(hull: Dictionary, opts: Dictionary = {}) -> Node3D:
 	for s in stations:
 		rings.append(_station_ring(s, style))
 
+	# Smooth vertex normals for the curved prow, collar and nose cap (flat per-quad shading faceted the radome).
+	var ring_n: Array = _ring_normals(rings, stations)
+
 	for s_idx in range(stations.size() - 1):
 		var r0: Array = rings[s_idx]
 		var r1: Array = rings[s_idx + 1]
@@ -233,7 +236,12 @@ static func build_ship_node(hull: Dictionary, opts: Dictionary = {}) -> Node3D:
 			var col := _quad_paint(p, zone, c_primary, c_secondary, c_accent)
 			var mid_pt := (a + b + c + d) * 0.25
 			var hint := Vector3(mid_pt.x, mid_pt.y - yc_mid, mid_pt.z - z_mid)
-			_push_quad_outward(hull_st, a, b, c, d, col, hint)
+			if zone == "prow" or zone == "collar" or zone == "nose_cap":
+				var nr0: Array = ring_n[s_idx]
+				var nr1: Array = ring_n[s_idx + 1]
+				_push_quad_smooth(hull_st, a, b, c, d, nr0[p], nr1[p], nr1[np], nr0[np], col, hint)
+			else:
+				_push_quad_outward(hull_st, a, b, c, d, col, hint)
 
 	_cap_ring(hull_st, rings[0], true, c_secondary)
 	_cap_ring(hull_st, rings[rings.size() - 1], false, c_secondary)
@@ -1378,6 +1386,37 @@ static func _push_tri_outward(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector
 static func _push_quad_outward(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, hint: Vector3) -> void:
 	_push_tri_outward(st, a, b, c, col, hint)
 	_push_tri_outward(st, a, c, d, col, hint)
+
+
+## Smooth per-vertex normals over a station ring grid (rows = stations, columns = ring points, periodic).
+static func _ring_normals(rings: Array, stations: Array[Dictionary]) -> Array:
+	var rows := rings.size()
+	var out: Array = []
+	for si in rows:
+		var cur: Array = rings[si]
+		var cols := cur.size()
+		var row: Array[Vector3] = []
+		var yc := (float(stations[si]["y_bot"]) + float(stations[si]["y_top"])) * 0.5
+		for p in cols:
+			var pt: Vector3 = cur[p]
+			var du: Vector3 = (cur[(p + 1) % cols] as Vector3) - (cur[(p - 1 + cols) % cols] as Vector3)
+			var dv: Vector3
+			if si == 0:
+				dv = (rings[1] as Array)[p] - pt
+			elif si == rows - 1:
+				dv = pt - (rings[rows - 2] as Array)[p]
+			else:
+				dv = (rings[si + 1] as Array)[p] - (rings[si - 1] as Array)[p]
+			var n := dv.cross(du)
+			if n.length_squared() < 1e-10:
+				n = Vector3.UP
+			n = n.normalized()
+			var axis_out := pt - Vector3(0.0, yc, pt.z)
+			if n.dot(axis_out) < 0.0:
+				n = -n
+			row.append(n)
+		out.append(row)
+	return out
 
 
 static func _sample_station(stations: Array[Dictionary], z: float) -> Dictionary:
