@@ -1,5 +1,17 @@
 extends Node
 
+## Headless presentation mode: 3D scenes subscribe to view_mode_changed and render
+## the active view without owning career/mission state.
+enum ViewMode { FLIGHT, PROMENADE, OUTPOST_VISTA }
+
+signal view_mode_changed(new_mode: int, context: Dictionary)
+signal rank_changed(new_rank: String, old_rank: String)
+signal state_changed()
+
+var view_mode: int = ViewMode.FLIGHT
+var docked_location_id: String = ""
+var docked_context: Dictionary = {}
+
 var credits: int = 1000
 var cargo_cap: int = 20
 var hull_hp: int = 78
@@ -346,6 +358,8 @@ func turn_in_contract(contract_id: String) -> int:
 		if fac != "" and rep_gain != 0:
 			adjust_faction_rep(fac, rep_gain)
 		active_contracts.remove_at(i)
+		check_rank_promotion()
+		state_changed.emit()
 		return reward
 	return 0
 
@@ -378,17 +392,17 @@ func faction_standing_label(faction_id: String) -> String:
 	return "NEUTRAL"
 
 
-## Classic Elite pilot rank driven by combat kills, completed contracts, and net trade profit.
-## Elite's ladder: [rank, score needed]. Score = kills x 12 + contracts x 10 + trade profit / 400.
+## Coalition Service Officer rank ladder driven by contracts, exploration, combat, and trade.
+## Score = kills x 12 + contracts x 10 + trade profit / 400 + exploration profit / 400.
 const RANKS := [
-	["HARMLESS", 0],
-	["MOSTLY HARMLESS", 8],
-	["POOR", 24],
-	["AVERAGE", 55],
-	["COMPETENT", 110],
-	["DANGEROUS", 210],
-	["DEADLY", 360],
-	["ELITE", 600],
+	["ENSIGN", 0],
+	["LIEUTENANT JG", 12],
+	["LIEUTENANT", 35],
+	["LT. COMMANDER", 75],
+	["COMMANDER", 140],
+	["CAPTAIN", 250],
+	["REAR ADMIRAL", 420],
+	["ADMIRAL", 650],
 ]
 
 
@@ -396,8 +410,62 @@ func rank_score() -> int:
 	return kills * 12 + completed_contracts * 10 + (trade_profit_total / 400) + (exploration_profit_total / 400)
 
 
+func coalition_rank_index() -> int:
+	var score := rank_score()
+	var i := 0
+	while i + 1 < RANKS.size() and score >= int(RANKS[i + 1][1]):
+		i += 1
+	return i
+
+
 func pilot_rank() -> String:
 	return String(rank_progress()["rank"])
+
+
+## Syncs commander_rank with the current rank_score and emits rank_changed on promotion.
+## Returns the new rank string if promoted, or "" otherwise.
+func check_rank_promotion() -> String:
+	var current := pilot_rank()
+	if current.to_upper() != commander_rank.to_upper():
+		var prev := commander_rank
+		commander_rank = current
+		rank_changed.emit(current, prev)
+		state_changed.emit()
+		return current
+	return ""
+
+
+## Headless view-mode transitions: 3D scenes observe view_mode_changed.
+func set_view_mode(mode: int, context: Dictionary = {}) -> void:
+	view_mode = mode
+	docked_context = context.duplicate(true)
+	if mode == ViewMode.FLIGHT:
+		ship_location_mode = "IN_SPACE"
+		docked_location_id = ""
+	else:
+		ship_location_mode = "DOCKED_STATION"
+		docked_location_id = String(context.get("location_id", station_name))
+	view_mode_changed.emit(view_mode, docked_context)
+	state_changed.emit()
+
+
+func dock_at_promenade(station_id: String = "") -> void:
+	var loc := station_id if station_id != "" else station_name
+	station_name = loc
+	set_view_mode(ViewMode.PROMENADE, {"location_id": loc, "kind": "promenade"})
+
+
+func land_at_outpost(outpost_id: String, planet_name: String = "") -> void:
+	station_name = outpost_id
+	set_view_mode(ViewMode.OUTPOST_VISTA, {
+		"location_id": outpost_id,
+		"planet_name": planet_name,
+		"kind": "outpost_vista",
+	})
+
+
+func launch_to_flight() -> void:
+	set_view_mode(ViewMode.FLIGHT, {})
 
 
 ## Current rank, the next one and how far along the pilot is: {rank, next, score, floor, need, ratio}.
@@ -872,7 +940,18 @@ func sell_cartographics() -> Dictionary:
 	credits += payout
 	exploration_profit_total += payout
 	unsold_cartographics.clear()
+	check_rank_promotion()
+	state_changed.emit()
 	return {"count": count, "payout": payout}
+
+
+func record_kill(bounty: int = 0) -> String:
+	kills += 1
+	if bounty > 0:
+		credits += bounty
+	var promoted := check_rank_promotion()
+	state_changed.emit()
+	return promoted
 
 
 func add_fine(faction_id: String, amount: int) -> void:

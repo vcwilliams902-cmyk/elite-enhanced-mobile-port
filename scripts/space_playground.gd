@@ -15,24 +15,14 @@ const DUST_HALF := 80.0
 const COLLISION_COOLDOWN_S := 0.75
 
 const PROMENADE_SCENE := preload("res://scenes/ONeillPromenade.tscn")
-const SHIP_SCENE_PATH := "res://scenes/TNGShipInterior.tscn"
-## The ship's rooms are bigger than the hull they are in, so they live in their own spot of the sector, kept apart
-## by layers rather than distance: they draw only on ShipWindows.ROOM_LAYER (hidden when not aboard), sector lights
-## leave that layer alone, and their bodies sit on physics layer ROOM_BODY_BIT, which only the walker touches while
-## aboard. Kept within ~2 km of the origin on purpose: at 72 km (the old offset) 32-bit positions only resolve ~4 mm,
-## so 2-3 mm trim offsets z-fought and the walker's contacts on the stairs were just as coarse. Here they resolve ~0.1 mm.
-const SHIP_ZONE_OFFSET := Vector3(0.0, -1500.0, 0.0)
-const AWAY_ZONE_OFFSET := Vector3(0.0, -3200.0, 0.0)
 const HANGAR_ZONE_OFFSET := Vector3(0.0, -4800.0, 0.0)
 const SITE_ZONE_OFFSET := Vector3(0.0, -6400.0, 0.0)
 const PROMENADE_SITE_PATH := "res://sites/pacifica_promenade.site"
-const ROOM_BODY_BIT := 10     # physics layer 11: everything solid in the ship's rooms
-const ROOM_WALKER_BIT := 11   # physics layer 12: the walker while aboard (room areas look for this)
+const ROOM_BODY_BIT := 10     # physics layer 11: isolated room bodies (hangar/promenade site)
+const ROOM_WALKER_BIT := 11   # physics layer 12: walker while inside isolated rooms
 const WALKER_LAYER := 2       # the walker's usual layer / mask (Player.tscn)
 const WALKER_MASK := 1
-const BeowulfMaydayQuestRef := preload("res://scripts/quests/beowulf_mayday.gd")
 const QuestLogUIRef := preload("res://scripts/quests/quest_log_ui.gd")
-const AwayZoneRef := preload("res://scripts/away/away_zone.gd")
 const HangarZoneRef := preload("res://scripts/station/hangar_zone.gd")
 const SiteZoneRef := preload("res://scripts/site/site_zone.gd")
 const RadioChatterRef := preload("res://scripts/audio/radio_chatter.gd")
@@ -51,8 +41,8 @@ const JUMP_HOLD_S := 1.4
 const JUMP_FADE_OUT_S := 0.9
 const ARRIVE_SPEED := 120.0   # m/s, coasting out of the far gate
 
-## Who the player is right now: flying, promenade, ship interior, away mission, sunken hangar, or .site concourse/outpost.
-enum Zone { FLIGHT, PROMENADE, SHIP, AWAY, HANGAR, SITE }
+## Who the player is right now: flying, O'Neill promenade, sunken hangar, or .site promenade concourse.
+enum Zone { FLIGHT, PROMENADE, HANGAR, SITE }
 
 ## Off: docking opens the station menu (Elite style) and the promenade is not walked. The walking code is all still
 ## here; set this back to true to bring the on-foot station and boarding ramp back.
@@ -71,11 +61,7 @@ const WALKABLE_INTERIORS := true
 var logical_ship_pos: Vector3 = Vector3.ZERO
 var waypoints: Array[Dictionary] = []
 var active_wp_idx: int = 0
-var walking_interior: bool = false
-var _last_ship_walk_xf: Transform3D = Transform3D.IDENTITY
 var _zone_kind: int = Zone.FLIGHT
-var _zones: Dictionary = {}       # Zone -> zone root (Node3D), built on first visit
-var _zone_envs: Dictionary = {}   # Zone -> the Environment that zone was authored with
 var _space_env: Environment
 var _zone_busy: bool = false
 
@@ -92,10 +78,7 @@ var _habitat_sun_energy: float = 1.9
 var _space_sun_energy: float = 1.9
 var inside_t: float = 0.0   # 0 = lit by open space, 1 = lit by the habitat
 var spin_lock: float = 0.0  # 0 = stars hold still, 1 = the habitat holds still
-var _bridge: BridgeStation   # the captain's chair, holo screen and scanner
 var _landing_hud: LandingHud
-var _windows: ShipWindows   # live view out of the interior's windows
-var _living_window: StarterLivingWindow   # the Starter's living-room portholes, seen while walking its interior
 var _sector_angle: float = 0.0
 var combat: CombatManager = null
 var asteroid_field: AsteroidField = null
@@ -154,15 +137,8 @@ var _galaxy_map_layer: CanvasLayer = null
 var _galaxy_map: GalaxyMap = null
 var _galaxy_map_open: bool = false
 var _room_isolate_cb: Callable = Callable()
-var _beowulf_beacon_sol: Vec3D = null
-var _beowulf_wreck: Node3D = null
-var _beowulf_saucer: Saucer = null
-var _beowulf_hail_delay: float = 11.0
-var _beowulf_board_prompt_t: float = 0.0
-var _away_zone: AwayZoneRef = null
 var _quest_log_ui: QuestLogUIRef = null
 var _quest_log_open: bool = false
-var _phase2_outpost_sol: Vec3D = null
 var _hangar_zone: HangarZoneRef = null
 var _site_zone: SiteZoneRef = null
 var _radio_chatter: RadioChatterRef = null
@@ -222,12 +198,15 @@ func _ready() -> void:
 	add_child(berth_port)
 	var fv := station_ext.flight_volume
 	berth_port.setup(station_ext.spinning_drum, walk_player, habitat, station_ext.berth_markers, func(u: float, z: float) -> float: return fv.ground_height(u, z))
-	berth_port.board_requested.connect(func() -> void: _begin_transition("ship", TNGShipInteriorScene.default_boarding_deck()))
+	berth_port.board_requested.connect(func() -> void: _begin_transition("flight", 0))
 	transit_line = TransitLine.new()
 	transit_line.name = "TransitLine"
 	add_child(transit_line)
 	transit_line.setup(station_ext.spinning_drum, walk_player, habitat, _live_env, func(u: float, z: float) -> float: return fv.ground_height(u, z), self)
-	_set_walk_mode(false)
+	walk_player.visible = false
+	walk_player.set_physics_process(false)
+	if walk_collider != null:
+		walk_collider.disabled = true
 	_build_solar_system()
 	_build_waypoint_buoys()
 	_station_wp_count = waypoints.size()
@@ -264,17 +243,14 @@ func _ready() -> void:
 		GameState.spawn_docked_in_hangar = false
 		_begin_docked()
 	elif GameState.spawn_in_ship or GameState.spawn_in_promenade:
-		# Entry from another scene: the ship is on its pad, and the player is already on foot.
-		var to_ship := GameState.spawn_in_ship
+		# Entry from another scene: ship is on its berth. O'Neill hubs enter the promenade hangar; classic docks open the station menu.
 		GameState.spawn_in_ship = false
 		GameState.spawn_in_promenade = false
 		_begin_docked()
-		if WALKABLE_INTERIORS:
-			if to_ship:
-				_perform_transition("ship", 2)
-			else:
-				_perform_enter_hangar(false)
-		# Otherwise stay in the cockpit: the first docked frame opens the station menu
+		if WALKABLE_INTERIORS and not _uses_classic_dock():
+			_perform_enter_hangar(false)
+		else:
+			_open_station_menu()
 	elif not GameState.pending_flight.is_empty():
 		_restore_flight()
 	elif GameState.resume_space_coords:
@@ -579,7 +555,7 @@ func _open_station_menu(initial_tab: String = "") -> void:
 				_site_zone.set_process_unhandled_input(true)
 				_site_zone._restore_focus()
 			else:
-				ship.pilot_active = not walking_interior and not _pause_open)
+				ship.pilot_active = not _pause_open)
 	if _station_menu.is_open:
 		return
 	ship.pilot_active = false
@@ -629,10 +605,9 @@ func _request_classic_dock() -> bool:
 	_show_toast("DOCKING GRANTED — %s" % GameState.station_name.to_upper(), 2.5, "chime")
 	var started := SceneFade.fade_then(get_tree(), func() -> void:
 		_begin_docked()
-		if WALKABLE_INTERIORS:
-			_perform_enter_hangar(false)
-		else:
-			_refresh_view())
+		_refresh_view()
+		GameState.land_at_outpost(GameState.station_name)
+		_open_station_menu())
 	if not started:
 		ship.pilot_active = true
 	return true
@@ -677,23 +652,10 @@ func _quit_to_main_menu() -> void:
 
 
 ## Zone switching -----------------------------------------------------------------------------------
-## Boarding and leaving the ship is a short fade. The promenade is in the flight sector, beside the ship.
-## Only the ship's five decks are kept elsewhere.
+## Transitioning between Flight and the O'Neill Promenade / Hangar is a crisp fade.
 
 func _begin_transition(target: String, arg: int = 0) -> void:
 	if _zone_busy:
-		return
-	# Starter Corvette on the plaza pad: the parked ship is walked in the promenade zone, so the chair and the
-	# ramp are in the same world as the flight. No fades here, only camera moves.
-	if ship.is_starter_ship and ship.docked:
-		if target in ["launch", "hangar", "sit"] and _zone_kind == Zone.PROMENADE:
-			_sit_in_starter_ship()
-			return
-		if target == "promenade" and _zone_kind == Zone.FLIGHT:
-			_stand_up_in_starter_ship()
-			return
-	if _zone_kind == Zone.SHIP and target in ["launch", "flight", "hangar"] and _on_bridge():
-		_sit_down()
 		return
 	_zone_busy = true  # held until the fade back in is done, so a second request cannot land mid-fade
 	var started := SceneFade.fade_then(get_tree(),
@@ -713,192 +675,33 @@ func _perform_transition(target: String, arg: int) -> void:
 		"promenade":
 			if ship.docked:
 				_enter_zone(Zone.PROMENADE, true)
-				if ship.is_starter_ship and arg == 1:
-					promenade.call("_board_starter_ship", -6.0)
-				elif berth_port != null and ship.at_berth():
+				if berth_port != null and ship.at_berth():
 					berth_port.put_walker_at_ramp()
-		"ship":
-			if ship.is_starter_ship and ship.docked:
-				_enter_zone(Zone.PROMENADE, true)
-				promenade.call("_board_starter_ship", -2.8)
-			else:
-				_enter_zone(Zone.SHIP, arg)
-		"hangar", "launch":
+		"hangar", "launch", "flight", "ship":
 			_take_helm()
-			if ship.docked:
+			if ship.docked and target != "flight":
 				_take_helm_on_pad()
-		"flight":
-			_take_helm()
 
 
-## From walking the parked Starter Corvette's cockpit into the pilot's seat, in one camera move, no fade.
-## The walk camera glides to the cockpit camera's pose (measured in the parked ship's frame, so the turning drum
-## cannot pull it off), then the parked ship is swapped for the flying one, which stands exactly where it was.
-const SEAT_GLIDE_S := 0.85
-var _seat_glide_cam: Camera3D = null
-
-
-func _sit_in_starter_ship() -> void:
-	var parked := habitat.parked_ship if habitat != null else null
-	if parked == null:
-		_perform_transition("launch", 0)
-		return
-	_zone_busy = true
-	promenade.call("set_active", false)
-	walk_player.set_physics_process(false)
-	walk_player.velocity = Vector3.ZERO
-	walk_collider.disabled = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var from_cam := walk_player.cam
-	_seat_glide_cam = Camera3D.new()
-	_seat_glide_cam.name = "SeatGlideCam"
-	_seat_glide_cam.fov = from_cam.fov
-	_seat_glide_cam.near = from_cam.near
-	_seat_glide_cam.far = from_cam.far
-	add_child(_seat_glide_cam)
-	_seat_glide_cam.global_transform = from_cam.global_transform
-	_seat_glide_cam.make_current()
-	walk_player.visible = false
-	var start_local := parked.global_transform.affine_inverse() * from_cam.global_transform
-	var end_local := Transform3D(Basis.IDENTITY, ship.cockpit_base_pos)
-	var end_fov := ship.cockpit_cam.fov
-	var start_fov := from_cam.fov
-	var tw := create_tween()
-	tw.tween_method(func(t: float) -> void:
-		if _seat_glide_cam == null or not is_instance_valid(parked):
-			return
-		var e := smoothstep(0.0, 1.0, t)
-		_seat_glide_cam.global_transform = parked.global_transform * start_local.interpolate_with(end_local, e)
-		_seat_glide_cam.fov = lerpf(start_fov, end_fov, e)
-	, 0.0, 1.0, SEAT_GLIDE_S)
-	tw.tween_callback(_finish_starter_sit)
-
-
-func _finish_starter_sit() -> void:
-	GameState.ship_location_mode = "DOCKED_STATION"
-	ship.use_cockpit_cam = true
-	_take_helm()
-	ship.pilot_active = true
-	ship.cockpit_cam.position = ship.cockpit_base_pos
-	ship.update_cameras()
-	if _seat_glide_cam != null:
-		_seat_glide_cam.queue_free()
-		_seat_glide_cam = null
-	_zone_busy = false
-	_take_helm_on_pad()
-
-
-## Out of the pilot's seat on the pad: back on foot just aft of the chair, facing the nose. No fade.
-func _stand_up_in_starter_ship() -> void:
-	_zone_busy = true
-	_perform_transition("promenade", 1)
-	var parked := habitat.parked_ship if habitat != null else null
-	if parked != null:
-		var pb := parked.global_transform
-		walk_player.global_position = pb * Vector3(0.0, 1.18, -5.6)
-		walk_player.velocity = Vector3.ZERO
-		walk_player.yaw = _walker_yaw_facing(-pb.basis.z)
-		walk_player.pitch = 0.0
-	_zone_busy = false
-
-
-## The walk player's yaw that faces `dir` under cylinder gravity (see PlayerController._apply_orientation).
-func _walker_yaw_facing(dir: Vector3) -> float:
-	var up := walk_player._get_up_dir()
-	var ref := Vector3.FORWARD
-	var f := (dir - up * dir.dot(up)).normalized()
-	var r := (ref - up * ref.dot(up)).normalized()
-	return atan2(up.dot(r.cross(f)), r.dot(f))
-
-
-## At the helm at once, in the chair. Used behind a fade.
+## At the helm at once, in the cockpit. Used behind a fade.
 func _take_helm() -> void:
-	ship.use_cockpit_cam = true
-	_activate_zone(Zone.FLIGHT)
-	_set_walk_mode(false)
-	if not ship.is_starter_ship and _bridge != null:
-		_bridge.sit(false)
-
-
-func _on_bridge() -> bool:
-	var ship_zone := _zones[Zone.SHIP] as Node
-	if ship_zone != null and ship_zone.has_method("is_player_on_bridge"):
-		return bool(ship_zone.call("is_player_on_bridge"))
-	var p := (ship_zone as Node3D).to_local(walk_player.global_position)
-	return p.y > 14.6 and walk_player.ladder_count == 0
-
-
-## From walking the bridge into the captain's chair, in one move of the camera.
-func _sit_down() -> void:
-	GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
-	_zone_busy = true
-	_bridge.sit(true)
 	walk_player.visible = false
 	walk_player.set_physics_process(false)
-	walk_collider.disabled = true
-	walk_player.velocity = Vector3.ZERO
-	walk_player.zero_g_active = false
-	walk_player.ladder_count = 0
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	walk_player.set_process_unhandled_input(false)
+	if walk_collider != null:
+		walk_collider.disabled = true
+	if walk_player.cam != null:
+		walk_player.cam.current = false
 	ship.use_cockpit_cam = true
+	ship.pilot_active = true
 	_activate_zone(Zone.FLIGHT)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-## Out of the chair to stand beside it. The ship keeps flying if its autopilot is on.
-func _stand_up() -> void:
-	var hull_id := String(GameState.ship_loadout().get("hull", ShipHulls.STARTER))
-	if not ShipHulls.is_walkable_hull(hull_id):
-		if ship.docked:
-			_open_station_menu()
-		else:
-			_show_toast("NO WALKABLE INTERIOR ON %s" % String(ShipHulls.get_hull(hull_id)["name"]).to_upper(), 2.5)
-		return
-	if ship.is_starter_ship:
-		if _zone_busy:
-			return
-		if ship.docked and not walking_interior:
-			if WALKABLE_INTERIORS:
-				_exit_to_promenade()
-			else:
-				_open_station_menu()
-		else:
-			_set_walk_mode(not walking_interior)
-		return
-	if _zone_busy or _bridge == null or _bridge.is_gliding():
-		return
-	_zone_busy = true
-	GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
-	ship.use_cockpit_cam = true
-	var ship_zone := _zones.get(Zone.SHIP, null) as Node
-	var bdeck: int = int(ship_zone.call("bridge_deck")) if (ship_zone != null and ship_zone.has_method("bridge_deck")) else 5
-	_enter_zone(Zone.SHIP, bdeck)
-	walk_player.global_position = (_zones[Zone.SHIP] as Node3D).to_global(_bridge.stand_pos())
-	walk_player.yaw = 0.0
-	walk_player.pitch = 0.0
-	walk_player.rotation = Vector3.ZERO
-	walk_player.head.rotation = Vector3.ZERO
-	walk_player.set_physics_process(false)
-	_bridge.rise()
-
-
-func _on_glide_done(seated: bool) -> void:
-	_zone_busy = false
-	if seated:
-		ship.pilot_active = true
-		ship.update_cameras()
-		if ship.docked:
-			_take_helm_on_pad()
-	else:
-		walk_player.set_physics_process(true)
-
-
-## Put the walk player into a zone: the zone takes over camera, gravity and spawn, the host keeps the walk player.
+## Put the walk player into the O'Neill promenade zone.
 func _enter_zone(kind: int, arg: Variant) -> void:
-	var zone := promenade if kind == Zone.PROMENADE else _ensure_ship_zone()
-	walking_interior = false
 	ship.pilot_active = false
-	if _bridge != null:
-		_bridge.release()
 	_activate_zone(kind)
 	walk_player.custom_up_node = null
 	walk_player.zero_g_active = false
@@ -907,51 +710,7 @@ func _enter_zone(kind: int, arg: Variant) -> void:
 	walk_player.visible = true
 	walk_collider.disabled = false
 	walk_player.set_physics_process(true)
-	zone.call("enter_zone", bool(arg) if kind == Zone.PROMENADE else arg)
-
-
-## Build the ship's rooms on first use. Their own environment, player and post layer are replaced by this scene's.
-func _ensure_ship_zone() -> Node3D:
-	if _zones.has(Zone.SHIP):
-		return _zones[Zone.SHIP] as Node3D
-	var ship_packed := load(SHIP_SCENE_PATH) as PackedScene
-	var zone := ship_packed.instantiate() as Node3D
-	zone.position = SHIP_ZONE_OFFSET
-	var zone_env := zone.get_node_or_null("WorldEnvironment") as WorldEnvironment
-	_zone_envs[Zone.SHIP] = zone_env.environment if zone_env != null else _space_env
-	for node_name in ["WorldEnvironment", "Player", "PS2PostLayer"]:
-		var old := zone.get_node_or_null(node_name)
-		if old != null:
-			zone.remove_child(old)
-			old.free()
-	zone.set("player", walk_player)
-	zone.set("ps2_post", ps2_post)
-	zone.connect("transition_requested", _on_zone_transition)
-	add_child(zone)
-	_windows = ShipWindows.new()
-	_windows.name = "ShipWindows"
-	add_child(_windows)
-	var win_cfg: Dictionary = zone.call("windows_config") if zone.has_method("windows_config") else {}
-	_windows.setup(zone, ship.ship_model, _live_env, ship.cockpit_cam.far, win_cfg)
-	_bridge = BridgeStation.new()
-	if zone.has_method("bridge_anchor"):
-		_bridge.configure(zone.call("bridge_anchor") as Dictionary)
-	zone.add_child(_bridge)
-	_bridge.setup(walk_player.cam, ship, _windows, zone.call("starmap") as Node3D, _live_env)
-	_bridge.glide_done.connect(_on_glide_done)
-	ship.seat_cam = walk_player.cam
-	ShipWindows.keep_out_of_room(sun)
-	ShipWindows.keep_out_of_room(_habitat_sun)
-	for node in walk_player.find_children("*", "VisualInstance3D", true, false):
-		(node as VisualInstance3D).layers |= ShipWindows.ROOM_LAYER
-	zone.call("set_active", false)
-	_zones[Zone.SHIP] = zone
-	_isolate_room_node(zone, zone)
-	for light in get_tree().root.find_children("*", "Light3D", true, false):
-		_isolate_room_node(light as Node, zone)
-	_room_isolate_cb = _isolate_room_node.bind(zone)
-	get_tree().node_added.connect(_room_isolate_cb)
-	return zone
+	promenade.call("enter_zone", bool(arg))
 
 
 ## Keeps the ship's rooms to themselves now that they sit near the sector: their bodies move to the room physics
@@ -1015,17 +774,15 @@ func _activate_zone(kind: int) -> void:
 		berth_port.set_active(kind == Zone.PROMENADE)
 	if transit_line != null:
 		transit_line.set_active(kind == Zone.PROMENADE)
-	if kind != Zone.AWAY and _away_zone != null and is_instance_valid(_away_zone):
-		_away_zone.set_active(false)
 	if kind != Zone.HANGAR and _hangar_zone != null and is_instance_valid(_hangar_zone):
 		_hangar_zone.set_active(false)
 	if kind != Zone.SITE and _site_zone != null and is_instance_valid(_site_zone):
 		_site_zone.set_active(false)
 	_zone_kind = kind
-	var in_isolated_room := kind == Zone.SHIP or kind == Zone.AWAY or kind == Zone.HANGAR or kind == Zone.SITE
+	var in_isolated_room := kind == Zone.HANGAR or kind == Zone.SITE
 	_set_walker_in_rooms(in_isolated_room)
 	hud_layer.visible = kind == Zone.FLIGHT
-	var hide_sector := kind == Zone.AWAY or kind == Zone.HANGAR or kind == Zone.SITE
+	var hide_sector := kind == Zone.HANGAR or kind == Zone.SITE
 	if sun != null:
 		sun.visible = not hide_sector
 	if _habitat_sun != null:
@@ -1034,63 +791,33 @@ func _activate_zone(kind: int) -> void:
 		var show_ship := not hide_sector and kind != Zone.PROMENADE
 		ship.visible = show_ship
 		_set_ship_hull_collision(show_ship)
-	if _beowulf_wreck != null and is_instance_valid(_beowulf_wreck):
-		_beowulf_wreck.visible = (kind == Zone.FLIGHT)
+	if kind == Zone.FLIGHT:
+		if not ship.docked and GameState.view_mode != GameState.ViewMode.FLIGHT:
+			GameState.launch_to_flight()
+	elif kind == Zone.PROMENADE or kind == Zone.HANGAR or kind == Zone.SITE:
+		if GameState.view_mode != GameState.ViewMode.PROMENADE:
+			GameState.dock_at_promenade(GameState.station_name)
 	_refresh_view()
 	_update_region(0.0, true)
 
 
-## In the cockpit view or on foot in the ship, the camera is in the rooms and the outside comes in through the
-## windows and the holo screen. Otherwise it is out in the sector.
+## Sync camera, environment, and HUD radar for the active view (Flight cockpit/chase, Hangar, or Promenade).
 func _refresh_view() -> void:
-	if _zone_kind == Zone.AWAY:
-		ship.seat_cam = null
-		ship.chair_frame = false
-		if _away_zone != null and _away_zone.away_env != null:
-			world_env.environment = _away_zone.away_env
-		_radar.visible = false
-		return
+	ship.seat_cam = null
+	ship.chair_frame = false
 	if _zone_kind == Zone.HANGAR:
-		ship.seat_cam = null
-		ship.chair_frame = false
 		if _hangar_zone != null and _hangar_zone.hangar_env != null:
 			world_env.environment = _hangar_zone.hangar_env
 		_radar.visible = false
 		return
 	if _zone_kind == Zone.SITE:
-		ship.seat_cam = null
-		ship.chair_frame = false
 		if _site_zone != null and _site_zone.site_env != null:
 			world_env.environment = _site_zone.site_env
 		_radar.visible = false
 		return
-	if ship.is_starter_ship:
-		ship.seat_cam = null
-		ship.chair_frame = false
-		world_env.environment = _live_env
-		_live_env.tonemap_mode = _space_env.tonemap_mode
-		_radar.visible = _zone_kind == Zone.FLIGHT and not walking_interior
-		ship.update_cameras()
-		return
-	var seated := _zone_kind == Zone.FLIGHT and ship.use_cockpit_cam
-	var in_room := seated or _zone_kind == Zone.SHIP
-	var zone := _ensure_ship_zone() if in_room else _zones.get(Zone.SHIP) as Node3D
-	if zone != null:
-		zone.call("set_active", in_room)
-		zone.call("set_seated", seated)
-		_bridge.set_shown(seated)
-		_windows.set_active(in_room, walk_player.cam)
-	if seated:
-		walk_player.cam.near = 0.14
-		walk_player.cam.far = 4000.0
-		if not _bridge.is_seated() and not _bridge.is_gliding():
-			_bridge.sit(false)
-	ship.chair_frame = seated
-	walk_player.set_process_unhandled_input(not seated)  # mouse look and capture belong to walking
-	world_env.environment = _zone_envs[Zone.SHIP] as Environment if in_room else _live_env
-	# Seen through a window, the outside is tonemapped with the room
-	_live_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if in_room else _space_env.tonemap_mode
-	_radar.visible = not seated
+	world_env.environment = _live_env
+	_live_env.tonemap_mode = _space_env.tonemap_mode
+	_radar.visible = _zone_kind == Zone.FLIGHT
 	ship.update_cameras()
 
 
@@ -1437,16 +1164,6 @@ func _jump_to(dest: String, restoring: bool = false, via_drive: bool = false) ->
 		return
 	GameState.current_system = dest
 	combat.clear()
-	if dest != StarSystems.HOME:
-		if _beowulf_wreck != null and is_instance_valid(_beowulf_wreck):
-			_beowulf_wreck.queue_free()
-			_beowulf_wreck = null
-		_beowulf_saucer = null
-		_beowulf_beacon_sol = null
-		if GameState.quest_stage(BeowulfMaydayQuestRef.QUEST_ID) == BeowulfMaydayQuestRef.STAGE_SAUCER_CONTACT:
-			GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_BEACON_ACTIVE)
-	if dest != BeowulfMaydayQuestRef.PHASE2_SYSTEM:
-		_phase2_outpost_sol = null
 	_customs_scanned_this_approach = false
 	_customs_scan_t = 0.0
 	_customs_scan_dur = 0.0
@@ -1694,9 +1411,6 @@ func _update_cruise_target() -> void:
 		return
 	if wp.has("zone") and asteroid_field != null:
 		ship.cruise_stop_m = float(asteroid_field.zones[int(wp["zone"])].get("stop_m", 1600.0))
-		return
-	if wp.has("quest_sol"):
-		ship.cruise_stop_m = BeowulfMaydayQuestRef.BEACON_STOP_M
 		return
 	# Coming back from far off, stop short of the station and let the pilot or the auto-dock take over
 	if _station_rel().length() > HeroShip.AUTO_DOCK_RANGE_M:
@@ -2419,8 +2133,6 @@ func _open_ship_log() -> void:
 func _close_ship_log() -> void:
 	_ship_log_open = false
 	_log_backdrop.visible = false
-	if walking_interior:
-		walk_player.set_physics_process(true)
 
 
 ## sound: the UI cue to play with it ("" for none). A repeat of the toast already showing stays quiet.
@@ -2429,106 +2141,6 @@ func _show_toast(msg: String, duration: float = 3.5, sound: String = "chime") ->
 		Sfx.ui(sound, -14.0 if sound == "chime" else -11.0)
 	_toast_text = msg
 	_toast_timer = duration
-
-
-## The Starter's living-room portholes exist once the Starter is flown, and show while the player walks its interior.
-func _update_living_window() -> void:
-	if ship == null or not ship.is_starter_ship or ship.ship_model == null:
-		if _living_window != null:
-			_living_window.queue_free()
-			_living_window = null
-		return
-	if _living_window != null and _living_window._model != ship.ship_model:
-		_living_window.queue_free()
-		_living_window = null
-	if not walking_interior:
-		if _living_window != null:
-			_living_window.set_active(false, walk_player.cam)
-		return
-	if _living_window == null:
-		_living_window = StarterLivingWindow.new()
-		_living_window.name = "StarterLivingWindow"
-		add_child(_living_window)
-		_living_window.setup(ship.ship_model, _live_env, ship.cockpit_cam.far)
-	_living_window.set_active(true, walk_player.cam)
-
-
-func _set_walk_mode(enabled: bool) -> void:
-	var was_walking := walking_interior
-	walking_interior = enabled
-	ship.walking_interior = enabled
-	ship.pilot_active = not enabled
-	walk_player.visible = enabled
-	walk_player.set_physics_process(enabled)
-	if walk_collider != null:
-		walk_collider.disabled = not enabled
-
-	if enabled:
-		if ship.is_starter_ship:
-			ship.ensure_interior_built()
-			if ship.ship_model != null:
-				var sint := ship.ship_model.get_node_or_null("ShipInterior")
-				if sint != null:
-					for co in sint.find_children("*", "CollisionObject3D", true, false):
-						(co as CollisionObject3D).collision_layer = 1
-			_set_ship_hull_collision(true)
-		_last_ship_walk_xf = ship.ship_visual_root.global_transform
-		walk_player.custom_up_node = ship.ship_visual_root
-		walk_player.zero_g_active = false
-		walk_player.ladder_count = 0
-		var walk_spawn := Vector3(0.0, 14.65, 0.3)
-		if ship.is_starter_ship:
-			walk_spawn = ship.ship_model.get_meta("walk_spawn", Vector3(0.0, 4.05, -5.0)) if ship.ship_model != null else Vector3(0.0, 4.05, -5.0)
-		walk_player.global_position = ship.ship_visual_root.global_transform * walk_spawn
-		walk_player.velocity = Vector3.ZERO
-		walk_player.yaw = 0.0
-		walk_player.pitch = 0.0
-		walk_player.cam.near = 0.15
-		walk_player.cam.far = 25000.0
-		walk_player.cam.make_current()
-		_show_toast("INTERIOR WALK ENGAGED — [G] ZERO-G | [E] HELM OR [U] RESUME FLIGHT", 4.0)
-	else:
-		if ship.is_starter_ship and _zone_kind == Zone.FLIGHT:
-			_set_ship_hull_collision(false)
-		walk_player.custom_up_node = null
-		walk_player.zero_g_active = false
-		walk_player.ladder_count = 0
-		walk_player.cam.current = false
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		if was_walking:
-			ship.use_cockpit_cam = true
-		ship.update_cameras()
-
-
-func _nearest_interior_station() -> String:
-	if not walking_interior:
-		return ""
-	var local_p := ship.ship_visual_root.global_transform.affine_inverse() * walk_player.global_position
-	if ship.is_starter_ship:
-		var helm_p: Vector3 = ship.ship_model.get_meta("helm_pos", Vector3(0.0, 4.05, -6.5)) if ship.ship_model != null else Vector3(0.0, 4.05, -6.5)
-		if local_p.distance_to(helm_p) <= 3.2:
-			return "ship_helm"
-		if local_p.distance_to(Vector3(0.0, 1.05, 0.0)) <= 2.8:
-			return "ship_log"
-		return ""
-	if local_p.distance_to(Vector3(0.0, 15.3, -1.2)) <= 3.0:
-		return "ship_helm"
-	if local_p.distance_to(Vector3(0.0, 8.2, -1.0)) <= 2.8:
-		return "ship_log"
-	return ""
-
-
-func _interior_deck_label() -> String:
-	var local_p := ship.ship_visual_root.global_transform.affine_inverse() * walk_player.global_position
-	if local_p.y < 3.4:
-		return "IN-FLIGHT // FLOOR 1: ENGINEERING"
-	if local_p.y < 7.0:
-		return "IN-FLIGHT // FLOOR 2: CARGO BAY"
-	if local_p.y < 10.6:
-		return "IN-FLIGHT // FLOOR 3: LIVING SPACE"
-	if local_p.y < 14.2:
-		return "IN-FLIGHT // FLOOR 4: QUARTERS"
-	return "IN-FLIGHT // FLOOR 5: BRIDGE"
 
 
 func _target_gate_to(dest_star: String) -> bool:
@@ -2564,9 +2176,6 @@ func _open_galaxy_map(open_system_directly: bool = false) -> void:
 	if open_system_directly:
 		_galaxy_map.open_system_map(GameState.current_system)
 	ship.pilot_active = false
-	if walking_interior or _zone_kind == Zone.SHIP:
-		walk_player.set_physics_process(false)
-		walk_player.set_process_unhandled_input(false)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Sfx.ui("select")
@@ -2578,14 +2187,8 @@ func _close_galaxy_map() -> void:
 	_galaxy_map_open = false
 	if _galaxy_map != null:
 		_galaxy_map.set_overlay_active(false)
-	if not _pause_open:
-		if walking_interior or _zone_kind == Zone.SHIP:
-			walk_player.set_physics_process(true)
-			walk_player.set_process_unhandled_input(true)
-			if DisplayServer.get_name() != "headless":
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		elif _zone_kind == Zone.FLIGHT:
-			ship.pilot_active = true
+	if not _pause_open and _zone_kind == Zone.FLIGHT:
+		ship.pilot_active = true
 	Sfx.ui("select")
 
 
@@ -2662,14 +2265,7 @@ func _toggle_pause_menu(open: bool) -> void:
 		SpaceUI.style_button(dock_btn, SpaceUI.COL_AMBER)
 		dock_btn.pressed.connect(func() -> void:
 			_toggle_pause_menu(false)
-			if _zone_kind == Zone.AWAY:
-				var summary := {
-					"captain_rescued": _away_zone.captain_rescued if _away_zone != null else false,
-					"captain_recruited": _away_zone.captain_recruited if _away_zone != null else false,
-					"telemetry_logged": _away_zone.telemetry_logged if _away_zone != null else false,
-				}
-				_perform_return_from_away(summary)
-			elif _zone_kind == Zone.HANGAR or _zone_kind == Zone.SITE:
+			if _zone_kind == Zone.HANGAR or _zone_kind == Zone.SITE:
 				if _hangar_zone != null and is_instance_valid(_hangar_zone):
 					_hangar_zone.set_active(false)
 				if _site_zone != null and is_instance_valid(_site_zone):
@@ -2678,8 +2274,6 @@ func _toggle_pause_menu(open: bool) -> void:
 				walk_collider.disabled = true
 				walk_player.set_physics_process(false)
 				_activate_zone(Zone.FLIGHT)
-			elif walking_interior:
-				_set_walk_mode(false)
 			if not ship.docked:
 				_begin_docked()
 				_refresh_view()
@@ -2691,13 +2285,10 @@ func _toggle_pause_menu(open: bool) -> void:
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		ship.pilot_active = false
-		if _zone_kind != Zone.FLIGHT or walking_interior:
+		if _zone_kind != Zone.FLIGHT:
 			walk_player.set_physics_process(false)
 			walk_player.set_process_unhandled_input(false)
-		if _zone_kind == Zone.AWAY and _away_zone != null and _away_zone.combat != null:
-			_away_zone.combat.set_physics_process(false)
-			_away_zone.combat.set_process_unhandled_input(false)
-		elif _zone_kind == Zone.HANGAR and _hangar_zone != null:
+		if _zone_kind == Zone.HANGAR and _hangar_zone != null:
 			_hangar_zone.set_process_unhandled_input(false)
 		elif _zone_kind == Zone.SITE and _site_zone != null:
 			_site_zone.set_process_unhandled_input(false)
@@ -2706,17 +2297,7 @@ func _toggle_pause_menu(open: bool) -> void:
 		SpaceUI.style_button(_pause_quit_btn, SpaceUI.COL_SILVER)
 		_pause_resume_btn.grab_focus()
 	else:
-		if _zone_kind == Zone.AWAY and _away_zone != null:
-			walk_player.set_physics_process(true)
-			walk_player.set_process_unhandled_input(true)
-			if _away_zone.combat != null:
-				_away_zone.combat.set_physics_process(true)
-				_away_zone.combat.set_process_unhandled_input(true)
-				if not _away_zone.combat.dialogue_open:
-					_away_zone._restore_player_focus()
-			else:
-				_away_zone._restore_player_focus()
-		elif _zone_kind == Zone.HANGAR and _hangar_zone != null:
+		if _zone_kind == Zone.HANGAR and _hangar_zone != null:
 			walk_player.set_physics_process(true)
 			walk_player.set_process_unhandled_input(true)
 			_hangar_zone.set_process_unhandled_input(true)
@@ -2726,13 +2307,13 @@ func _toggle_pause_menu(open: bool) -> void:
 			walk_player.set_process_unhandled_input(true)
 			_site_zone.set_process_unhandled_input(true)
 			_site_zone._restore_focus()
-		elif _zone_kind == Zone.SHIP or _zone_kind == Zone.PROMENADE or walking_interior:
+		elif _zone_kind == Zone.PROMENADE:
 			walk_player.set_physics_process(true)
 			walk_player.set_process_unhandled_input(true)
 			if DisplayServer.get_name() != "headless":
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
-			ship.pilot_active = not walking_interior
+			ship.pilot_active = true
 	Sfx.ui("select")
 
 
@@ -2749,8 +2330,6 @@ func _handle_hull_destroyed() -> void:
 	ship.pilot_active = false
 	ship.linear_velocity = Vector3.ZERO
 	ship.visible = false
-	if walking_interior:
-		_set_walk_mode(false)
 	Sfx.play("impact", 0.0, 0.6)
 	var last := SaveGame.slot_info(0)
 	var layer := CanvasLayer.new()
@@ -2826,18 +2405,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_pause_menu(false)
 		get_viewport().set_input_as_handled()
 		return
-	var away_dialogue_open := _zone_kind == Zone.AWAY and _away_zone != null and _away_zone.combat != null and _away_zone.combat.dialogue_open
-	if event.is_action_pressed(GameInput.PAUSE) and not _galaxy_map_open and not _ship_log_open and not away_dialogue_open:
+	if event.is_action_pressed(GameInput.PAUSE) and not _galaxy_map_open and not _ship_log_open:
 		_toggle_pause_menu(true)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(GameInput.STATION_MENU) and ship.docked and _zone_kind == Zone.FLIGHT \
-			and not walking_interior and not _pause_open and not _galaxy_map_open and not _ship_log_open:
+			and not _pause_open and not _galaxy_map_open and not _ship_log_open:
 		_open_station_menu()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventJoypadButton and event.pressed and _zone_kind == Zone.FLIGHT and not ship.docked \
-			and not walking_interior and not _pause_open and not _galaxy_map_open and not _ship_log_open:
+			and not _pause_open and not _galaxy_map_open and not _ship_log_open:
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_DPAD_LEFT:
 				if ship.pips.allocate("sys"):
@@ -2874,11 +2452,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_quest_log()
 			get_viewport().set_input_as_handled()
 		return
-	if event.keycode == KEY_I and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
+	if event.keycode == KEY_I and _zone_kind == Zone.FLIGHT and not _ship_log_open:
 		_open_quest_log()
 		get_viewport().set_input_as_handled()
 		return
-	if (event.keycode == KEY_M or event.keycode == KEY_K) and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not _ship_log_open:
+	if (event.keycode == KEY_M or event.keycode == KEY_K) and _zone_kind == Zone.FLIGHT and not _ship_log_open:
 		_open_galaxy_map(event.keycode == KEY_K)
 		get_viewport().set_input_as_handled()
 		return
@@ -2886,47 +2464,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_E:
 			_close_ship_log()
 		return
-	if event.keycode == KEY_ESCAPE and not away_dialogue_open:
+	if event.keycode == KEY_ESCAPE:
 		_toggle_pause_menu(true)
 		get_viewport().set_input_as_handled()
 		return
 	if _zone_kind != Zone.FLIGHT:
-		return  # on foot: the promenade, hangar, site, away zone, and ship handle their own keys
-
-	if walking_interior:
-		match event.keycode:
-			KEY_U:
-				_set_walk_mode(false)
-			KEY_E:
-				var near := _nearest_interior_station()
-				if near == "ship_helm":
-					_set_walk_mode(false)
-				elif near == "ship_log":
-					_open_ship_log()
-			KEY_G:
-				walk_player.set_zero_g(not walk_player.zero_g_active)
-				_show_toast("ZERO-G %s" % ("ENGAGED" if walk_player.zero_g_active else "DISENGAGED"), 2.0)
-			KEY_F3:
-				if ps2_post != null:
-					ps2_post.cycle_preset()
-		return
+		return  # on foot: the promenade, hangar, and site handle their own keys
 
 	match event.keycode:
 		KEY_N, KEY_T:
 			_cycle_target(false)
 		KEY_B:
 			_cycle_target(true)
-		KEY_U:
-			_stand_up()
 		KEY_E:
-			# On the pad, E enters the sunken hangar. In open flight E is a roll key (use ENTER or F to board).
 			if ship.docked:
 				_exit_to_promenade()
-		KEY_ENTER, KEY_F:
-			if _can_board_beowulf():
-				_enter_away_zone_beowulf()
-			elif _can_descend_phase2_outpost():
-				_enter_away_zone_outpost()
 		KEY_F1:
 			if event.ctrl_pressed and event.shift_pressed:
 				get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
@@ -2997,24 +2549,11 @@ func _physics_process(delta: float) -> void:
 			_show_toast("%d CONTRACT(S) READY TO TURN IN AT LOUNGE BBS!" % ready.size(), 5.0, "chime")
 		elif not current_station_theme.is_empty():
 			_show_toast(String(current_station_theme.get("welcome", "")), 5.5, "chime")
-		if not WALKABLE_INTERIORS and _zone_kind == Zone.FLIGHT and not walking_interior:
+		if (not WALKABLE_INTERIORS or _uses_classic_dock()) and _zone_kind == Zone.FLIGHT:
 			_open_station_menu()
 	_saved_docked = ship.docked
 	if _collision_timer > 0.0:
 		_collision_timer = maxf(0.0, _collision_timer - delta)
-	_update_living_window()
-
-	if _zone_kind == Zone.SHIP:
-		# The autopilot may have landed or left while the crew is on foot
-		GameState.ship_location_mode = "DOCKED_STATION" if ship.docked else "IN_SPACE"
-	if walking_interior and ship != null and ship.ship_visual_root != null:
-		var cur_xf := ship.ship_visual_root.global_transform
-		if not cur_xf.is_equal_approx(_last_ship_walk_xf):
-			var rel_pos := _last_ship_walk_xf.affine_inverse() * walk_player.global_position
-			var rot_delta := cur_xf.basis.orthonormalized() * _last_ship_walk_xf.basis.orthonormalized().inverse()
-			walk_player.global_position = cur_xf * rel_pos
-			walk_player.velocity = rot_delta * walk_player.velocity
-			_last_ship_walk_xf = cur_xf
 
 	# 1. Origin-centered universe translation around HeroShip at (0,0,0)
 	_step_orbit(delta)
@@ -3025,7 +2564,7 @@ func _physics_process(delta: float) -> void:
 		if err.length() > 0.004:
 			var sector_before := sector_root.position
 			sector_root.position -= err * (clampf(delta * 5.0, 0.0, 1.0) if err.length() > 0.02 else 1.0)
-			# Only Zone.PROMENADE stands in sector_root; isolated zones (HANGAR/SITE/SHIP/AWAY) use fixed offsets
+			# Only Zone.PROMENADE stands in sector_root; isolated zones (HANGAR/SITE) use fixed offsets
 			if walk_player != null and _zone_kind == Zone.PROMENADE:
 				walk_player.global_position += sector_root.position - sector_before
 		station_ext.spin_enabled = false
@@ -3035,12 +2574,12 @@ func _physics_process(delta: float) -> void:
 		_sector_angle = wrapf(_sector_angle - station_ext.spin_rate() * spin_lock * delta, -PI, PI)
 		if not _far:
 			sector_root.rotation = Vector3(0.0, 0.0, _sector_angle)
-		if (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not hail_open and not _pause_open:
+		if _zone_kind == Zone.FLIGHT and not hail_open and not _pause_open:
 			_move_ship(ship.linear_velocity * delta)
 			if not _far:
 				_resolve_collision()
 	_locate_ship()
-	if not ship.docked and (_zone_kind == Zone.FLIGHT or _zone_kind == Zone.SHIP) and not hail_open and not _pause_open:
+	if not ship.docked and _zone_kind == Zone.FLIGHT and not hail_open and not _pause_open:
 		_hold_off_planets()
 		_hold_off_gates()
 		_check_gate_crossings()
@@ -3050,10 +2589,9 @@ func _physics_process(delta: float) -> void:
 	_update_region(delta)
 	if asteroid_field != null:
 		asteroid_field.step(delta, _ship_sol, _sol_to_world, _zone_kind == Zone.FLIGHT and not ship.docked and not hail_open and not _pause_open)
-	if _zone_kind != Zone.AWAY and not hail_open and not _pause_open:
+	if not hail_open and not _pause_open:
 		combat.step(delta)
 		_step_customs_scan(delta)
-		_step_beowulf_mayday(delta)
 		_step_encounters(delta)
 	_step_radio_chatter(delta)
 
@@ -3083,7 +2621,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_radio_chatter(delta: float) -> void:
-	if _zone_kind != Zone.FLIGHT or walking_interior or _pause_open or _galaxy_map_open or _ship_log_open or _jumping:
+	if _zone_kind != Zone.FLIGHT or _pause_open or _galaxy_map_open or _ship_log_open or _jumping:
 		return
 	if _hail_ui != null and _hail_ui.is_open:
 		return
@@ -3103,7 +2641,7 @@ func _step_radio_chatter(delta: float) -> void:
 
 
 func _step_encounters(delta: float) -> void:
-	if _zone_kind != Zone.FLIGHT or ship.docked or walking_interior or _pause_open or _galaxy_map_open or _ship_log_open or _jumping:
+	if _zone_kind != Zone.FLIGHT or ship.docked or _pause_open or _galaxy_map_open or _ship_log_open or _jumping:
 		return
 	if ship.autopilot != HeroShip.AutopilotMode.MANUAL:
 		return
@@ -3135,28 +2673,8 @@ func trigger_encounter(forced_kind: String = "") -> void:
 
 
 func _on_hail_choice_picked(idx: int) -> void:
-	ship.pilot_active = not walking_interior and not _pause_open
+	ship.pilot_active = not _pause_open
 	if _active_encounter.is_empty():
-		return
-	if String(_active_encounter.get("kind", "")) == BeowulfMaydayQuestRef.QUEST_ID:
-		_active_encounter.clear()
-		GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_BEACON_ACTIVE)
-		_ensure_beowulf_beacon_waypoint(idx == 0)
-		if idx == 0:
-			_show_toast("BEOWULF DISTRESS BEACON LOCKED — [O] SUPERCRUISE TO INVESTIGATE", 5.5, "chime")
-		else:
-			_show_toast("BEOWULF BEACON LOGGED — PRESS [I] MISSION LOG OR [B] TO SELECT ANYTIME", 5.5, "chime")
-		return
-	if String(_active_encounter.get("kind", "")) == BeowulfMaydayQuestRef.PHASE2_QUEST_ID:
-		_active_encounter.clear()
-		if idx == 0:
-			_on_quest_plot_system(BeowulfMaydayQuestRef.PHASE2_SYSTEM)
-		else:
-			_show_toast("PHASE 2 LEAD LOGGED — PRESS [I] MISSION LOG TO PLOT ROUTE ANYTIME", 5.0, "chime")
-		return
-	if String(_active_encounter.get("kind", "")) == BeowulfMaydayQuestRef.PHASE2_QUEST_ID + "_debrief":
-		_active_encounter.clear()
-		_show_toast("UFO TELEMETRY ARCHIVED — SUBSECTOR OPEN FOR EXPLORATION", 5.0, "chime")
 		return
 	var res := Encounters.resolve_choice(_active_encounter, idx, GameState)
 	_active_encounter.clear()
@@ -3188,9 +2706,6 @@ func _open_quest_log() -> void:
 		_quest_log_ui.plot_system_requested.connect(_on_quest_plot_system)
 	_quest_log_open = true
 	ship.pilot_active = false
-	if walking_interior and walk_player != null:
-		walk_player.set_physics_process(false)
-		walk_player.set_process_unhandled_input(false)
 	_quest_log_ui.open()
 
 
@@ -3204,12 +2719,7 @@ func _close_quest_log() -> void:
 func _on_quest_log_closed() -> void:
 	_quest_log_open = false
 	if _zone_kind == Zone.FLIGHT:
-		ship.pilot_active = not walking_interior and not _pause_open and not _galaxy_map_open
-		if walking_interior and walk_player != null:
-			walk_player.set_physics_process(true)
-			walk_player.set_process_unhandled_input(true)
-			if DisplayServer.get_name() != "headless":
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		ship.pilot_active = not _pause_open and not _galaxy_map_open
 
 
 func _on_quest_target_waypoint(wp_label: String) -> void:
@@ -3240,424 +2750,6 @@ func _on_quest_plot_system(dest_system: String) -> void:
 		GameState.plotted_route = [GameState.current_system, dest_system]
 		GameState.jump_destination = dest_system
 		_show_toast("DIRECT FSD JUMP LOCKED -> %s — PRESS [J] TO JUMP" % StarSystems.system_label(dest_system).to_upper(), 5.5, "chime")
-
-
-# --- Beowulf Mayday Quest & Zone.AWAY ----------------------------------------------------------------------------
-
-func _step_beowulf_mayday(delta: float) -> void:
-	# Phase 2: Abandoned Listening Outpost in Barnard's Star
-	if GameState.current_system == BeowulfMaydayQuestRef.PHASE2_SYSTEM:
-		var p2 := GameState.quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID)
-		if p2 == BeowulfMaydayQuestRef.PHASE2_TRAVEL or p2 == BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST:
-			if _phase2_outpost_sol == null:
-				_ensure_phase2_outpost_waypoint(true)
-			if p2 == BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST and _zone_kind == Zone.FLIGHT:
-				GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_TRAVEL)
-		return
-	if GameState.current_system != StarSystems.HOME:
-		return
-	var stage := GameState.quest_stage(BeowulfMaydayQuestRef.QUEST_ID)
-	if stage == BeowulfMaydayQuestRef.STAGE_COMPLETED:
-		return
-
-	if _beowulf_wreck != null and is_instance_valid(_beowulf_wreck) and _beowulf_beacon_sol != null:
-		_beowulf_wreck.position = _sol_to_world * _beowulf_beacon_sol.minus(_ship_sol)
-		_beowulf_wreck.rotate_y(delta * 0.04)
-
-	if _zone_kind != Zone.FLIGHT or ship.docked or walking_interior or _pause_open or _galaxy_map_open or _ship_log_open or _jumping:
-		return
-
-	if stage == BeowulfMaydayQuestRef.STAGE_NOT_STARTED:
-		if DisplayServer.get_name() == "headless":
-			return
-		if ship.departing or ship.autopilot != HeroShip.AutopilotMode.MANUAL or not combat.hostiles.is_empty():
-			return
-		if _hail_ui != null and _hail_ui.is_open:
-			return
-		_beowulf_hail_delay -= delta
-		if _beowulf_hail_delay <= 0.0:
-			_open_beowulf_distress_hail()
-		return
-
-	if _beowulf_beacon_sol == null:
-		_ensure_beowulf_beacon_waypoint(false)
-
-	var dist := _ship_sol.minus(_beowulf_beacon_sol).length() if _beowulf_beacon_sol != null else INF
-	if stage == BeowulfMaydayQuestRef.STAGE_BOARDED:
-		GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD)
-		stage = BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD
-	if stage == BeowulfMaydayQuestRef.STAGE_BEACON_ACTIVE and dist <= BeowulfMaydayQuestRef.ENCOUNTER_SPAWN_RANGE_M:
-		_spawn_beowulf_wreck_and_saucer()
-	elif stage == BeowulfMaydayQuestRef.STAGE_SAUCER_CONTACT:
-		if _beowulf_saucer == null or not is_instance_valid(_beowulf_saucer):
-			if dist > BeowulfMaydayQuestRef.ENCOUNTER_SPAWN_RANGE_M:
-				GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_BEACON_ACTIVE)
-			else:
-				if _beowulf_wreck == null or not is_instance_valid(_beowulf_wreck):
-					_spawn_beowulf_wreck_only()
-				_on_beowulf_saucer_ghosted()
-		elif _beowulf_wreck == null or not is_instance_valid(_beowulf_wreck):
-			_spawn_beowulf_wreck_only()
-	elif stage == BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD:
-		if _beowulf_wreck == null or not is_instance_valid(_beowulf_wreck):
-			_spawn_beowulf_wreck_only()
-
-
-func _open_beowulf_distress_hail() -> void:
-	if _hail_ui == null:
-		_hail_ui = HailUI.new()
-		_hail_ui.name = "HailUI"
-		add_child(_hail_ui)
-		_hail_ui.choice_picked.connect(_on_hail_choice_picked)
-	_active_encounter = BeowulfMaydayQuestRef.build_distress_hail(GameState.commander_name)
-	ship.pilot_active = false
-	Sfx.play("hail", -5.0, 1.0)
-	_hail_ui.open(_active_encounter)
-
-
-## Station origin in system coordinates (64-bit Vec3D), in orbit above its host body.
-func _station_sol_pos() -> Vec3D:
-	return _station_host_sol_pos().plus(_sol_to_world.transposed() * -_station_host_sector_pos())
-
-
-func _ensure_beowulf_beacon_waypoint(select_it: bool = false) -> void:
-	if _beowulf_beacon_sol == null:
-		_beowulf_beacon_sol = _station_sol_pos().plus(_sol_to_world.transposed() * BeowulfMaydayQuestRef.BEACON_OFFSET_M)
-	var existing_idx := -1
-	for i in waypoints.size():
-		if waypoints[i].has("quest_sol"):
-			waypoints[i]["quest_sol"] = _beowulf_beacon_sol
-			existing_idx = i
-			break
-	if existing_idx == -1:
-		waypoints.append({
-			"name": "BEOWULF DISTRESS BEACON",
-			"short": "BEOWULF",
-			"quest_sol": _beowulf_beacon_sol,
-			"is_dock": false,
-		})
-		_buoy_nodes.append(null)
-		existing_idx = waypoints.size() - 1
-	if select_it:
-		active_wp_idx = existing_idx
-
-
-func _spawn_beowulf_wreck_only() -> void:
-	if _beowulf_wreck != null and is_instance_valid(_beowulf_wreck):
-		return
-	var res := ShipFile.load_path("res://ships/beowulf.ship")
-	var hull: Dictionary = res.get("hull", {})
-	if hull.is_empty():
-		return
-	_beowulf_wreck = ShipHullMesher.build_ship_node(hull, {"include_interior": false})
-	if _beowulf_wreck != null:
-		_beowulf_wreck.name = "AdriftBeowulfWreck"
-		_beowulf_wreck.position = _sol_to_world * _beowulf_beacon_sol.minus(_ship_sol)
-		add_child(_beowulf_wreck)
-
-
-func _spawn_beowulf_wreck_and_saucer() -> void:
-	_spawn_beowulf_wreck_only()
-	GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_SAUCER_CONTACT)
-	var ufo_arch := "ufo_bell" if ShipArchetypes.REGISTRY.has("ufo_bell") else "saucer"
-	var wreck_rel_w := _sol_to_world * _beowulf_beacon_sol.minus(_ship_sol)
-	var anchor_cm := combat._here.plus(wreck_rel_w)
-	var s_pos := anchor_cm.plus(Vector3(160.0, 65.0, -180.0))
-	_beowulf_saucer = combat.spawn_saucer_at_sol(s_pos, 717, ufo_arch)
-	if _beowulf_saucer != null:
-		_beowulf_saucer.configure_ghost(anchor_cm)
-		_beowulf_saucer.ghosted_out.connect(_on_beowulf_saucer_ghosted)
-		combat.target = _beowulf_saucer
-	_show_toast("UNIDENTIFIED SAUCER DETECTED OVER ADRIFT BEOWULF!", 5.0, "warn")
-
-
-func _on_beowulf_saucer_ghosted() -> void:
-	if _beowulf_saucer != null and is_instance_valid(_beowulf_saucer):
-		combat.despawn_saucer(_beowulf_saucer, true)
-	_beowulf_saucer = null
-	GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD)
-	_show_toast("SAUCER FLASHED TO HYPERSPACE — CLOSE WITHIN 280M & PRESS [ENTER] OR [F] TO BOARD", 6.0, "chime")
-
-
-func _can_board_beowulf() -> bool:
-	if _zone_kind != Zone.FLIGHT or ship.docked or _beowulf_beacon_sol == null:
-		return false
-	if GameState.quest_stage(BeowulfMaydayQuestRef.QUEST_ID) != BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD:
-		return false
-	return _ship_sol.minus(_beowulf_beacon_sol).length() <= BeowulfMaydayQuestRef.BOARDING_RANGE_M
-
-
-func _ensure_phase2_outpost_waypoint(select_it: bool = false) -> void:
-	if _phase2_outpost_sol == null:
-		_phase2_outpost_sol = _station_sol_pos().plus(_sol_to_world.transposed() * BeowulfMaydayQuestRef.OUTPOST_BEACON_OFFSET_M)
-	var existing_idx := -1
-	for i in waypoints.size():
-		if waypoints[i].has("phase2_sol"):
-			waypoints[i]["quest_sol"] = _phase2_outpost_sol
-			existing_idx = i
-			break
-	if existing_idx == -1:
-		waypoints.append({
-			"name": BeowulfMaydayQuestRef.PHASE2_WAYPOINT_LABEL,
-			"short": "OUTPOST",
-			"quest_sol": _phase2_outpost_sol,
-			"phase2_sol": true,
-			"is_dock": false,
-		})
-		_buoy_nodes.append(null)
-		existing_idx = waypoints.size() - 1
-	if select_it:
-		active_wp_idx = existing_idx
-
-
-func _remove_phase2_outpost_waypoint() -> void:
-	for i in range(waypoints.size() - 1, -1, -1):
-		if waypoints[i].has("phase2_sol"):
-			waypoints.remove_at(i)
-			if i < _buoy_nodes.size():
-				_buoy_nodes.remove_at(i)
-			if active_wp_idx >= waypoints.size():
-				active_wp_idx = maxi(0, waypoints.size() - 1)
-	_phase2_outpost_sol = null
-
-
-func _can_descend_phase2_outpost() -> bool:
-	if _zone_kind != Zone.FLIGHT or ship.docked or walking_interior or _phase2_outpost_sol == null:
-		return false
-	if GameState.current_system != BeowulfMaydayQuestRef.PHASE2_SYSTEM:
-		return false
-	var p2 := GameState.quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID)
-	if p2 != BeowulfMaydayQuestRef.PHASE2_TRAVEL and p2 != BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST:
-		return false
-	return _ship_sol.minus(_phase2_outpost_sol).length() <= BeowulfMaydayQuestRef.OUTPOST_DESCENT_RANGE_M
-
-
-func _enter_away_zone_outpost() -> void:
-	if _zone_busy:
-		return
-	_zone_busy = true
-	var started := SceneFade.fade_then(get_tree(),
-		func() -> void: _perform_enter_outpost_away(),
-		func() -> void: _zone_busy = false)
-	if not started:
-		_perform_enter_outpost_away()
-		_zone_busy = false
-
-
-func _perform_enter_outpost_away() -> void:
-	if _away_zone != null and is_instance_valid(_away_zone) and _away_zone.mission_kind != "outpost":
-		_away_zone.queue_free()
-		_away_zone = null
-	if _away_zone == null or not is_instance_valid(_away_zone):
-		_away_zone = AwayZoneRef.new()
-		_away_zone.name = "AwayZone"
-		_away_zone.position = AWAY_ZONE_OFFSET
-		add_child(_away_zone)
-		_away_zone.return_to_flight_requested.connect(_on_away_return_to_flight)
-		var roster: Array[Dictionary] = GameState.crew_roster.duplicate(true)
-		if roster.is_empty():
-			roster.append(BeowulfMaydayQuestRef.build_ensign_member(GameState.commander_name))
-		_away_zone.load_outpost_mission(
-			BeowulfMaydayQuestRef.phase2_outpost_manifest(),
-			walk_player,
-			roster,
-			1 << ROOM_BODY_BIT,
-			true,
-			true
-		)
-		_isolate_room_node(_away_zone, _away_zone)
-	GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_AT_OUTPOST)
-	ship.pilot_active = false
-	ship.autopilot = HeroShip.AutopilotMode.MANUAL
-	ship.gear = HeroShip.FlightGear.IMPULSE
-	ship.linear_velocity = Vector3.ZERO
-	ship.angular_vel_local = Vector3.ZERO
-	walk_player.ladder_count = 0
-	walk_player.velocity = Vector3.ZERO
-	walk_player.visible = true
-	walk_player.jump_enabled = false
-	walk_collider.disabled = false
-	walk_player.set_physics_process(true)
-	walk_player.set_process_unhandled_input(true)
-	_activate_zone(Zone.AWAY)
-	if _away_zone.combat != null and _away_zone.combat.player_hp <= 0.0:
-		_away_zone.retry_mission()
-	else:
-		_away_zone.enter_zone()
-
-
-func _open_phase2_hail(payload: Dictionary) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	if _hail_ui == null:
-		_hail_ui = HailUI.new()
-		_hail_ui.name = "HailUI"
-		add_child(_hail_ui)
-		_hail_ui.choice_picked.connect(_on_hail_choice_picked)
-	_active_encounter = payload
-	ship.pilot_active = false
-	Sfx.play("hail", -5.0, 1.0)
-	_hail_ui.open(_active_encounter)
-
-
-func _enter_away_zone_beowulf() -> void:
-	if _zone_busy:
-		return
-	_zone_busy = true
-	var started := SceneFade.fade_then(get_tree(),
-		func() -> void: _perform_enter_beowulf_away(),
-		func() -> void: _zone_busy = false)
-	if not started:
-		_perform_enter_beowulf_away()
-		_zone_busy = false
-
-
-func _perform_enter_beowulf_away() -> void:
-	if _away_zone == null or not is_instance_valid(_away_zone):
-		_away_zone = AwayZoneRef.new()
-		_away_zone.name = "AwayZone"
-		_away_zone.position = AWAY_ZONE_OFFSET
-		add_child(_away_zone)
-		_away_zone.return_to_flight_requested.connect(_on_away_return_to_flight)
-		var res := ShipFile.load_path("res://ships/beowulf.ship")
-		var hull: Dictionary = res.get("hull", {})
-		var roster: Array[Dictionary] = GameState.crew_roster.duplicate(true)
-		if roster.is_empty():
-			roster.append(BeowulfMaydayQuestRef.build_ensign_member(GameState.commander_name))
-		_away_zone.load_ship_mission(
-			hull,
-			BeowulfMaydayQuestRef.boarding_manifest(),
-			walk_player,
-			roster,
-			1 << ROOM_BODY_BIT,
-			true,
-			true
-		)
-		_isolate_room_node(_away_zone, _away_zone)
-	GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_BOARDED)
-	ship.pilot_active = false
-	ship.autopilot = HeroShip.AutopilotMode.MANUAL
-	ship.gear = HeroShip.FlightGear.IMPULSE
-	ship.linear_velocity = Vector3.ZERO
-	ship.angular_vel_local = Vector3.ZERO
-	walk_player.ladder_count = 0
-	walk_player.velocity = Vector3.ZERO
-	walk_player.visible = true
-	walk_player.jump_enabled = false
-	walk_collider.disabled = false
-	walk_player.set_physics_process(true)
-	walk_player.set_process_unhandled_input(true)
-	_activate_zone(Zone.AWAY)
-	if _away_zone.combat != null and _away_zone.combat.player_hp <= 0.0:
-		_away_zone.retry_mission()
-	else:
-		_away_zone.enter_zone()
-
-
-func _on_away_return_to_flight(summary: Dictionary) -> void:
-	if _zone_busy:
-		return
-	_zone_busy = true
-	var started := SceneFade.fade_then(get_tree(),
-		func() -> void: _perform_return_from_away(summary),
-		func() -> void: _zone_busy = false)
-	if not started:
-		_perform_return_from_away(summary)
-		_zone_busy = false
-
-
-func _remove_beowulf_beacon_waypoint() -> void:
-	for i in range(waypoints.size() - 1, -1, -1):
-		if waypoints[i].has("quest_sol"):
-			waypoints.remove_at(i)
-			if i < _buoy_nodes.size():
-				_buoy_nodes.remove_at(i)
-			if active_wp_idx >= waypoints.size():
-				active_wp_idx = maxi(0, waypoints.size() - 1)
-	_beowulf_beacon_sol = null
-
-
-func _perform_return_from_away(summary: Dictionary) -> void:
-	var mkind := String(summary.get("mission_kind", "ship"))
-	if mkind == "outpost":
-		var p2_done := bool(summary.get("outpost_data_logged", false))
-		var p2_bonus := bool(summary.get("outpost_bonus_logged", false))
-		if p2_done:
-			GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_COMPLETED)
-			GameState.set_quest_flag(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, "phase2_ufo_data", true)
-			var reward := 1800 + (450 if p2_bonus else 0)
-			GameState.credits += reward
-			GameState.adjust_faction_rep("TERRAN", 15)
-			GameState.adjust_faction_rep("ERANI", 12)
-			_remove_phase2_outpost_waypoint()
-			_show_toast("UFO TELEMETRY VERIFIED: +%s CR BOUNTY CREDITED!" % SpaceUI.format_int(reward), 6.0, "chime")
-		else:
-			GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_TRAVEL)
-			_show_toast("RETURNED TO ORBIT — OUTPOST REMAINS AVAILABLE", 4.0)
-		if _away_zone != null and is_instance_valid(_away_zone):
-			_away_zone.set_active(false)
-			if p2_done:
-				_away_zone.queue_free()
-				_away_zone = null
-		walk_player.visible = false
-		walk_player.velocity = Vector3.ZERO
-		walk_player.ladder_count = 0
-		walk_player.jump_enabled = true
-		walk_collider.disabled = true
-		walk_player.set_physics_process(false)
-		_activate_zone(Zone.FLIGHT)
-		ship.pilot_active = not _pause_open
-		if DisplayServer.get_name() != "headless":
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		if p2_done:
-			_open_phase2_hail(BeowulfMaydayQuestRef.build_phase2_debrief_hail(GameState.commander_name, p2_bonus))
-		return
-
-	if bool(summary.get("telemetry_logged", false)):
-		GameState.set_quest_flag(BeowulfMaydayQuestRef.QUEST_ID, "saucer_telemetry", true)
-	var completed := bool(summary.get("captain_rescued", false))
-	if completed:
-		GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_COMPLETED)
-		if GameState.quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID) == BeowulfMaydayQuestRef.PHASE2_NOT_STARTED:
-			GameState.set_quest_stage(BeowulfMaydayQuestRef.PHASE2_QUEST_ID, BeowulfMaydayQuestRef.PHASE2_TRAVEL)
-		GameState.claim_salvage_hull("beowulf")
-		if bool(summary.get("captain_recruited", false)):
-			GameState.set_quest_flag(BeowulfMaydayQuestRef.QUEST_ID, "captain_recruited", true)
-			GameState.recruit_crew_member(BeowulfMaydayQuestRef.build_capt_sato_member())
-		if ship.sync_hull_model("beowulf", true):
-			if combat != null:
-				combat.sync_turret_mounts()
-			if ship.cockpit_holo != null:
-				ship.cockpit_holo.setup_viewscreen(ship, _live_env)
-		if habitat != null and habitat.has_method("sync_parked_ship_hull"):
-			habitat.sync_parked_ship_hull("beowulf")
-		if _beowulf_wreck != null and is_instance_valid(_beowulf_wreck):
-			_beowulf_wreck.queue_free()
-			_beowulf_wreck = null
-		_remove_beowulf_beacon_waypoint()
-		active_wp_idx = 0
-		_show_toast("COMMAND TRANSFERRED: BEOWULF — PHASE 2 LEAD UNLOCKED [I] MISSION LOG", 6.5, "chime")
-	else:
-		GameState.set_quest_stage(BeowulfMaydayQuestRef.QUEST_ID, BeowulfMaydayQuestRef.STAGE_READY_TO_BOARD)
-		_show_toast("RETURNED TO SHUTTLE — BEOWULF REMAINS IN RANGE", 4.0)
-
-	if _away_zone != null and is_instance_valid(_away_zone):
-		_away_zone.set_active(false)
-		if completed:
-			_away_zone.queue_free()
-			_away_zone = null
-	walk_player.visible = false
-	walk_player.velocity = Vector3.ZERO
-	walk_player.ladder_count = 0
-	walk_player.jump_enabled = true
-	walk_collider.disabled = true
-	walk_player.set_physics_process(false)
-	_activate_zone(Zone.FLIGHT)
-	ship.pilot_active = not _pause_open
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if completed:
-		_open_phase2_hail(BeowulfMaydayQuestRef.build_phase2_lead_hail(GameState.commander_name))
 
 
 func _step_customs_scan(delta: float) -> void:
@@ -3830,8 +2922,8 @@ func _update_flight_hud() -> void:
 
 	# Top-Center Target Strip & Guide Chevron
 	var badge_sb := _badge_panel.get_theme_stylebox("panel") as StyleBoxFlat
-	var mode_txt := ship.get_autopilot_label() if not walking_interior else ("ZERO-G" if walk_player.zero_g_active else "WALK 1G")
-	badge_sb.bg_color = ship.get_gear_color() if not walking_interior else SpaceUI.COL_SILVER
+	var mode_txt := ship.get_autopilot_label()
+	badge_sb.bg_color = ship.get_gear_color()
 	_badge_label.text = mode_txt
 	_lbl_target_main.text = target_name
 	var closing_ms := 0.0
@@ -3844,10 +2936,8 @@ func _update_flight_hud() -> void:
 
 	var inv_ship := ship.global_transform.basis.inverse()
 	var local_t := inv_ship * target_world
-	if ship.chair_frame:
-		local_t = BridgeStation.to_chair(local_t)
 	var az_angle := atan2(local_t.x, -local_t.z)
-	var on_screen_ahead := local_t.z <= 0.0 and absf(az_angle) < 0.35 and not walking_interior
+	var on_screen_ahead := local_t.z <= 0.0 and absf(az_angle) < 0.35
 	_guide_arrow.visible = not on_screen_ahead
 	if _guide_arrow.visible:
 		_guide_arrow.set_data(az_angle, target_dist, target_short, local_t.z > 0.0)
@@ -3859,7 +2949,7 @@ func _update_flight_hud() -> void:
 	_bar_spool.set_value(ship.supercruise_spool, "LOCK" if ship.supercruise_spool >= 0.99 else ("%d%%" % roundi(ship.supercruise_spool * 100.0)))
 	if _lbl_pips != null and ship.pips != null:
 		_lbl_pips.text = ship.pips.summary()
-	var cam_tag := "INT" if walking_interior else ("BRIDGE" if ship.use_cockpit_cam else "CHASE")
+	var cam_tag := "COCKPIT" if ship.use_cockpit_cam else "CHASE"
 	var fa_tag := "FA:ON" if ship.flight_assist else "DRIFT"
 	var aim_tag := "MOUSE" if ship.mouse_aim_enabled else "KEYS"
 	var vid_tag := ps2_post.get_preset_label().to_upper().split(" ")[0] if ps2_post != null else "NATIVE"
@@ -3884,11 +2974,9 @@ func _update_flight_hud() -> void:
 	_radar.set_data(station_rel, station_axis_rel, 32800.0, 4200.0, dock_rel, radar_wps, radar_idx, 28000.0)
 
 	# Bottom-Left Controls Bar
-	if walking_interior:
-		_lbl_controls.text = "WASD WALK · SHIFT SPRINT · G ZERO-G · CLICK LOOK\nE HELM / LOG · U RESUME FLIGHT · M GALAXY · ESC MOUSE"
-	elif ship.docked:
-		if WALKABLE_INTERIORS:
-			_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE ENTER HANGAR · Y STATION MENU · F3 VIDEO"
+	if ship.docked:
+		if WALKABLE_INTERIORS and not _uses_classic_dock():
+			_lbl_controls.text = "W LIFT OFF · L AUTO-LAUNCH · V VIEW · ALT LOOK\nE ENTER PROMENADE · Y STATION MENU · F3 VIDEO"
 		else:
 			_lbl_controls.text = "E / Y STATION SERVICES · L AUTO-LAUNCH · W LIFT OFF\nV VIEW · ALT LOOK · F3 VIDEO"
 	else:
@@ -3913,13 +3001,10 @@ func _update_flight_hud() -> void:
 		ship.cockpit_rig.set_hull_ratio(hull_ratio)
 	_prev_shield_hp = GameState.shield_hp
 	_prev_hull_hp = GameState.hull_hp
-	if ship.chair_frame:
-		_update_scanner(inv_ship, _bridge.radar)
 	var holo := ship.cockpit_holo
 	if holo != null:
-		# Starter Corvette: holograms on while flying from the seat in the cockpit view; the flat radar steps aside
-		holo.want_on = _zone_kind == Zone.FLIGHT and not walking_interior and ship.use_cockpit_cam and ship.pilot_active
-		_radar.visible = _zone_kind == Zone.FLIGHT and not walking_interior and not holo.want_on
+		holo.want_on = _zone_kind == Zone.FLIGHT and ship.use_cockpit_cam and ship.pilot_active
+		_radar.visible = _zone_kind == Zone.FLIGHT and not holo.want_on
 		if holo.power > 0.0:
 			_update_scanner(inv_ship, holo.radar)
 			_update_cockpit_pages(holo, target_name, target_dist, closing_ms)
@@ -3927,41 +3012,29 @@ func _update_flight_hud() -> void:
 	_landing_hud.update_from(ship)
 
 	# Center Tactical Flight Reticle
-	if walking_interior:
-		_reticle.visible = false
-	else:
-		var use_holo_reticle := holo != null and holo.viewscreen_enabled and holo.want_on and holo.power > 0.001 and holo.reticle != null and holo.nose_camera != null
-		var marks: SpaceUI.FlightReticleOverlay = holo.reticle if use_holo_reticle else _reticle
-		var active_cam: Camera3D = holo.nose_camera if use_holo_reticle else (_windows.outside_camera() if ship.chair_frame else (ship.cockpit_cam if ship.use_cockpit_cam else ship.chase_cam))
-		_reticle.visible = not use_holo_reticle
-		marks.set_flight_data(
-			active_cam,
-			ship.linear_velocity,
-			ship.mouse_aim_enabled or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
-			ship.mouse_aim_vec,
-			target_world,
-			target_short,
-			target_dist,
-			closing_ms,
-			ship.supercruise_spool,
-			ship.docked
-		)
+	var use_holo_reticle := holo != null and holo.viewscreen_enabled and holo.want_on and holo.power > 0.001 and holo.reticle != null and holo.nose_camera != null
+	var marks: SpaceUI.FlightReticleOverlay = holo.reticle if use_holo_reticle else _reticle
+	var active_cam: Camera3D = holo.nose_camera if use_holo_reticle else (ship.cockpit_cam if ship.use_cockpit_cam else ship.chase_cam)
+	_reticle.visible = not use_holo_reticle
+	marks.set_flight_data(
+		active_cam,
+		ship.linear_velocity,
+		ship.mouse_aim_enabled or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),
+		ship.mouse_aim_vec,
+		target_world,
+		target_short,
+		target_dist,
+		closing_ms,
+		ship.supercruise_spool,
+		ship.docked
+	)
 
 	# Bottom-Center Contextual Prompt
-	if walking_interior:
-		var near := _nearest_interior_station()
-		if near == "ship_helm":
-			_prompt_card.visible = true
-			_lbl_prompt_key.text = "E"
-			_lbl_prompt_text.text = "RESUME BRIDGE FLIGHT"
-		elif near == "ship_log":
-			_prompt_card.visible = true
-			_lbl_prompt_key.text = "E"
-			_lbl_prompt_text.text = "OPEN SHIP LOG & TELEMETRY"
+	if ship.docked:
+		if _uses_classic_dock():
+			_show_prompt("Y", "STATION SERVICES  ·  [L] AUTO-LAUNCH")
 		else:
-			_prompt_card.visible = false
-	elif ship.docked:
-		_show_prompt("E", "ENTER SUNKEN HANGAR  ·  [L] AUTO-LAUNCH  ·  [W] LIFT OFF")
+			_show_prompt("E", "ENTER PROMENADE  ·  [L] AUTO-LAUNCH  ·  [W] LIFT OFF")
 	elif ship.autopilot == HeroShip.AutopilotMode.APPROACH_DOCK or ship.autopilot == HeroShip.AutopilotMode.LAUNCH:
 		_show_prompt("L", "TAKE MANUAL CONTROL")
 	elif ship.undock_t >= 0.0:
@@ -3972,10 +3045,6 @@ func _update_flight_hud() -> void:
 		_show_prompt("1", "DOCKING GEAR FOR LANDING ASSIST")
 	elif ship.near_pad():
 		_show_prompt("S", "EASE DOWN ONTO THE BERTH")
-	elif _can_board_beowulf():
-		_show_prompt("ENTER", "DOCK & BOARD FREE TRADER BEOWULF  ([F])")
-	elif _can_descend_phase2_outpost():
-		_show_prompt("ENTER", "DESCEND TO ABANDONED OUTPOST  ([F])")
 	elif _uses_classic_dock() and station_ext.to_station(ship.global_position).length() <= CLASSIC_DOCK_RANGE_M:
 		_show_prompt("L", "REQUEST DOCKING — %s" % GameState.station_name.to_upper())
 	elif _uses_classic_dock():
