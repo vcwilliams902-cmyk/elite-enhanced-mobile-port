@@ -8,26 +8,96 @@ extends Node3D
 ## ships fly in through the slot (StationPort) and land on the pad inside.
 
 const HULL_SCENE := preload("res://assets/models/b5_oneill.glb")
+const ALT_SCENE_PATHS := {
+	"CORIOLIS": "res://assets/models/stations/station_coriolis.glb",
+	"RING": "res://assets/models/stations/station_ring.glb",
+	"OUTPOST": "res://assets/models/stations/station_outpost.glb",
+}
 const WINDOW_SHADER := preload("res://shaders/station_exterior_windows.gdshader")
 const PLATING_SHADER := preload("res://shaders/station_hull_plating.gdshader")
+const OrbitalInfra := preload("res://scripts/orbital_infrastructure.gd")
 
 @export var station_scale: float = 100.0
 @export var rpm: float = 0.5
 @export var spin_enabled: bool = true
 
+var archetype: String = "ONEILL"
 var spinning_drum: Node3D
 var counterweight_ring: Node3D
 var docking_hub: Node3D
 var drum_exterior: Node3D   # outside surfaces of the drum, hidden while the ship is deep inside
+var orbital_infra: Node3D   # Babylon 5 dorsal spine, aft solar wings, Zero-G capital dock, refueling depot & drydocks
 var flight_volume: StationFlightVolume
+## Berth ring (StationBerths): berth id -> Marker3D at the docked ship's pose, and "platform" -> the transit platform.
+var berth_markers: Dictionary = {}
 var drum_angle: float = 0.0
 
 var _sun_dir := Vector3(0.42, 0.64, -0.58).normalized()
 var _window_mats: Array[ShaderMaterial] = []
+var _alt_exteriors: Dictionary = {}
 
 
 func _ready() -> void:
 	_build_station()
+
+
+## Swap the visible orbital exterior mesh for a system's station archetype ("ONEILL", "CORIOLIS", "RING", "OUTPOST").
+func set_archetype(type_id: String) -> void:
+	var key := type_id.to_upper()
+	if not ALT_SCENE_PATHS.has(key):
+		key = "ONEILL"
+	archetype = key
+	var is_oneill := key == "ONEILL"
+	if drum_exterior != null:
+		drum_exterior.visible = is_oneill
+	if counterweight_ring != null:
+		counterweight_ring.visible = is_oneill
+	if orbital_infra != null:
+		orbital_infra.visible = is_oneill
+	for k in _alt_exteriors.keys().duplicate():
+		if String(k) == key:
+			var keep_node := _alt_exteriors[k] as Node3D
+			if keep_node != null:
+				keep_node.visible = true
+		else:
+			var old_node := _alt_exteriors[k] as Node3D
+			if old_node != null and is_instance_valid(old_node):
+				if old_node.get_parent() != null:
+					old_node.get_parent().remove_child(old_node)
+				old_node.queue_free()
+			_alt_exteriors.erase(k)
+	if not is_oneill and not _alt_exteriors.has(key):
+		var packed := load(String(ALT_SCENE_PATHS[key])) as PackedScene
+		if packed != null and spinning_drum != null:
+			var inst := packed.instantiate() as Node3D
+			inst.name = "AltExterior_%s" % key
+			inst.scale = Vector3.ONE * station_scale
+			spinning_drum.add_child(inst)
+			_alt_exteriors[key] = inst
+	match key:
+		"OUTPOST":
+			rpm = 0.0
+		"CORIOLIS":
+			rpm = 0.65
+		"RING":
+			rpm = 0.45
+		_:
+			rpm = 0.5
+
+
+## Show or hide whichever station exterior archetype is currently active (hidden when deep inside the habitat).
+func set_exterior_visible(show: bool) -> void:
+	var is_oneill := archetype == "ONEILL"
+	if drum_exterior != null:
+		drum_exterior.visible = show and is_oneill
+	if counterweight_ring != null:
+		counterweight_ring.visible = show and is_oneill
+	if orbital_infra != null:
+		orbital_infra.visible = show and is_oneill
+	for k in _alt_exteriors.keys():
+		var node := _alt_exteriors[k] as Node3D
+		if node != null:
+			node.visible = show and (String(k) == archetype)
 
 
 func set_sun_direction(dir: Vector3) -> void:
@@ -58,10 +128,14 @@ func _build_station() -> void:
 	counterweight_ring.name = "CounterweightRing"
 	add_child(counterweight_ring)
 
-	# The drum gets procedural plating (it has no UVs); the counterweight keeps the flat materials.
+	# Apply Hero v3 triplanar ceramic Aztec + dark graphite louvre plating to drum & counterweight
 	var drum_mats := hull_mats.duplicate()
-	drum_mats["B5_Hull"] = _make_plating_mat(Color(0.84, 0.88, 0.94))
-	drum_mats["B5_Dark"] = _make_plating_mat(Color(0.18, 0.23, 0.32))
+	drum_mats["B5_Hull"] = _make_plating_mat(Color(0.90, 0.89, 0.86), 0.18, false)
+	drum_mats["B5_Dark"] = _make_plating_mat(Color(0.24, 0.27, 0.32), 0.42, true)
+	drum_mats["B5_TrimBlue"] = _make_plating_mat(Color(0.18, 0.38, 0.72), 0.28, false)
+	hull_mats["B5_Hull"] = drum_mats["B5_Hull"]
+	hull_mats["B5_Dark"] = drum_mats["B5_Dark"]
+	hull_mats["B5_TrimBlue"] = drum_mats["B5_TrimBlue"]
 
 	var glb := HULL_SCENE.instantiate()
 	for child in glb.get_children():
@@ -81,7 +155,9 @@ func _build_station() -> void:
 	_build_drum_collars(st_tint, hull_mats["B5_AccentOrange"])
 	_build_window_banks()
 	_build_stationary_docking_hub(st_tint)
+	orbital_infra = OrbitalInfra.build(self)
 	StationPort.build_drum_part(spinning_drum)
+	berth_markers = StationBerths.build(spinning_drum)
 	flight_volume = StationFlightVolume.new()
 
 
@@ -225,7 +301,25 @@ func _build_exterior_windows(st_tint: Color) -> void:
 	GlowHaloLib.build_halos(counterweight_ring, "CounterweightBeaconHalos", cw_halos)
 
 
-func _make_plating_mat(color: Color) -> ShaderMaterial:
+func _make_plating_mat(color: Color, metal: float = 0.22, dark_louvre: bool = false) -> Material:
+	var alb_path := "res://assets/models/ships/dark_plate.png" if dark_louvre else "res://assets/models/ships/hero_v3_aztec.png"
+	var rgh_path := "res://assets/models/ships/dark_plate_rough.png" if dark_louvre else "res://assets/models/ships/hero_v3_aztec_rough.png"
+	var nrm_path := "res://assets/models/ships/dark_plate_normal.png" if dark_louvre else "res://assets/models/ships/hero_v3_aztec_normal.png"
+	if ResourceLoader.exists(alb_path) and ResourceLoader.exists(nrm_path):
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = color
+		sm.albedo_texture = load(alb_path) as Texture2D
+		if ResourceLoader.exists(rgh_path):
+			sm.roughness_texture = load(rgh_path) as Texture2D
+		sm.normal_enabled = true
+		sm.normal_texture = load(nrm_path) as Texture2D
+		sm.normal_scale = 0.80 if dark_louvre else 0.75
+		sm.metallic = metal
+		sm.roughness = 0.82 if dark_louvre else 0.85
+		sm.uv1_triplanar = true
+		var uv_sc := 0.024 if dark_louvre else 0.018
+		sm.uv1_scale = Vector3(uv_sc, uv_sc, uv_sc)  # crisp monumental megastructure hull plates in local station units
+		return sm
 	var mat := ShaderMaterial.new()
 	mat.shader = PLATING_SHADER
 	mat.set_shader_parameter("base_color", color)
@@ -301,11 +395,13 @@ func _build_stationary_docking_hub(st_tint: Color) -> void:
 	docking_hub = Node3D.new()
 	docking_hub.name = "StationaryDockingHub"
 	docking_hub.position = Vector3(0.0, 0.0, 168.0 * station_scale)
-	add_child(docking_hub)
+	# Mounted on spinning_drum so the mail slot rotates with the station (classic Elite Coriolis / O'Neill docking)
+	spinning_drum.add_child(docking_hub)
 
-	var mat_hull := PS2MaterialLib.make_material(Color(0.86, 0.90, 0.95), null, Vector2.ONE, Color.BLACK, 0.0, st_tint, false, 0.0, 0.32, false, true)
-	var mat_cobalt := PS2MaterialLib.make_material(Color(0.16, 0.36, 0.76), null, Vector2.ONE, Color.BLACK, 0.0, st_tint, false, 0.0, 0.35, false, true)
-	var mat_dark := PS2MaterialLib.make_material(Color(0.16, 0.20, 0.28), null, Vector2.ONE, Color.BLACK, 0.0, st_tint, false, 0.0, 0.25, false, true)
+	var mat_hull := _make_plating_mat(Color(0.90, 0.89, 0.86), 0.18, false)
+	var mat_cobalt := _make_plating_mat(Color(0.18, 0.38, 0.72), 0.28, false)
+	var mat_crimson := _make_plating_mat(Color(0.78, 0.16, 0.15), 0.20, false)
+	var mat_dark := _make_plating_mat(Color(0.24, 0.27, 0.32), 0.42, true)
 	var mat_cyan := PS2MaterialLib.make_material(Color(0.28, 0.92, 1.0), null, Vector2.ONE, Color(0.28, 0.92, 1.0), 1.85, st_tint)
 	var mat_amber := PS2MaterialLib.make_material(Color(1.0, 0.64, 0.20), null, Vector2.ONE, Color(1.0, 0.64, 0.20), 1.65, st_tint)
 	var mat_atc_win := _make_window_mat(1, Vector2(18.0, 3.0), Color(0.45, 0.94, 1.0), 1.75)
@@ -313,18 +409,41 @@ func _build_stationary_docking_hub(st_tint: Color) -> void:
 	# 1. Mail slot and the outer half of the tunnel
 	StationPort.build_hub_part(docking_hub, mat_hull, mat_dark)
 
-	# 2. Four Stationary Radial Anchor Trusses extending inside the 1,200m rotating collar (with bearing gap)
+	# 2. Eight Radial Structural Fin Buttresses around the rotating docking hub (4 long anchor trusses + 4 armored radiator fins)
 	for i in range(4):
 		var a := float(i) * TAU / 4.0 + PI * 0.25
 		var arm := MeshInstance3D.new()
 		arm.name = "StationaryAnchorArm_%d" % i
 		var abox := BoxMesh.new()
-		abox.size = Vector3(960.0, 26.0, 38.0)
+		abox.size = Vector3(960.0, 28.0, 42.0)
 		arm.mesh = abox
-		arm.material_override = mat_cobalt if (i & 1) == 0 else mat_hull
+		arm.material_override = mat_dark if (i & 1) == 0 else mat_hull
 		arm.position = Vector3(cos(a) * 710.0, sin(a) * 710.0, -20.0)
 		arm.rotation.z = a
 		docking_hub.add_child(arm)
+		# Thin Coalition crimson/cobalt livery pinstripe along each truss
+		var stripe := MeshInstance3D.new()
+		stripe.name = "AnchorStripe_%d" % i
+		var sbox := BoxMesh.new()
+		sbox.size = Vector3(880.0, 6.0, 44.0)
+		stripe.mesh = sbox
+		stripe.material_override = mat_crimson if (i & 1) == 0 else mat_cobalt
+		stripe.position = Vector3(cos(a) * 710.0, sin(a) * 710.0, -20.0)
+		stripe.rotation.z = a
+		docking_hub.add_child(stripe)
+
+	# 4 armored dorsal/ventral/flank radiator louver fins along the hub barrel
+	for i in range(4):
+		var a := float(i) * TAU / 4.0
+		var fin := MeshInstance3D.new()
+		fin.name = "HubRadiatorFin_%d" % i
+		var fbox := BoxMesh.new()
+		fbox.size = Vector3(44.0, 14.0, 520.0)
+		fin.mesh = fbox
+		fin.material_override = mat_dark
+		fin.position = Vector3(cos(a) * 246.0, sin(a) * 246.0, -240.0)
+		fin.rotation.z = a
+		docking_hub.add_child(fin)
 
 	# 3. Stationary ATC Observation Tower perched upright (0.0 roll) above the docking drum
 	_add_box_mesh(docking_hub, "ATC_TowerCore", Vector3(0.0, 248.0, 20.0), Vector3(44.0, 44.0, 52.0), mat_hull)
@@ -441,7 +560,7 @@ func get_station_waypoints() -> Array[Dictionary]:
 	var s := station_scale
 	return [
 		{
-			"name": "LAVE ORBITAL MAIL SLOT",
+			"name": "PACIFICA STATION MAIL SLOT",
 			"short": "SLOT",
 			"pos": Vector3(0.0, 0.0, StationPort.SLOT_FACE_Z),
 			"is_dock": true,

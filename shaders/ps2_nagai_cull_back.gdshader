@@ -20,6 +20,7 @@ uniform float snap_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float shadow_band_threshold : hint_range(-1.0, 1.0) = 0.08;
 uniform float shadow_band_softness : hint_range(0.001, 0.85) = 0.16;
 uniform vec3 shadow_tint : source_color = vec3(0.20, 0.28, 0.56);
+uniform float shadow_floor : hint_range(0.0, 1.0) = 0.26;
 uniform float sun_strength : hint_range(0.0, 2.0) = 0.92;
 uniform float cylinder_radial_light : hint_range(0.0, 1.0) = 0.25;
 uniform float glass_reflectivity : hint_range(0.0, 1.0) = 0.0;
@@ -81,10 +82,12 @@ void light() {
 		shadow_band_threshold + shadow_band_softness,
 		ndotl
 	);
+	float key_hi = smoothstep(0.58, 0.78, ndotl) * ATTENUATION;
+	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0) * smoothstep(-0.15, 0.45, ndotl);
 	float sky_fill = smoothstep(-0.30, 0.65, normalize(v_local_normal).y) * 0.30;
 	float direct = dir_band * ATTENUATION;
 	float lit_factor = clamp(direct + sky_fill * cylinder_radial_light * (1.0 - direct), 0.0, 1.0);
 	vec3 lit = LIGHT_COLOR / PI;
-	vec3 shaded = mix(shadow_tint * 0.48, vec3(1.0), lit_factor);
-	DIFFUSE_LIGHT += lit * shaded * sun_strength;
+	vec3 shaded = mix(shadow_tint * shadow_floor, mix(vec3(0.98), vec3(1.08, 1.06, 1.01), key_hi), lit_factor);
+	DIFFUSE_LIGHT += lit * shaded * sun_strength + lit * vec3(0.62, 0.78, 1.0) * rim * 0.22;
 }

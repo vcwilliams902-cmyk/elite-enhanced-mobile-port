@@ -1,0 +1,301 @@
+{
+ "name": "StarportPlaza",
+ "oval_rx": 38.0,
+ "oval_ry": 21.0,
+ "light_scale": 2.3596,
+ "ship_pad": {
+  "pos": [
+   -24.5,
+   0.08,
+   1.5
+  ],
+  "radius": 11.8,
+  "yaw_deg": -90.0
+ },
+ "player_spawn": {
+  "pos": [
+   -11.8,
+   0.05,
+   1.5
+  ],
+  "look_at": [
+   4.6,
+   2.5,
+   -12.0
+  ]
+ },
+ "stations": [
+  {
+   "id": "fuel_repair",
+   "label": "Fuel & Repair",
+   "pos": [
+    -22.246,
+    0.0,
+    -10.735
+   ],
+   "radius": 4.2
+  },
+  {
+   "id": "outfitter",
+   "label": "Ship Outfitter",
+   "pos": [
+    -14.137,
+    0.0,
+    -13.441
+   ],
+   "radius": 4.2
+  },
+  {
+   "id": "market",
+   "label": "Commodity Market",
+   "pos": [
+    -5.247,
+    0.0,
+    -14.817
+   ],
+   "radius": 4.5
+  },
+  {
+   "id": "bbs_bar",
+   "label": "Starport Cantina & BBS",
+   "pos": [
+    3.4,
+    0.0,
+    -14.2
+   ],
+   "radius": 5.5
+  },
+  {
+   "id": "recruitment",
+   "label": "Crew Recruitment",
+   "pos": [
+    17.673,
+    0.0,
+    -12.417
+   ],
+   "radius": 4.2
+  },
+  {
+   "id": "shipyard",
+   "label": "Shipyard Showroom",
+   "pos": [
+    27.11,
+    0.0,
+    -7.506
+   ],
+   "radius": 4.5
+  }
+ ],
+ "mahjong_table": {
+  "pos": [
+   7.2,
+   0.06,
+   -14.4
+  ],
+  "yaw_deg": 0.0
+ },
+ "tram_gate": {
+  "pos": [
+   32.0,
+   0.0,
+   1.8
+  ],
+  "yaw_deg": -86.0
+ },
+ "flight_tower": {
+  "pos": [
+   -37.5,
+   0.0,
+   -16.5
+  ],
+  "height": 26.0
+ },
+ "backdrop_skyscraper": {
+  "pos": [
+   4.6,
+   0.0,
+   -26.8
+  ],
+  "height": 45.0
+ },
+ "tree_slots": [
+  {
+   "pos": [
+    -13.2,
+    0.36,
+    -6.2
+   ],
+   "scale": 1.02
+  },
+  {
+   "pos": [
+    -6.2,
+    0.36,
+    5.2
+   ],
+   "scale": 0.95
+  },
+  {
+   "pos": [
+    12.2,
+    0.36,
+    4.6
+   ],
+   "scale": 1.0
+  },
+  {
+   "pos": [
+    16.5,
+    0.36,
+    -4.8
+   ],
+   "scale": 0.92
+  },
+  {
+   "pos": [
+    -13.6,
+    0.36,
+    11.0
+   ],
+   "scale": 1.12
+  },
+  {
+   "pos": [
+    -2.5,
+    0.36,
+    13.0
+   ],
+   "scale": 1.08
+  },
+  {
+   "pos": [
+    10.5,
+    0.36,
+    12.6
+   ],
+   "scale": 1.06
+  },
+  {
+   "pos": [
+    21.0,
+    0.36,
+    9.4
+   ],
+   "scale": 1.1
+  },
+  {
+   "pos": [
+    26.8,
+    0.36,
+    6.2
+   ],
+   "scale": 0.96
+  }
+ ],
+ "poster_slots": [
+  {
+   "pos": [
+    -9.707,
+    1.65,
+    -16.181
+   ],
+   "yaw_deg": 8.9
+  },
+  {
+   "pos": [
+    -0.29,
+    1.65,
+    -16.919
+   ],
+   "yaw_deg": 0.3
+  },
+  {
+   "pos": [
+    12.437,
+    1.65,
+    -15.688
+   ],
+   "yaw_deg": -11.6
+  }
+ ],
+ "npc_slots": [
+  {
+   "role": "mechanic",
+   "pos": [
+    -22.982,
+    0.0,
+    -12.267
+   ]
+  },
+  {
+   "role": "outfitter",
+   "pos": [
+    -14.548,
+    0.0,
+    -15.091
+   ]
+  },
+  {
+   "role": "merchant",
+   "pos": [
+    -5.39,
+    0.0,
+    -16.511
+   ]
+  },
+  {
+   "role": "bartender",
+   "pos": [
+    3.4,
+    0.06,
+    -17.6
+   ]
+  },
+  {
+   "role": "recruiter",
+   "pos": [
+    18.211,
+    0.0,
+    -14.03
+   ]
+  },
+  {
+   "role": "broker",
+   "pos": [
+    28.165,
+    0.0,
+    -8.84
+   ]
+  },
+  {
+   "role": "patron_1",
+   "pos": [
+    0.8,
+    0.0,
+    -6.5
+   ]
+  },
+  {
+   "role": "patron_2",
+   "pos": [
+    6.8,
+    0.0,
+    -6.2
+   ]
+  },
+  {
+   "role": "patron_3",
+   "pos": [
+    -8.5,
+    0.0,
+    -2.2
+   ]
+  }
+ ],
+ "tris": {
+  "lit": 21584,
+  "glow": 1526,
+  "glass": 52
+ },
+ "lights": []
+}

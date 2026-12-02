@@ -169,6 +169,73 @@ im, d, put = cell("chart", 1536, 768, 512, 256); frame(d, 512, 256, "COURSE", CY
 for r, c in ((100, BLU), (74, CYA), (46, AMB)): d.ellipse((220 - r * 1.6, 140 - r, 220 + r * 1.6, 140 + r), outline=c, width=3)
 d.ellipse((204, 124, 236, 156), fill=AMB); d.ellipse((330, 120, 350, 140), fill=CYA); d.ellipse((130, 176, 146, 192), fill=PNK)
 d.arc((130, 60, 350, 220), 200, 330, fill=WHT, width=3); numbers(d, 420, 46, 2, 9, AMB, dx=44, dy=20); put()
+
+# --- extended 14-deck numbers, room signs, and 14-deck systems readout (packed in free 2048x1024 regions) ---
+for idx in range(9):
+    dn = idx + 6
+    nx = 1664 + (idx % 8) * 48
+    ny = 384 + (idx // 8) * 48
+    im, d, put = cell("num%d" % dn, nx, ny, 48, 48)
+    d.rounded_rectangle((3, 3, 44, 44), 9, outline=AMB, width=4)
+    d.text((24, 23), str(dn), font=font(30 if dn >= 10 else 34, "Bold"), fill=WHT, anchor="mm")
+    put()
+
+def _draw_compact_sign(name, x, y, w, h, title, c):
+    im, d, put = cell(name, x, y, w, h)
+    d.rectangle((0, 0, w - 1, h - 1), fill=(12, 18, 32))
+    pill(d, 4, 6, 24, h - 7, c, True, False)
+    d.rectangle((27, 6, 33, h - 7), fill=c)
+    f = font(20, "Bold")
+    while d.textlength(title, font=f) > w - 54 and f.size > 10:
+        f = font(f.size - 1, "Bold")
+    d.text((40, h // 2), title, font=f, fill=c, anchor="lm")
+    pill(d, w - 12, 6, w - 4, h - 7, c, False, True)
+    put()
+
+EXT_SIGNS_ROW = [
+    ("sign_d6", "DECK 06  AIRLOCK / HANGAR", AMB),
+    ("sign_d7", "DECK 07  DRONES / AVIONICS", CYA),
+    ("sign_d8", "DECK 08  CREW BERTHING", LAV),
+    ("sign_d9", "DECK 09  CREW / GYM", LAV),
+    ("sign_d10", "DECK 10  LOUNGE & GALLEY", PNK),
+]
+for i, (n, t, c) in enumerate(EXT_SIGNS_ROW):
+    _draw_compact_sign(n, 1024 + i * 204, 608, 204, 32, t, c)
+
+EXT_SIGNS_BLOCK = [
+    ("sign_d11", "DECK 11  SICKBAY / QUARTERS", CYA),
+    ("sign_d12", "DECK 12  SCIENCE LABS", CYA),
+    ("sign_d13", "DECK 13  COMMAND QUARTERS", AMB),
+    ("sign_d14", "DECK 14  MAIN BRIDGE", AMB),
+    ("sign_shuttle", "SHUTTLE BAY", AMB),
+    ("sign_lab", "SCIENCE LAB", CYA),
+    ("sign_head", "CREW HEAD", CYA),
+    ("sign_quarters", "QUARTERS", LAV),
+]
+for i, (n, t, c) in enumerate(EXT_SIGNS_BLOCK):
+    _draw_compact_sign(n, 1024 + (i % 4) * 192, 704 + (i // 4) * 32, 192, 32, t, c)
+
+EXT_SIGNS_TOP = [
+    ("sign_lounge", "LOUNGE DECK", PNK),
+    ("sign_cargo", "CARGO HOLD", AMB),
+    ("sign_bridge", "MAIN BRIDGE", AMB),
+    ("sign_ops", "OPS / BRIEFING", CYA),
+]
+for i, (n, t, c) in enumerate(EXT_SIGNS_TOP):
+    _draw_compact_sign(n, 1712 + (i % 2) * 168, 448 + (i // 2) * 32, 168, 32, t, c)
+
+im, d, put = cell("systems_14", 1792, 640, 256, 128)
+d.rounded_rectangle((2, 2, 253, 125), 8, outline=CYA, width=2)
+d.text((12, 12), "CS-04 DECKS 01-14", font=font(13, "Bold"), fill=AMB, anchor="lm")
+for di in range(14):
+    yy = 116 - di * 7
+    w_bar = max(24, int(112 - di * 5.2))
+    col_d = AMB if di in (0, 5, 13) else CYA
+    d.rectangle((72 - w_bar // 2, yy - 5, 72 + w_bar // 2, yy), fill=col_d)
+d.rectangle((22, 24, 28, 118), fill=AMB)
+bars(d, 140, 24, 108, 4, [GRN, CYA, AMB, GRN], h=10, gap=6, labels=["HULL", "SHLD", "CORE", "LIFE"])
+put()
+
 S.save(os.path.join(OUT, "ShipScreens.png"))
 
 # --- printed detail ---
@@ -181,7 +248,7 @@ def screws(b, m=7, c=(64, 74, 88)):
     x0, y0, x1, y1 = b
     for a in (x0 + m, x1 - m):
         for e in (y0 + m, y1 - m): dd.ellipse((a - 2, e - 2, a + 2, e + 2), fill=c)
-W1 = (184, 194, 204); W2 = (150, 164, 180); DK = (48, 58, 74); GR = (30, 37, 49)
+W1 = (214, 206, 194); W2 = (188, 178, 164); DK = (68, 62, 60); GR = (38, 36, 40)
 b = dcell("vent", 0, 0, 128, 64); plate(b, W2)
 for i in range(6): yy = b[1] + 9 + i * 8; dd.rectangle((b[0] + 12, yy, b[2] - 12, yy + 4), fill=(22, 28, 38)); dd.line((b[0] + 12, yy + 5, b[2] - 12, yy + 5), fill=(196, 206, 216))
 screws(b, 6)
@@ -233,17 +300,33 @@ for i in range(96): t = i / 95; dd.line((384, 256 + i, 511, 256 + i), fill=(int(
 dd.ellipse((440, 296, 474, 330), fill=(255, 214, 130)); dd.polygon([(384, 351), (420, 316), (450, 338), (486, 310), (511, 334), (511, 351)], fill=(30, 40, 70))
 b = dcell("mural", 384, 352, 128, 128); dd.rectangle(b, fill=(26, 44, 78)); dd.ellipse((400, 400, 520, 520), fill=(210, 120, 60)); dd.rectangle((384, 480, 511, 511), fill=(120, 132, 146))
 dd.polygon([(392, 470), (470, 366), (480, 372), (420, 472)], fill=(226, 232, 236)); dd.polygon([(440, 420), (500, 440), (440, 436)], fill=(90, 170, 210))
+b = dcell("tile", 0, 384, 128, 128); plate(b, (206, 218, 224))
+for i in range(4):
+    for k in range(4):
+        tx, ty = i * 32, 384 + k * 32
+        dd.rectangle((tx + 2, ty + 2, tx + 29, ty + 29), fill=(222, 232, 236) if (i + k) % 2 == 0 else (196, 212, 220))
 D.save(os.path.join(OUT, "ShipDetail.png"))
 
-# --- paint ---
-PAL = dict(wall=(190, 199, 207), wall2=(168, 180, 191), wall_lo=(140, 154, 170), rib=(150, 164, 180), rib_dk=(88, 102, 122), graphite=(52, 62, 78), black=(22, 27, 37), black2=(34, 41, 54),
-           steel=(128, 140, 154), steel_lt=(172, 182, 194), orange=(222, 112, 40), hazard=(226, 168, 44), red=(176, 48, 42), teal=(38, 108, 146), teal_lt=(62, 148, 186), navy=(36, 62, 104),
-           cream=(206, 192, 164), tan=(172, 150, 118), walnut=(128, 78, 44), walnut_dk=(64, 40, 27), burgundy=(116, 36, 46), white=(214, 220, 224), green=(62, 120, 72), leaf=(72, 142, 78),
-           rubber=(40, 44, 52), brass=(190, 150, 80), sheet=(206, 212, 216), blanket=(44, 96, 132), mustard=(196, 148, 56), olive=(104, 112, 84), bluecase=(60, 104, 160), ceil=(70, 82, 100),
-           d1_wall=(172, 184, 194), d1_wall2=(146, 160, 174), d1_rib=(124, 140, 158), d3_wall=(212, 204, 188), d3_wall2=(194, 180, 156), d3_rib=(160, 154, 148), d4_wall2=(188, 190, 186),
-           d5_wall=(182, 192, 204), d5_wall2=(150, 164, 184), d5_rib=(96, 110, 134))
+# --- paint (TNG Enterprise-D "Space Hilton" warm sand, camel, taupe, cherry & rose-mauve palette) ---
+PAL = dict(wall=(224, 213, 196), wall2=(204, 189, 168), wall_lo=(176, 162, 144), rib=(186, 172, 154), rib_dk=(114, 102, 94), graphite=(64, 62, 68), black=(22, 24, 32), black2=(38, 40, 48),
+           steel=(148, 148, 152), steel_lt=(192, 192, 196), orange=(222, 124, 48), hazard=(226, 168, 44), red=(178, 52, 48), teal=(52, 114, 138), teal_lt=(82, 152, 178), navy=(58, 74, 108),
+           cream=(232, 220, 198), tan=(192, 168, 138), walnut=(152, 84, 46), walnut_dk=(88, 46, 28), burgundy=(142, 52, 68), white=(236, 232, 224), green=(68, 128, 78), leaf=(78, 148, 82),
+           rubber=(44, 42, 46), brass=(204, 164, 92), sheet=(234, 228, 218), blanket=(138, 68, 84), mustard=(204, 154, 64), olive=(116, 118, 90), bluecase=(74, 112, 152), ceil=(194, 182, 166),
+           d1_wall=(206, 200, 190), d1_wall2=(180, 174, 164), d1_rib=(148, 142, 136), d3_wall=(230, 218, 200), d3_wall2=(210, 194, 170), d3_rib=(182, 166, 146), d4_wall2=(216, 212, 202),
+           d5_wall=(228, 216, 198), d5_wall2=(206, 188, 164), d5_rib=(174, 156, 138),
+           tile_lt=(230, 226, 218), tile_dk=(168, 164, 158), chrome=(218, 220, 224),
+           mauve=(164, 116, 128), champagne=(218, 202, 176))
 P = Image.new("RGB", (256, 256), (128, 128, 128)); pd = ImageDraw.Draw(P)
 for i, (n, c) in enumerate(PAL.items()):
     x, y = (i % 8) * 32, (i // 8) * 32; pd.rectangle((x, y, x + 31, y + 31), fill=c); cells["palette"][n] = [x, y, 32, 32]
+# Assert non-overlapping screen cells
+_scr_rects = list(cells["screen"].items())
+for i in range(len(_scr_rects)):
+    n1, (x1, y1, w1, h1) = _scr_rects[i]
+    assert 0 <= x1 and 0 <= y1 and x1 + w1 <= 2048 and y1 + h1 <= 1024, (n1, x1, y1, w1, h1)
+    for j in range(i + 1, len(_scr_rects)):
+        n2, (x2, y2, w2, h2) = _scr_rects[j]
+        overlap = not (x1 + w1 <= x2 or x2 + w2 <= x1 or y1 + h1 <= y2 or y2 + h2 <= y1)
+        assert not overlap, f"Overlap between {n1} and {n2}"
 P.save(os.path.join(OUT, "ShipPalette.png"))
 json.dump(cells, open(os.path.join(OUT, "cells.json"), "w"), indent=1)

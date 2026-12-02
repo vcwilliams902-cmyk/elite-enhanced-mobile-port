@@ -33,7 +33,7 @@ func _ready() -> void:
 	_tag.font_size = 44
 	_tag.outline_size = 14
 	_tag.pixel_size = 0.0016
-	_tag.modulate = ShibuyaLcarsUI.COL_YELLOW
+	_tag.modulate = SpaceUI.COL_AMBER_HI
 	_tag.layers = ShipWindows.ROOM_LAYER
 	_tag.visible = false
 	add_child(_tag)
@@ -72,7 +72,8 @@ func set_contacts(list: Array[Dictionary]) -> void:
 		if bool(d.get("active", false)):
 			_tag.visible = true
 			_tag.text = String(d.get("label", ""))
-			_tag.position = Vector3(p.x, p.y + 0.10, p.z)
+			# Lifted clear of the console screen behind the scanner (was +0.10; the label collided with it).
+			_tag.position = Vector3(p.x, p.y + 0.22, p.z)
 			head.scale = Vector3.ONE * (1.25 + 0.2 * sin(Time.get_ticks_msec() * 0.006))
 		else:
 			head.scale = Vector3.ONE
@@ -111,7 +112,7 @@ func _add(parent: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 
 
 func _build_disc() -> void:
-	var cyan := ShibuyaLcarsUI.COL_CYAN
+	var cyan := SpaceUI.COL_CYAN
 	_add(self, _ring(0.0, RADIUS, 48), _mat(Color(0.02, 0.07, 0.15, 0.86))).position.y = -0.004
 	for i in 4:
 		var r := RADIUS * float(i + 1) / 4.0
@@ -140,7 +141,7 @@ func _build_disc() -> void:
 	# The ship, nose ahead
 	var ship_mesh := PrismMesh.new()
 	ship_mesh.size = Vector3(0.065, 0.11, 0.028)
-	var me := _add(self, ship_mesh, _mat(ShibuyaLcarsUI.COL_WHITE))
+	var me := _add(self, ship_mesh, _mat(SpaceUI.COL_TEXT))
 	me.rotation.x = -PI * 0.5
 	me.position.y = 0.012
 

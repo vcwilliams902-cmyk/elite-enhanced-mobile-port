@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 @export var walk_speed: float = 5.5
 @export var sprint_speed: float = 8.5
+@export var jump_enabled: bool = false
 @export var jump_velocity: float = 4.8
 @export var zero_g_accel: float = 12.0
 @export var zero_g_damping: float = 2.6
@@ -25,6 +26,8 @@ var pitch: float = 0.0
 
 func _ready() -> void:
 	yaw = rotation.y
+	floor_max_angle = deg_to_rad(56.0)
+	add_to_group("door_opener")
 	_add_contact_shadow()
 
 
@@ -134,7 +137,7 @@ func _physics_process(delta: float) -> void:
 			wish = wish.normalized()
 		var v_up := velocity.dot(up_dir)
 		if is_on_floor():
-			if Input.is_key_pressed(KEY_SPACE):
+			if jump_enabled and Input.is_key_pressed(KEY_SPACE):
 				v_up = jump_velocity
 			else:
 				v_up = 0.0
@@ -142,7 +145,29 @@ func _physics_process(delta: float) -> void:
 			v_up -= gravity_amount * delta
 		velocity = wish * speed + up_dir * v_up
 
+	var pre_pos := global_position
+	var was_on_floor := is_on_floor()
 	move_and_slide()
+
+	# Smooth auto-step-up (up to 0.28 m) when walking into low lips, curbs, or ramp edges.
+	if not zero_g_active and ladder_count == 0 and was_on_floor and is_on_wall():
+		var horiz_wish := (-global_transform.basis.z * fwd_in + global_transform.basis.x * side_in)
+		horiz_wish -= up_dir * horiz_wish.dot(up_dir)
+		if horiz_wish.length_squared() > 0.01:
+			var step_dir := horiz_wish.normalized()
+			var step_h := 0.28
+			var step_fwd := step_dir * maxf(0.18, walk_speed * delta * 1.5)
+			var xf := global_transform
+			if not test_move(xf, up_dir * step_h):
+				xf.origin += up_dir * step_h
+				if not test_move(xf, step_fwd):
+					xf.origin += step_fwd
+					var down := KinematicCollision3D.new()
+					if test_move(xf, -up_dir * (step_h + 0.06), down):
+						global_position = xf.origin + down.get_travel()
+					else:
+						global_position = pre_pos
+						move_and_slide()
 
 
 func set_zero_g(enabled: bool) -> void:

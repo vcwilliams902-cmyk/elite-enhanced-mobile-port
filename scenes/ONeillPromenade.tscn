@@ -1,44 +1,39 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=3 uid="uid://b0fivg4vxged7"]
 
-[ext_resource type="Script" path="res://scripts/oneill_promenade.gd" id="1_scene"]
-[ext_resource type="Environment" path="res://resources/nagai_env.tres" id="2_env"]
-[ext_resource type="Script" path="res://scripts/station.gd" id="3_station"]
+[ext_resource type="Script" uid="uid://cxat24c885csb" path="res://scripts/oneill_promenade.gd" id="1_scene"]
+[ext_resource type="Environment" uid="uid://c878qyosu50jr" path="res://resources/nagai_env.tres" id="2_env"]
+[ext_resource type="Script" uid="uid://dgaql6n0yn5sx" path="res://scripts/station.gd" id="3_station"]
 [ext_resource type="PackedScene" path="res://scenes/Player.tscn" id="4_player"]
-[ext_resource type="Script" path="res://scripts/ps2_post_layer.gd" id="5_ps2post"]
+[ext_resource type="Script" uid="uid://cuwbobmumd5fk" path="res://scripts/ps2_post_layer.gd" id="5_ps2post"]
 
-[node name="ONeillPromenade" type="Node3D"]
+[node name="ONeillPromenade" type="Node3D" unique_id=598976885]
 script = ExtResource("1_scene")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1147464118]
 environment = ExtResource("2_env")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=66428841]
 transform = Transform3D(0.848048, 0.34202, -0.40558, 0, 0.766044, 0.642788, 0.529919, -0.545115, 0.649642, 0, 0, 0)
 light_color = Color(1, 0.94, 0.82, 1)
-light_energy = 1.9
-shadow_enabled = false
+shadow_enabled = true
 shadow_blur = 0.0
 directional_shadow_mode = 1
-directional_shadow_max_distance = 400.0
+directional_shadow_max_distance = 120.0
 
-[node name="ONeillStation" type="Node3D" parent="."]
+[node name="ONeillStation" type="Node3D" parent="." unique_id=360781047]
 script = ExtResource("3_station")
-station_scale = 100.0
-seed_value = 42
-rpm = 0.5
 spin_enabled = false
 
-[node name="Player" parent="." instance=ExtResource("4_player")]
+[node name="Player" parent="." unique_id=420496329 instance=ExtResource("4_player")]
 cylinder_gravity_enabled = true
 
-[node name="PS2PostLayer" type="CanvasLayer" parent="."]
-visible = true
+[node name="PS2PostLayer" type="CanvasLayer" parent="." unique_id=1051884467]
 script = ExtResource("5_ps2post")
 
-[node name="CanvasLayer" type="CanvasLayer" parent="."]
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1541935410]
 layer = 2
 
-[node name="HudLabel" type="Label" parent="CanvasLayer"]
+[node name="HudLabel" type="Label" parent="CanvasLayer" unique_id=1004066352]
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 1150.0

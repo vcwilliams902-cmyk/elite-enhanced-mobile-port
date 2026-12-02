@@ -43,9 +43,11 @@ void fragment() {
 	vec2 uv_b = vec2(angle * 2.2 - TIME * drift_speed * 0.6, local_pos.z * 0.00038 + 4.7);
 	float n_main = fbm(uv_a * 3.0);
 	float n_wisps = fbm(uv_b * 2.4);
-	float mask = smoothstep(0.50, 0.66, n_main) * 0.85 + smoothstep(0.56, 0.74, n_wisps) * 0.35;
-	float band = smoothstep(0.56, 0.72, n_main);
-	float end_mist = smoothstep(9000.0, 12200.0, abs(local_pos.z)) * 0.10;
-	ALBEDO = mix(shadow_color, cloud_color, clamp(band + end_mist * 0.5, 0.0, 1.0));
-	ALPHA = clamp(mask * 0.24 + end_mist, 0.0, 0.36);
+	// Bold Skies-of-Arcadia / FFX painted anime cumulus puffs with crisp lit tops & cool undersides
+	float mask = smoothstep(0.46, 0.60, n_main) * 0.92 + smoothstep(0.54, 0.70, n_wisps) * 0.42;
+	float band = smoothstep(0.52, 0.64, n_main);
+	float end_mist = smoothstep(8200.0, 12200.0, abs(local_pos.z)) * 0.22;
+	vec3 lit_top = mix(shadow_color, cloud_color, clamp(band + end_mist * 0.6, 0.0, 1.0));
+	ALBEDO = lit_top;
+	ALPHA = clamp(mask * 0.46 + end_mist, 0.0, 0.68);
 }

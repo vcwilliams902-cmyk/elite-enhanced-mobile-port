@@ -36,6 +36,9 @@ const CRUISE := 14.0
 const ACCEL := 1.2
 const DWELL := 12.0
 const STOP_GAP := 2.2          # train end to buffer
+## 2026-11-29: the JET ORBITAL line (TransitTrack) carries on past the far platform toward the docking hall, so the
+## buffer, concourse and name board that used to close this end are left out.
+const THROUGH_LINE := true
 
 var _path := PackedVector3Array()
 var _cum := PackedFloat32Array()
@@ -403,6 +406,8 @@ static func _build_terminus(b: Dictionary, col: StaticBody3D, fr: Array[Transfor
 			var len_m := fr[i].origin.distance_to(fr[i + 1].origin)
 			_col_box(col, fr[i], Vector3((lo + hi) * 0.5, PLAT_TOP * 0.5 - 0.1, len_m * 0.5), Vector3(hi - lo, PLAT_TOP + 0.2, len_m + 0.05))
 
+	if THROUGH_LINE:
+		return
 	# Concourse behind the buffer joins the two platforms
 	var e := fr[i1]
 	_box(b, "concrete", e, Vector3(0.0, -0.05, 2.0), Vector3(PLAT_OUT * 2.0, PLAT_TOP * 2.0 + 0.1, 4.0))

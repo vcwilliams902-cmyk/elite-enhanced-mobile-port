@@ -1,0 +1,1226 @@
+{
+  "version": 1,
+  "metrics": {
+    "deck_height_m": 3.5,
+    "slab_h_m": 0.18,
+    "wall_h_m": 3.32,
+    "module_w_m": 2.0,
+    "half_w_m": 1.0,
+    "snap_directions": 16,
+    "snap_step_deg": 22.5,
+    "rib_overlap_m": 0.14
+  },
+  "axes": "sockets/bounds in Blender (+X starboard, +Y fore, +Z up); godot_sockets = (x, z, -y)",
+  "pieces": {
+    "wall_pad_2m": {
+      "id": "wall_pad_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_pad_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.0,
+        -0.004,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        0.508,
+        3.32
+      ],
+      "nominal_size": [
+        2.0,
+        0.28,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 972,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 446,
+        "faces_after": 530,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "wall_screen_2m": {
+      "id": "wall_screen_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_screen_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.0,
+        -0.004,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        0.508,
+        3.32
+      ],
+      "nominal_size": [
+        2.0,
+        0.3,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 822,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 399,
+        "faces_after": 441,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "wall_panel_2m": {
+      "id": "wall_panel_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_panel_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.0,
+        -0.004,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        0.508,
+        3.32
+      ],
+      "nominal_size": [
+        2.0,
+        0.24,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 670,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 351,
+        "faces_after": 351,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "wall_locker_2m": {
+      "id": "wall_locker_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_locker_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.0,
+        -0.004,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        0.508,
+        3.32
+      ],
+      "nominal_size": [
+        2.0,
+        0.3,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 594,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 309,
+        "faces_after": 309,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "wall_pipes_2m": {
+      "id": "wall_pipes_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_pipes_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.0,
+        -0.007,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        0.508,
+        3.32
+      ],
+      "nominal_size": [
+        2.0,
+        0.32,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 1634,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 911,
+        "faces_after": 959,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "wall_window_2m": {
+      "id": "wall_window_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_window_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.0,
+        -0.06,
+        0.0
+      ],
+      "bounds_max": [
+        1.0,
+        0.46,
+        3.32
+      ],
+      "nominal_size": [
+        2.0,
+        0.32,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 216,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 108,
+        "faces_after": 108,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "wall_door_tng_2m": {
+      "id": "wall_door_tng_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_door_tng_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.031,
+        -0.168,
+        0.0
+      ],
+      "bounds_max": [
+        1.028,
+        0.168,
+        3.327
+      ],
+      "nominal_size": [
+        2.0,
+        0.32,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "door": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "tris": 320,
+      "collider_tris": 36,
+      "cleanup": {
+        "faces_before": 184,
+        "faces_after": 184,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "door": {
+        "style": "standard",
+        "clear_w": 1.6,
+        "clear_h": 2.48
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "door": [
+          0.0,
+          0.0,
+          -0.0
+        ]
+      }
+    },
+    "wall_airlock_3m": {
+      "id": "wall_airlock_3m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/wall_airlock_3m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.57,
+        -0.144,
+        0.0
+      ],
+      "bounds_max": [
+        1.57,
+        0.64,
+        3.323
+      ],
+      "nominal_size": [
+        3.3,
+        0.56,
+        3.32
+      ],
+      "sockets": {
+        "left": [
+          -1.65,
+          0,
+          0
+        ],
+        "right": [
+          1.65,
+          0,
+          0
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "door": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "tris": 500,
+      "collider_tris": 36,
+      "cleanup": {
+        "faces_before": 268,
+        "faces_after": 280,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "door": {
+        "style": "airlock",
+        "clear_w": 2.24,
+        "clear_h": 2.66
+      },
+      "godot_sockets": {
+        "left": [
+          -1.65,
+          0,
+          0
+        ],
+        "right": [
+          1.65,
+          0,
+          0
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "door": [
+          0.0,
+          0.0,
+          -0.0
+        ]
+      }
+    },
+    "rib_std": {
+      "id": "rib_std",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/rib_std.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -0.11,
+        0.0,
+        0.0
+      ],
+      "bounds_max": [
+        0.11,
+        0.96,
+        3.32
+      ],
+      "nominal_size": [
+        0.22,
+        0.96,
+        3.32
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "top": [
+          0.0,
+          0.0,
+          3.5
+        ]
+      },
+      "tris": 118,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 71,
+        "faces_after": 71,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "top": [
+          0.0,
+          3.5,
+          -0.0
+        ]
+      }
+    },
+    "rib_corner_16dir": {
+      "id": "rib_corner_16dir",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/rib_corner_16dir.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -0.17,
+        0.0,
+        0.0
+      ],
+      "bounds_max": [
+        0.17,
+        0.96,
+        3.32
+      ],
+      "nominal_size": [
+        0.34,
+        0.96,
+        3.32
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      },
+      "tris": 118,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 71,
+        "faces_after": 71,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "stair_uturn_350": {
+      "id": "stair_uturn_350",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/stair_uturn_350.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.833,
+        -1.0,
+        -0.153
+      ],
+      "bounds_max": [
+        1.75,
+        1.0,
+        4.439
+      ],
+      "nominal_size": [
+        3.5,
+        2.0,
+        3.5
+      ],
+      "sockets": {
+        "bottom": [
+          0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          0,
+          3.5
+        ]
+      },
+      "tris": 2040,
+      "collider_tris": 84,
+      "cleanup": {
+        "faces_before": 1132,
+        "faces_after": 1142,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "bottom": [
+          0,
+          0,
+          0
+        ],
+        "top": [
+          0,
+          3.5,
+          0
+        ]
+      }
+    },
+    "railing_2m": {
+      "id": "railing_2m",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/railing_2m.glb",
+      "pivot": "wall_line_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.023,
+        -0.04,
+        0.0
+      ],
+      "bounds_max": [
+        1.023,
+        0.04,
+        0.982
+      ],
+      "nominal_size": [
+        2.0,
+        0.14,
+        1.02
+      ],
+      "sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ]
+      },
+      "tris": 184,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 94,
+        "faces_after": 100,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "left": [
+          -1.0,
+          0,
+          0
+        ],
+        "right": [
+          1.0,
+          0,
+          0
+        ]
+      }
+    },
+    "head_unit": {
+      "id": "head_unit",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/head_unit.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -0.78,
+        -0.525,
+        0.0
+      ],
+      "bounds_max": [
+        0.78,
+        0.525,
+        2.64
+      ],
+      "nominal_size": [
+        1.8,
+        1.4,
+        2.6
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_vanity": [
+          0.66,
+          -0.13,
+          0.875
+        ]
+      },
+      "tris": 616,
+      "collider_tris": 24,
+      "cleanup": {
+        "faces_before": 345,
+        "faces_after": 351,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_vanity": [
+          0.66,
+          0.875,
+          0.13
+        ]
+      }
+    },
+    "shower_unit": {
+      "id": "shower_unit",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/shower_unit.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -0.55,
+        -0.55,
+        0.0
+      ],
+      "bounds_max": [
+        0.55,
+        0.55,
+        2.26
+      ],
+      "nominal_size": [
+        1.3,
+        1.3,
+        2.5
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      },
+      "tris": 288,
+      "collider_tris": 24,
+      "cleanup": {
+        "faces_before": 150,
+        "faces_after": 160,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "lab_bench": {
+      "id": "lab_bench",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/lab_bench.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.05,
+        -0.4,
+        0.0
+      ],
+      "bounds_max": [
+        1.05,
+        0.4,
+        2.06
+      ],
+      "nominal_size": [
+        2.2,
+        0.85,
+        2.2
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_bench": [
+          0.05,
+          0.26,
+          0.905
+        ]
+      },
+      "tris": 546,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 303,
+        "faces_after": 303,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_bench": [
+          0.05,
+          0.905,
+          -0.26
+        ]
+      }
+    },
+    "bunk_unit": {
+      "id": "bunk_unit",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/bunk_unit.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.255,
+        -0.766,
+        0.0
+      ],
+      "bounds_max": [
+        1.255,
+        0.766,
+        3.19
+      ],
+      "nominal_size": [
+        1.55,
+        2.6,
+        2.9
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      },
+      "tris": 3090,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 1549,
+        "faces_after": 1737,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "captain_desk": {
+      "id": "captain_desk",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/captain_desk.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -0.86,
+        -0.46,
+        0.0
+      ],
+      "bounds_max": [
+        0.86,
+        0.46,
+        1.384
+      ],
+      "nominal_size": [
+        1.8,
+        0.96,
+        1.2
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_desk_l": [
+          0.55,
+          0.22,
+          0.835
+        ],
+        "surface_desk_r": [
+          -0.62,
+          -0.12,
+          0.835
+        ]
+      },
+      "tris": 556,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 300,
+        "faces_after": 300,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_desk_l": [
+          0.55,
+          0.835,
+          -0.22
+        ],
+        "surface_desk_r": [
+          -0.62,
+          0.835,
+          0.12
+        ]
+      }
+    },
+    "biobed": {
+      "id": "biobed",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/biobed.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -0.8,
+        -1.223,
+        0.0
+      ],
+      "bounds_max": [
+        0.8,
+        1.223,
+        2.67
+      ],
+      "nominal_size": [
+        1.9,
+        2.4,
+        2.5
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      },
+      "tris": 1312,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 646,
+        "faces_after": 741,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "bar_unit": {
+      "id": "bar_unit",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/bar_unit.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -2.12,
+        -0.85,
+        0.0
+      ],
+      "bounds_max": [
+        2.12,
+        0.85,
+        2.65
+      ],
+      "nominal_size": [
+        3.85,
+        1.1,
+        1.2
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_bar_l": [
+          -0.45,
+          -0.53,
+          1.135
+        ],
+        "surface_bar_r": [
+          0.45,
+          -0.53,
+          1.135
+        ]
+      },
+      "tris": 2938,
+      "collider_tris": 124,
+      "cleanup": {
+        "faces_before": 1546,
+        "faces_after": 1661,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_bar_l": [
+          -0.45,
+          1.135,
+          0.53
+        ],
+        "surface_bar_r": [
+          0.45,
+          1.135,
+          0.53
+        ]
+      }
+    },
+    "galley_wall": {
+      "id": "galley_wall",
+      "pack": "scifi",
+      "glb": "res://assets/models/snap_kit/scifi/galley_wall.glb",
+      "pivot": "footprint_centre_floor",
+      "front": "+Y blender / -Z godot",
+      "bounds_min": [
+        -1.725,
+        -0.39,
+        0.0
+      ],
+      "bounds_max": [
+        1.725,
+        0.39,
+        2.64
+      ],
+      "nominal_size": [
+        3.75,
+        0.8,
+        2.8
+      ],
+      "sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_counter": [
+          0.0,
+          -0.0,
+          0.725
+        ]
+      },
+      "tris": 882,
+      "collider_tris": 12,
+      "cleanup": {
+        "faces_before": 473,
+        "faces_after": 473,
+        "dup_faces_removed": 0,
+        "hidden_faces_removed": 0,
+        "zfight_faces_nudged": 0,
+        "enclosed_faces_removed": 0
+      },
+      "godot_sockets": {
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "surface_counter": [
+          0.0,
+          0.725,
+          0.0
+        ]
+      }
+    }
+  }
+}

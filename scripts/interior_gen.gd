@@ -20,7 +20,9 @@ const SPINE := Color(0.98, 0.98, 1.0)
 const NagaiTerrain := preload("res://scripts/nagai_terrain.gd")
 const NagaiCity := preload("res://scripts/nagai_city.gd")
 const PromenadeKit := preload("res://scripts/promenade_kit.gd")
+const StarportPlazaHub := preload("res://scripts/starport_plaza_hub.gd")
 const StationRail := preload("res://scripts/station_rail.gd")
+const USE_STARPORT_PLAZA := true  # Oval Starport Plaza + Unified Starter Ship on the pad
 
 const PROM_U_CENTER := -PI * 0.5
 const PROM_Z_CENTER := 68.0
@@ -99,13 +101,26 @@ static func build_interior(
 	z_max: float,
 	seed_val: int,
 	scale_factor: float,
-	station_name: String = "Lave Orbital",
-	palette: PaletteResource = null
+	station_name: String = "Pacifica Station",
+	palette: PaletteResource = null,
+	style: int = StationTheme.Style.FRUTIGER_TOKYO
 ) -> Dictionary:
-	# 1. Hiroshi Nagai Terrain + Sea (cylinder-mapped), from one baked heightmap that the towns are then placed on
+	# 1. Baked heightmap (used for collision & terrain/city placement)
 	var heightmap := StationHeightmap.create(radius * scale_factor, z_min * scale_factor, z_max * scale_factor, seed_val)
 	var districts := StationSites.settle(heightmap, PROM_U_CENTER, PROM_Z_CENTER, scale_factor)
-	NagaiTerrain.build(parent, heightmap)
+	# Never punch flat square holes into the landscape: Frutiger-Tokyo uses organic coastlines and Commercial-Neon uses rotated NYC grids!
+	heightmap.cut.fill(0)
+	if style == StationTheme.Style.INDUSTRIAL_FOUNDRY:
+		_build_brutalist_industrial_interior(parent, radius * scale_factor, z_min * scale_factor, z_max * scale_factor)
+	else:
+		NagaiTerrain.build(parent, heightmap)
+		if style == StationTheme.Style.COMMERCIAL_NEON:
+			var t_mi := parent.find_child("NagaiTerrain", true, false) as MeshInstance3D
+			if t_mi != null and t_mi.material_override is ShaderMaterial:
+				(t_mi.material_override as ShaderMaterial).set_shader_parameter("night", 0.55)
+			var s_mi := parent.find_child("NagaiSea", true, false) as MeshInstance3D
+			if s_mi != null and s_mi.material_override is ShaderMaterial:
+				(s_mi.material_override as ShaderMaterial).set_shader_parameter("night", 0.55)
 
 	# 2. Starport hub (before the city, which must leave room for its rail line): the StationSpec promenade kit, or the procedural hub if the kit is missing
 	var hub_pos := map_point(kind, radius, PROM_U_CENTER, PROM_Z_CENTER, 1.6095, scale_factor)
@@ -115,7 +130,12 @@ static func build_interior(
 		var h_right := Vector3(-sin(PROM_U_CENTER), cos(PROM_U_CENTER), 0.0).normalized()
 		hub_xform = Transform3D(Basis(h_right, h_up, Vector3.BACK), hub_pos)
 
-	var hub_res := PromenadeKit.build(parent, station_name, seed_val, palette, hub_xform)
+	var using_starport_plaza := USE_STARPORT_PLAZA and ResourceLoader.exists(StarportPlazaHub.PLAZA_GLB)
+	var hub_res: Dictionary
+	if using_starport_plaza:
+		hub_res = StarportPlazaHub.build(parent, station_name, seed_val, palette, hub_xform, style)
+	else:
+		hub_res = PromenadeKit.build(parent, station_name, seed_val, palette, hub_xform)
 	var rail := {}
 	if kind == SurfaceKind.CYLINDER:
 		rail = StationRail.plan(
@@ -125,22 +145,33 @@ static func build_interior(
 
 	# 3. Hiroshi Nagai City, Roads, Viaducts, Pools & Palms (cylinder-mapped)
 	NagaiCity.flight_boxes = []
-	NagaiCity.build(
-		parent,
-		radius,
-		scale_factor,
-		seed_val,
-		districts,
-		PROM_U_CENTER,
-		PROM_Z_CENTER,
-		PROM_U_HALF,
-		PROM_Z_HALF,
-		heightmap,
-		rail.get("corridor", PackedVector2Array())
-	)
+	if kind == SurfaceKind.CYLINDER and not using_starport_plaza:
+		# the old enclosed promenade has a glass roof; the open-air Starport Plaza does not
+		var hub_r := (radius - 1.6095) * scale_factor
+		NagaiCity.flight_boxes.append_array(PromenadeKit.flight_boxes(PROM_U_CENTER, PROM_Z_CENTER * scale_factor, 1.6095 * scale_factor, hub_r))
+	if style != StationTheme.Style.INDUSTRIAL_FOUNDRY:
+		NagaiCity.build(
+			parent,
+			radius,
+			scale_factor,
+			seed_val,
+			districts,
+			PROM_U_CENTER,
+			PROM_Z_CENTER,
+			PROM_U_HALF,
+			PROM_Z_HALF,
+			heightmap,
+			TransitTrack.extend_corridor(rail, radius * scale_factor, PROM_U_CENTER, PROM_Z_CENTER * scale_factor) if kind == SurfaceKind.CYLINDER else rail.get("corridor", PackedVector2Array()),
+			style
+		)
 
 	if not rail.is_empty():
 		parent.add_child(StationRail.create(rail, hub_res.get("materials", {})))
+
+	# 3b. Curated GTA-3 / Persona 3 / Akihabara / Frutiger Aero Blender street district around the stop
+	var curated_lib := load("res://scripts/curated_building_lib.gd")
+	if curated_lib != null:
+		curated_lib.build_curated_stop_street(parent, hub_xform, style)
 
 	var obstacles: Array[Dictionary] = []
 	var stations: Array[Dictionary] = hub_res.get("stations", [])
@@ -232,11 +263,12 @@ static func build_interior(
 		spine_mi.material_override = mat_unlit
 		parent.add_child(spine_mi)
 
-	# 4. Parked Hero Ship on Pad 0 (North +Z radial landing pad, raised cleanly onto pad deck, facing gangway)
-	var ship_inst: Node3D = null
-	var ship_upgrades: Dictionary = {}
-	var ship_interior_refs: Dictionary = {}
-	var hero_ship_scene := load("res://assets/models/hero_ship.glb") as PackedScene
+	# 4. Parked Ship: StarportPlazaHub already parks the unified Starter Ship on the oval pad;
+	#    only fall back to the legacy hero_ship.glb when using the old promenade kit.
+	var ship_inst: Node3D = hub_res.get("parked_ship", null)
+	var ship_upgrades: Dictionary = hub_res.get("ship_upgrades", {})
+	var ship_interior_refs: Dictionary = hub_res.get("ship_interior_refs", {})
+	var hero_ship_scene: PackedScene = null if ship_inst != null else (load("res://assets/models/hero_ship.glb") as PackedScene)
 	if hero_ship_scene != null:
 		ship_inst = hero_ship_scene.instantiate() as Node3D
 		ship_inst.name = "ParkedHeroShip"
@@ -329,6 +361,7 @@ static func build_interior(
 		"ship_interior_refs": ship_interior_refs,
 		"rail_hook": hub_res.get("rail_hook", {}),
 		"gangway": hub_res.get("gangway", null),
+		"spawn_xform": hub_res.get("spawn_xform", Transform3D.IDENTITY),
 		"city_boxes": NagaiCity.flight_boxes,
 		"heightmap": heightmap,
 	}
@@ -462,3 +495,82 @@ static func _build_endcap_haze(
 		mi.mesh = st.commit()
 		mi.material_override = mat
 		parent.add_child(mi)
+
+
+## INDUSTRIAL_FOUNDRY interior: monolithic brutalist poured-concrete cylinder walls, heavy ribbed buttress arches,
+## industrial steel silos/scaffolding, and warm amber work-lights (replaces green O'Neill garden terrain).
+static func _build_brutalist_industrial_interior(parent: Node3D, radius_m: float, z0_m: float, z1_m: float) -> void:
+	var root := Node3D.new()
+	root.name = "BrutalistIndustrialInterior"
+	parent.add_child(root)
+
+	const SBS := "res://assets/textures/SBS Textures/"
+	var conc_path := SBS + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Concrete/Photoreal_Concrete_07-512x512.png"
+	var metal_path := SBS + "SBS - Tiny Texture Pack 3 - Medium/256x256/Metal/Metal_05-256x256.png"
+	var t_conc: Texture2D = load(conc_path) as Texture2D if ResourceLoader.exists(conc_path) else null
+	var t_metal: Texture2D = load(metal_path) as Texture2D if ResourceLoader.exists(metal_path) else null
+	var mat_conc := PS2MaterialLib.make_material(Color(0.46, 0.44, 0.42), t_conc, Vector2(24.0, 24.0), Color(0.14, 0.13, 0.12), 0.22, Color(0.24, 0.22, 0.20))
+	var mat_rib := PS2MaterialLib.make_material(Color(0.36, 0.35, 0.34), t_conc, Vector2(8.0, 8.0), Color(0.12, 0.11, 0.10), 0.18, Color(0.20, 0.19, 0.18))
+	var mat_steel := PS2MaterialLib.make_material(Color(0.30, 0.32, 0.36), t_metal, Vector2(6.0, 6.0), Color(0.10, 0.11, 0.13), 0.18, Color(0.18, 0.19, 0.22))
+	var mat_amber := PS2MaterialLib.make_material(Color(1.0, 0.60, 0.16), null, Vector2.ONE, Color(1.0, 0.60, 0.16), 2.0, Color(0.20, 0.16, 0.12))
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 48
+	var z_steps := 16
+	var r_wall := radius_m - 110.0
+	for i in range(segs):
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		for j in range(z_steps):
+			var za := lerpf(z0_m, z1_m, float(j) / float(z_steps))
+			var zb := lerpf(z0_m, z1_m, float(j + 1) / float(z_steps))
+			var p0 := Vector3(cos(a0) * r_wall, sin(a0) * r_wall, za)
+			var p1 := Vector3(cos(a1) * r_wall, sin(a1) * r_wall, za)
+			var p2 := Vector3(cos(a1) * r_wall, sin(a1) * r_wall, zb)
+			var p3 := Vector3(cos(a0) * r_wall, sin(a0) * r_wall, zb)
+			for v: Vector3 in [p0, p2, p1, p0, p3, p2]:
+				st.set_normal(-Vector3(v.x, v.y, 0.0).normalized())
+				st.set_uv(Vector2(atan2(v.y, v.x) / TAU + 0.5, (v.z - z0_m) / (z1_m - z0_m)))
+				st.add_vertex(v)
+	var shell_mi := MeshInstance3D.new()
+	shell_mi.name = "BrutalistConcreteShell"
+	shell_mi.mesh = st.commit()
+	shell_mi.material_override = mat_conc
+	shell_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(shell_mi)
+
+	for k in range(12):
+		var a := TAU * float(k) / 12.0
+		var d := Vector3(cos(a), sin(a), 0.0)
+		var t := Vector3(-sin(a), cos(a), 0.0)
+		var bb := Basis(t, d, Vector3.BACK)
+		var rib_mi := MeshInstance3D.new()
+		rib_mi.name = "BrutalistRib_%d" % k
+		var bm := BoxMesh.new()
+		bm.size = Vector3(110.0, 140.0, z1_m - z0_m)
+		rib_mi.mesh = bm
+		rib_mi.transform = Transform3D(bb, d * (r_wall - 65.0) + Vector3(0, 0, (z0_m + z1_m) * 0.5))
+		rib_mi.material_override = mat_rib
+		rib_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(rib_mi)
+		for zi in range(6):
+			var zz := lerpf(z0_m + 2200.0, z1_m - 2200.0, float(zi) / 5.0)
+			var blk := MeshInstance3D.new()
+			blk.name = "BrutalistMonolith_%d_%d" % [k, zi]
+			var bbm := BoxMesh.new()
+			bbm.size = Vector3(260.0, 220.0 + float((k + zi) % 3) * 90.0, 340.0)
+			blk.mesh = bbm
+			blk.transform = Transform3D(bb, d * (r_wall - 110.0) + t * 240.0 + Vector3(0, 0, zz))
+			blk.material_override = mat_steel if ((k + zi) % 2 == 0) else mat_rib
+			blk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(blk)
+		var lmi := MeshInstance3D.new()
+		lmi.name = "BrutalistLight_%d" % k
+		var lbm := BoxMesh.new()
+		lbm.size = Vector3(14.0, 8.0, z1_m - z0_m - 600.0)
+		lmi.mesh = lbm
+		lmi.transform = Transform3D(bb, d * (r_wall - 138.0) + Vector3(0, 0, (z0_m + z1_m) * 0.5))
+		lmi.material_override = mat_amber
+		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(lmi)

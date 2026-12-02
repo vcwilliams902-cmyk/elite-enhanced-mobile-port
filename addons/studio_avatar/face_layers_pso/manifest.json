@@ -1,0 +1,120 @@
+{
+ "size": 256,
+ "eyes": [
+  "bright",
+  "sharp",
+  "cool",
+  "cheerful",
+  "round",
+  "tired",
+  "narrow",
+  "stern",
+  "calm",
+  "soft",
+  "slit"
+ ],
+ "brows": [
+  "neutral",
+  "arched",
+  "thick",
+  "thin",
+  "furrowed",
+  "worried",
+  "straight"
+ ],
+ "noses": [
+  "tick",
+  "bridge",
+  "button",
+  "angular",
+  "dot"
+ ],
+ "mouths": [
+  "neutral",
+  "smile",
+  "smirk",
+  "grin",
+  "stoic",
+  "frown",
+  "open",
+  "cat"
+ ],
+ "details": {
+  "freckles": {
+   "hair_tint": false
+  },
+  "blush": {
+   "hair_tint": false
+  },
+  "laugh_lines": {
+   "hair_tint": false
+  },
+  "eye_creases": {
+   "hair_tint": false
+  },
+  "scar": {
+   "hair_tint": false
+  },
+  "beauty_mark": {
+   "hair_tint": false
+  },
+  "stubble": {
+   "hair_tint": true
+  },
+  "mustache": {
+   "hair_tint": true
+  },
+  "beard": {
+   "hair_tint": true
+  },
+  "whiskers": {
+   "hair_tint": false
+  },
+  "scales": {
+   "hair_tint": false
+  },
+  "fur_cheeks": {
+   "hair_tint": false
+  },
+  "face_stripes": {
+   "hair_tint": true
+  }
+ },
+ "eye_colors": {
+  "blue": [
+   52,
+   112,
+   208
+  ],
+  "brown": [
+   116,
+   68,
+   40
+  ],
+  "green": [
+   40,
+   136,
+   92
+  ],
+  "amber": [
+   190,
+   120,
+   32
+  ],
+  "violet": [
+   120,
+   72,
+   196
+  ],
+  "grey": [
+   110,
+   122,
+   140
+  ],
+  "red": [
+   196,
+   48,
+   52
+  ]
+ }
+}

@@ -18,6 +18,7 @@ const SEAM_Z := 15990.0
 const BULKHEAD_Z := 14800.0
 const BORE_R := 170.0
 const HUB_R := 230.0
+const AFT_GATE_R := 320.0   # wide open aft gateway ring looking from the docking hall into the O'Neill cylinder
 const FUNNEL_OUT_R := 1210.0
 const FUNNEL_IN_Z := 12180.0
 const FUNNEL_IN_R := 3565.0
@@ -56,14 +57,12 @@ static func build_drum_part(drum: Node3D) -> Node3D:
 		if i > 0:
 			_add_tube(root, "FunnelLight_%d" % i, r0 - 6.0, r0 - 6.0, z0 - 9.0, z0 + 9.0, mat_cyan if (i & 1) == 0 else mat_amber)
 
-	# Inner bulkhead with the tunnel mouth in it, and target rings leading the eye to the mouth
-	_add_disc(root, "InnerBulkhead", BULKHEAD_Z, BORE_R, FUNNEL_OUT_R + 4.0, mat_dark, false)
-	_add_disc(root, "InnerMouthRing", BULKHEAD_Z - 3.0, BORE_R, BORE_R + 26.0, mat_amber, false)
-	_add_disc(root, "InnerGuideRing_0", BULKHEAD_Z - 3.0, 420.0, 432.0, mat_cyan, false)
-	_add_disc(root, "InnerGuideRing_1", BULKHEAD_Z - 3.0, 760.0, 770.0, mat_cyan, false)
-	_add_disc(root, "InnerGuideRing_2", BULKHEAD_Z - 3.0, 1080.0, 1088.0, mat_cyan, false)
-
-	_build_bore(root, BULKHEAD_Z, SEAM_Z, mat_light, mat_dark, mat_cyan, mat_amber)
+	# Open structural collar linking the docking hall (r=HALL_R at HALL_Z0) directly into the sunlit O'Neill funnel
+	# (r=FUNNEL_OUT_R at BULKHEAD_Z) — no solid inner bulkhead blocking the O'Neill cylinder vista.
+	_add_tube(root, "Hall_FunnelCollar", FUNNEL_OUT_R, StationBerths.HALL_R, BULKHEAD_Z, StationBerths.HALL_Z0, mat_dark)
+	_add_tube(root, "Hall_FunnelTrim", FUNNEL_OUT_R - 4.0, FUNNEL_OUT_R - 4.0, BULKHEAD_Z - 6.0, BULKHEAD_Z + 12.0, mat_amber)
+	# Fore bore (between the mail slot seam and the docking hall's fore wall) stays enclosed
+	_build_bore(root, StationBerths.HALL_Z1, SEAM_Z, mat_light, mat_dark, mat_cyan, mat_amber)
 	_add_disc(root, "OuterBulkhead", SEAM_Z, HUB_R - 10.0, FUNNEL_OUT_R + 10.0, mat_light, true)
 	_add_disc(root, "OuterBulkheadDark", SEAM_Z + 3.0, 620.0, 900.0, mat_dark, true)
 	_add_disc(root, "OuterBulkheadLight", SEAM_Z + 4.0, 600.0, 612.0, mat_cyan, true)
@@ -72,8 +71,8 @@ static func build_drum_part(drum: Node3D) -> Node3D:
 	for i in range(12):
 		var a := float(i) * TAU / 12.0
 		halos.append({
-			"pos": Vector3(cos(a) * (BORE_R + 30.0), sin(a) * (BORE_R + 30.0), BULKHEAD_Z - 8.0),
-			"size": 90.0,
+			"pos": Vector3(cos(a) * (AFT_GATE_R + 18.0), sin(a) * (AFT_GATE_R + 18.0), StationBerths.HALL_Z0 - 8.0),
+			"size": 85.0,
 			"color": Color(1.0, 0.70, 0.28, 0.9),
 			"pulse_speed": 1.6,
 			"phase": float(i) * 0.52,
@@ -101,17 +100,17 @@ static func build_hub_part(hub: Node3D, mat_hull: Material, mat_dark: Material) 
 		_add_tube(root, "HubBand_%d" % int(z), HUB_R + 3.0, HUB_R + 3.0, z - 10.0, z + 10.0, mat_dark)
 	_build_bore(root, SEAM_Z, SLOT_BACK_Z, mat_light, mat_bore_dark, mat_cyan, mat_amber)
 
-	# Face plates with the letterbox hole, and the passage between them
-	_add_slot_plate(root, "SlotFaceOuter", SLOT_FACE_Z, HUB_R, mat_hull, true)
-	_add_slot_plate(root, "SlotFaceInner", SLOT_BACK_Z, BORE_R + 2.0, mat_bore_dark, false)
+	# Face plates with the letterbox hole, and the watertight passage between them
+	_add_slot_plate(root, "SlotFaceOuter", SLOT_FACE_Z, HUB_R + 2.0, mat_hull, true)
+	_add_slot_plate(root, "SlotFaceInner", SLOT_BACK_Z, BORE_R + 6.0, mat_bore_dark, false)
 	var zc := (SLOT_FACE_Z + SLOT_BACK_Z) * 0.5
-	var zd := SLOT_FACE_Z - SLOT_BACK_Z
+	var zd := SLOT_FACE_Z - SLOT_BACK_Z + 4.0
 	for sy: float in [-1.0, 1.0]:
-		_add_box(root, "SlotLip_%d" % int(sy), Vector3(0.0, sy * (SLOT_HALF_H + 2.0), zc), Vector3(SLOT_HALF_W * 2.0 + 8.0, 4.0, zd), mat_light)
-		_add_box(root, "SlotLipLight_%d" % int(sy), Vector3(0.0, sy * (SLOT_HALF_H - 0.6), zc), Vector3(SLOT_HALF_W * 1.5, 1.2, zd + 4.0), mat_cyan)
+		_add_box(root, "SlotLip_%d" % int(sy), Vector3(0.0, sy * (SLOT_HALF_H + 3.0), zc), Vector3(SLOT_HALF_W * 2.0 + 18.0, 6.0, zd), mat_dark)
+		_add_box(root, "SlotLipLight_%d" % int(sy), Vector3(0.0, sy * (SLOT_HALF_H - 0.6), zc), Vector3(SLOT_HALF_W * 1.5, 1.4, zd + 2.0), mat_cyan)
 	# Flying in is -Z, so the pilot's right is +X
-	_add_box(root, "SlotEndStarboard", Vector3(SLOT_HALF_W + 2.0, 0.0, zc), Vector3(4.0, SLOT_HALF_H * 2.0, zd), mat_light)
-	_add_box(root, "SlotEndPort", Vector3(-SLOT_HALF_W - 2.0, 0.0, zc), Vector3(4.0, SLOT_HALF_H * 2.0, zd), mat_light)
+	_add_box(root, "SlotEndStarboard", Vector3(SLOT_HALF_W + 3.0, 0.0, zc), Vector3(6.0, SLOT_HALF_H * 2.0 + 18.0, zd), mat_dark)
+	_add_box(root, "SlotEndPort", Vector3(-SLOT_HALF_W - 3.0, 0.0, zc), Vector3(6.0, SLOT_HALF_H * 2.0 + 18.0, zd), mat_dark)
 
 	# Outer frame
 	var zf := SLOT_FACE_Z + 4.0
@@ -171,9 +170,9 @@ static func _add_disc(parent: Node3D, node_name: String, z: float, r_in: float, 
 		var q1 := Vector3(r_out * cos(a1), r_out * sin(a1), z)
 		var q0 := Vector3(r_out * cos(a0), r_out * sin(a0), z)
 		if face_out:
-			_quad(st, p0, p1, q1, q0)
-		else:
 			_quad(st, p1, p0, q0, q1)
+		else:
+			_quad(st, p0, p1, q1, q0)
 	_commit(parent, node_name, st, mat)
 
 
@@ -193,9 +192,9 @@ static func _add_slot_plate(parent: Node3D, node_name: String, z: float, r_out: 
 		var q0 := Vector3(r_out * cos(angles[i]), r_out * sin(angles[i]), z)
 		var q1 := Vector3(r_out * cos(angles[i + 1]), r_out * sin(angles[i + 1]), z)
 		if face_out:
-			_quad(st, p0, p1, q1, q0)
-		else:
 			_quad(st, p1, p0, q0, q1)
+		else:
+			_quad(st, p0, p1, q1, q0)
 	_commit(parent, node_name, st, mat)
 
 

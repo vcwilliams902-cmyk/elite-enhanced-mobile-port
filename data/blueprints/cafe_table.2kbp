@@ -1,0 +1,87 @@
+{
+	"bounds": {
+		"origin": [
+			-4,
+			0,
+			-4
+		],
+		"size": [
+			8,
+			8,
+			8
+		]
+	},
+	"cell_m": 0.1,
+	"created": "2026-11-26T04:39:09",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-4,
+					0,
+					-4
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					8,
+					1,
+					8
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-1,
+					1,
+					-1
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					2,
+					6,
+					2
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "lcars_amber",
+				"origin": [
+					-3,
+					7,
+					-3
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					6,
+					1,
+					6
+				],
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.1,
+		"format": 2,
+		"name": "Cafe Table",
+		"spin_rpm": 0.0
+	},
+	"kind": "prop",
+	"modified": "2026-11-26T04:39:09",
+	"name": "Cafe Table",
+	"stats": {
+		"bricks": 3,
+		"mass": 74.4,
+		"materials": {
+			"alloy": 88,
+			"crystal": 0,
+			"silicate": 72
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}

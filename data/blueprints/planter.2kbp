@@ -1,0 +1,103 @@
+{
+	"bounds": {
+		"origin": [
+			-6,
+			0,
+			-6
+		],
+		"size": [
+			12,
+			12,
+			12
+		]
+	},
+	"cell_m": 0.1,
+	"created": "2026-11-26T04:39:09",
+	"format": "2kbp",
+	"grid": {
+		"bricks": [
+			{
+				"mat": "hull_slate",
+				"origin": [
+					-6,
+					0,
+					-6
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					12,
+					4,
+					12
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "hull_white",
+				"origin": [
+					-6,
+					4,
+					-6
+				],
+				"part": "brick_1x1",
+				"rot_y": 0,
+				"size": [
+					12,
+					1,
+					12
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "leaf_green",
+				"origin": [
+					-5,
+					5,
+					-5
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					10,
+					4,
+					10
+				],
+				"tilt_x": 0
+			},
+			{
+				"mat": "leaf_green",
+				"origin": [
+					-3,
+					9,
+					-3
+				],
+				"part": "pillar_1x2",
+				"rot_y": 0,
+				"size": [
+					6,
+					3,
+					6
+				],
+				"tilt_x": 0
+			}
+		],
+		"cell_m": 0.1,
+		"format": 2,
+		"name": "Planter",
+		"spin_rpm": 0.0
+	},
+	"kind": "prop",
+	"modified": "2026-11-26T04:39:09",
+	"name": "Planter",
+	"stats": {
+		"bricks": 4,
+		"mass": 1024.8,
+		"materials": {
+			"alloy": 720,
+			"crystal": 0,
+			"silicate": 508
+		},
+		"thrust": 0.0
+	},
+	"version": 1
+}

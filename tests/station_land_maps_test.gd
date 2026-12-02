@@ -69,11 +69,11 @@ func _check_hollow(hm: StationHeightmap) -> void:
 	var rim := func(i: int, j: int) -> float:
 		if j < 20:
 			return 50.0
-		var d := Vector2(wrapi(i + 4, -128, 128), j - 60).length()  # centred across the seam
+		var d := Vector2(wrapi(i + 4, -U / 2, U / 2), j - 60).length()  # centred across the seam, any grid size
 		if d < 6.0:
 			return 150.0
 		if d < 9.0:
-			return 205.0 if j < 60 and absi(wrapi(i + 4, -128, 128)) <= 1 else 300.0
+			return 205.0 if j < 60 and absi(wrapi(i + 4, -U / 2, U / 2)) <= 1 else 300.0
 		return 120.0 + 1.5 * float(j)
 	var maps := StationLandMaps.build(hm, _made_land(rim))
 	var centre := 60 * U + (U - 4)
@@ -85,7 +85,10 @@ func _check_hollow(hm: StationHeightmap) -> void:
 			break
 		through_notch = through_notch or (absf(maps.heights[idx] - 205.0) < 0.01)
 		idx = maps.downstream[idx]
-	_check("the whole hollow is one lake", absf(maps.body_km2[centre] - maps.body_km2[centre + 3]) < 0.001 and maps.body_km2[centre] > 1.0, "%.2f km2" % maps.body_km2[centre])
+	# The crater is sized in grid cells, so its lake shrinks as the grid gets finer: over 1 km2 at 256 x 192
+	var min_km2 := 1.0 * (256.0 / float(U)) * (193.0 / float(ROWS))
+	_check("the whole hollow is one lake", absf(maps.body_km2[centre] - maps.body_km2[centre + 3]) < 0.001 and maps.body_km2[centre] > min_km2,
+		"%.2f km2 (need over %.2f)" % [maps.body_km2[centre], min_km2])
 	_check("it spills out through the notch to the sea", through_notch and idx >= 0 and maps.is_sea(idx))
 
 

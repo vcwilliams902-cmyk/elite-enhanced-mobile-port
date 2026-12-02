@@ -38,6 +38,14 @@ static func _terrain_color(h: float, urban: float, u: float, z_m: float) -> Colo
 	return lin
 
 
+## A cell is lawn only when all four corners are inside a town. Skirt cells outside a town rectangle keep the wild colours.
+static func is_lawn_cell(hm: StationHeightmap, i: int, j: int) -> bool:
+	for v: float in [hm.vertex_urban(i, j), hm.vertex_urban(i + 1, j), hm.vertex_urban(i + 1, j + 1), hm.vertex_urban(i, j + 1)]:
+		if v < 0.99:
+			return false
+	return true
+
+
 static func _push_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	var n := (c - a).cross(b - a).normalized()
 	st.set_normal(n)
@@ -49,6 +57,26 @@ static func _push_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: 
 	st.set_normal(n)
 	st.set_color(col)
 	st.add_vertex(c)
+
+
+## Attach curated 2000s Screaming Brain Studios photo-sourced textures to any nagai_ground ShaderMaterial.
+static func apply_photo_textures(mat: ShaderMaterial) -> void:
+	const BASE := "res://assets/textures/SBS Textures/"
+	var paths := {
+		"tex_grass": BASE + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Grass/Photoreal_Grass_06-512x512.png",
+		"tex_upland": BASE + "SBS - Photorealistic Texture Pack 2 - 256x256/256x256/Ground/Ground_09-256x256.png",
+		"tex_sand": BASE + "SBS - Photorealistic Texture Pack 2 - 256x256/256x256/Ground/Ground_13-256x256.png",
+		"tex_rock": BASE + "SBS - Photorealistic Texture Pack 1 - 256x256/256x256/Stone/Photoreal_Stone_07-512x512.png",
+		"tex_wood": BASE + "SBS - Photorealistic Texture Pack 3 - 256x256/256x256/Foliage/PTP-Foliage_02-256x256.png",
+	}
+	var ok := true
+	for k: String in paths.keys():
+		var p: String = paths[k]
+		if ResourceLoader.exists(p):
+			mat.set_shader_parameter(k, load(p))
+		else:
+			ok = false
+	mat.set_shader_parameter("has_photo_tex", ok)
 
 
 static func _push_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
@@ -70,14 +98,14 @@ static func build(parent: Node3D, hm: StationHeightmap) -> void:
 			if hm.cut[j * StationHeightmap.U_SEGS + i] == 1:
 				continue
 			var h := 0.25 * (hm.vertex_height(i, j) + hm.vertex_height(i + 1, j) + hm.vertex_height(i + 1, j + 1) + hm.vertex_height(i, j + 1))
-			var urban := 0.25 * (hm.vertex_urban(i, j) + hm.vertex_urban(i + 1, j) + hm.vertex_urban(i + 1, j + 1) + hm.vertex_urban(i, j + 1))
-			var col := _terrain_color(h, urban, hm.u_at(i), hm.z_at(j))
+			var col := _terrain_color(h, 1.0 if is_lawn_cell(hm, i, j) else 0.0, hm.u_at(i), hm.z_at(j))
 			# The same two triangles per cell that StationHeightmap.height_at reads
 			_push_quad(st_ground, hm.vertex_pos(i, j), hm.vertex_pos(i + 1, j), hm.vertex_pos(i + 1, j + 1), hm.vertex_pos(i, j + 1), col)
 
 	var ground_mat := ShaderMaterial.new()
 	ground_mat.shader = load("res://shaders/nagai_ground.gdshader")
 	ground_mat.set_shader_parameter("radius_m", hm.radius_m)
+	apply_photo_textures(ground_mat)
 
 	var ground_mi := MeshInstance3D.new()
 	ground_mi.name = "NagaiTerrain"

@@ -1,0 +1,3152 @@
+{
+ "ship_name": "GEMINI-CLASS CORVETTE",
+ "registry": "CS-04",
+ "orientation": "trek_horizontal",
+ "deck_count": 5,
+ "deck_height_m": 3.5,
+ "deck_numbers_from_top": true,
+ "deck_spawns": {
+  "5": [
+   0.0,
+   14.15,
+   -20.0
+  ],
+  "4": [
+   0.0,
+   10.65,
+   -20.0
+  ],
+  "3": [
+   0.0,
+   7.15,
+   -20.0
+  ],
+  "2": [
+   0.0,
+   3.65,
+   -20.0
+  ],
+  "1": [
+   -0.0,
+   0.15,
+   -12.0
+  ]
+ },
+ "deck_titles": {
+  "5": "DECK 01: MAIN BRIDGE",
+  "4": "DECK 02: COMMAND & OFFICERS",
+  "3": "DECK 03: CREW DECK",
+  "2": "DECK 04: OPERATIONS, CARGO & SHUTTLE BAY",
+  "1": "DECK 05: VENTRAL SENSOR DOME"
+ },
+ "deck_hull_y": [
+  1.6395,
+  0.7184,
+  -0.2026,
+  -1.1237,
+  -2.0447
+ ],
+ "stations": [
+  {
+   "id": "captain_chair",
+   "label": "CAPTAIN'S CHAIR\n[E] Take the Helm",
+   "pos": [
+    0.0,
+    15.05,
+    -26.3
+   ],
+   "radius": 1.65
+  },
+  {
+   "id": "bridge_helm",
+   "label": "BRIDGE CONN & OPS CONSOLE\n[E] Star Chart, Course Plotter & Launch",
+   "pos": [
+    0.0,
+    15.0,
+    -27.7
+   ],
+   "radius": 2.6
+  },
+  {
+   "id": "turbolift",
+   "label": "TURBOLIFT (DECK 1)\n[E] Select Deck  |  [ / ] Step Deck",
+   "pos": [
+    0.0,
+    15.2,
+    -20.4
+   ],
+   "radius": 2.6
+  },
+  {
+   "id": "lounge_bbs",
+   "label": "TEN-FORWARD OPS & BBS TABLE\n[E] Coalition Contracts & Replicator",
+   "pos": [
+    -0.0,
+    11.6,
+    -39.0
+   ],
+   "radius": 2.8
+  },
+  {
+   "id": "capt_codex",
+   "label": "CAPTAIN'S DESK & SHIP LOG\n[E] Ship Log, Crew & DCT Codex",
+   "pos": [
+    5.914,
+    11.6,
+    -30.914
+   ],
+   "radius": 2.8
+  },
+  {
+   "id": "eng_pool",
+   "label": "ENGINEERING SITUATION TABLE\n[E] Warp Core, Repairs & Outfitting",
+   "pos": [
+    5.914,
+    11.6,
+    0.914
+   ],
+   "radius": 2.8
+  },
+  {
+   "id": "turbolift",
+   "label": "TURBOLIFT (DECK 2)\n[E] Select Deck  |  [ / ] Step Deck",
+   "pos": [
+    0.0,
+    11.7,
+    -20.4
+   ],
+   "radius": 2.6
+  },
+  {
+   "id": "turbolift",
+   "label": "TURBOLIFT (DECK 3)\n[E] Select Deck  |  [ / ] Step Deck",
+   "pos": [
+    0.0,
+    8.2,
+    -20.4
+   ],
+   "radius": 2.6
+  },
+  {
+   "id": "cargo_trade",
+   "label": "CARGO MANIFEST CONSOLE\n[E] Commodities Market & Hold",
+   "pos": [
+    -0.0,
+    4.6,
+    -41.0
+   ],
+   "radius": 2.8
+  },
+  {
+   "id": "airlock_exit",
+   "label": "STERN RAMP",
+   "pos": [
+    0.0,
+    4.6,
+    21.4
+   ],
+   "radius": 3.2
+  },
+  {
+   "id": "turbolift",
+   "label": "TURBOLIFT (DECK 4)\n[E] Select Deck  |  [ / ] Step Deck",
+   "pos": [
+    0.0,
+    4.7,
+    -20.4
+   ],
+   "radius": 2.6
+  }
+ ],
+ "sliding_doors": [
+  {
+   "label": "D01_TURBOLIFT S_1",
+   "deck": 5,
+   "room": "TURBOLIFT S",
+   "style": "turbolift",
+   "pos": [
+    2.0,
+    14.0,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D01_TURBOLIFT P_2",
+   "deck": 5,
+   "room": "TURBOLIFT P",
+   "style": "turbolift",
+   "pos": [
+    -2.0,
+    14.0,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D02_OBSERVATION LOUNGE_1",
+   "deck": 4,
+   "room": "OBSERVATION LOUNGE",
+   "style": "standard",
+   "pos": [
+    0.0,
+    10.5,
+    -32.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_XO QUARTERS_2",
+   "deck": 4,
+   "room": "XO QUARTERS",
+   "style": "standard",
+   "pos": [
+    4.5,
+    10.5,
+    -29.5
+   ],
+   "rot_y": -0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-SF_14",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-SF",
+   "style": "standard",
+   "pos": [
+    7.0,
+    10.5,
+    -25.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-SE_12",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-SE",
+   "style": "standard",
+   "pos": [
+    7.0,
+    10.5,
+    -21.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-SD_10",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-SD",
+   "style": "standard",
+   "pos": [
+    7.0,
+    10.5,
+    -17.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-SC_8",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-SC",
+   "style": "standard",
+   "pos": [
+    7.0,
+    10.5,
+    -13.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-SB_6",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-SB",
+   "style": "standard",
+   "pos": [
+    7.0,
+    10.5,
+    -9.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-SA_4",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-SA",
+   "style": "standard",
+   "pos": [
+    7.0,
+    10.5,
+    -5.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_ODN HUB S_16",
+   "deck": 4,
+   "room": "ODN HUB S",
+   "style": "standard",
+   "pos": [
+    4.5,
+    10.5,
+    -0.5
+   ],
+   "rot_y": 0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_COMPUTER CORE_18",
+   "deck": 4,
+   "room": "COMPUTER CORE",
+   "style": "standard",
+   "pos": [
+    0.0,
+    10.5,
+    2.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_ODN HUB P_17",
+   "deck": 4,
+   "room": "ODN HUB P",
+   "style": "standard",
+   "pos": [
+    -4.5,
+    10.5,
+    -0.5
+   ],
+   "rot_y": -0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-PA_5",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-PA",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    10.5,
+    -5.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-PB_7",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-PB",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    10.5,
+    -9.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-PC_9",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-PC",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    10.5,
+    -13.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-PD_11",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-PD",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    10.5,
+    -17.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-PE_13",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-PE",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    10.5,
+    -21.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_OFFICER CABIN 2-PF_15",
+   "deck": 4,
+   "room": "OFFICER CABIN 2-PF",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    10.5,
+    -25.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_CAPTAIN'S QUARTERS_3",
+   "deck": 4,
+   "room": "CAPTAIN'S QUARTERS",
+   "style": "standard",
+   "pos": [
+    -4.5,
+    10.5,
+    -29.5
+   ],
+   "rot_y": 0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_TURBOLIFT S_19",
+   "deck": 4,
+   "room": "TURBOLIFT S",
+   "style": "turbolift",
+   "pos": [
+    2.0,
+    10.5,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D02_TURBOLIFT P_21",
+   "deck": 4,
+   "room": "TURBOLIFT P",
+   "style": "turbolift",
+   "pos": [
+    -2.0,
+    10.5,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D02_HEAD_23",
+   "deck": 4,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    4.0,
+    10.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D02_HEAD_24",
+   "deck": 4,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    -4.0,
+    10.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D02_CAPTAIN'S READY RO_27",
+   "deck": 4,
+   "room": "CAPTAIN'S READY ROOM",
+   "style": "standard",
+   "pos": [
+    1.0,
+    10.5,
+    -28.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_BRIEFING ROOM_28",
+   "deck": 4,
+   "room": "BRIEFING ROOM",
+   "style": "standard",
+   "pos": [
+    -1.0,
+    10.5,
+    -28.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_BRIG_29",
+   "deck": 4,
+   "room": "BRIG",
+   "style": "standard",
+   "pos": [
+    1.0,
+    10.5,
+    -9.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_SECURITY OFFICE_30",
+   "deck": 4,
+   "room": "SECURITY OFFICE",
+   "style": "standard",
+   "pos": [
+    -1.0,
+    10.5,
+    -9.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_ENV CONTROL S_31",
+   "deck": 4,
+   "room": "ENV CONTROL S",
+   "style": "standard",
+   "pos": [
+    1.0,
+    10.5,
+    -3.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D02_ENV CONTROL P_32",
+   "deck": 4,
+   "room": "ENV CONTROL P",
+   "style": "standard",
+   "pos": [
+    -1.0,
+    10.5,
+    -3.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SJ_19",
+   "deck": 3,
+   "room": "CREW CABIN 3-SJ",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -30.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SI_17",
+   "deck": 3,
+   "room": "CREW CABIN 3-SI",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -26.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SH_15",
+   "deck": 3,
+   "room": "CREW CABIN 3-SH",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -22.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SG_13",
+   "deck": 3,
+   "room": "CREW CABIN 3-SG",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -18.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SF_11",
+   "deck": 3,
+   "room": "CREW CABIN 3-SF",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -14.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SE_9",
+   "deck": 3,
+   "room": "CREW CABIN 3-SE",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -10.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SD_7",
+   "deck": 3,
+   "room": "CREW CABIN 3-SD",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -6.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SC_5",
+   "deck": 3,
+   "room": "CREW CABIN 3-SC",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    -2.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SB_3",
+   "deck": 3,
+   "room": "CREW CABIN 3-SB",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    2.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-SA_1",
+   "deck": 3,
+   "room": "CREW CABIN 3-SA",
+   "style": "standard",
+   "pos": [
+    10.0,
+    7.0,
+    6.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW HEAD S_21",
+   "deck": 3,
+   "room": "CREW HEAD S",
+   "style": "standard",
+   "pos": [
+    6.0,
+    7.0,
+    12.0
+   ],
+   "rot_y": 0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_PLASMA MANIFOLD_23",
+   "deck": 3,
+   "room": "PLASMA MANIFOLD",
+   "style": "standard",
+   "pos": [
+    0.0,
+    7.0,
+    16.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW HEAD P_22",
+   "deck": 3,
+   "room": "CREW HEAD P",
+   "style": "standard",
+   "pos": [
+    -6.0,
+    7.0,
+    12.0
+   ],
+   "rot_y": -0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PA_2",
+   "deck": 3,
+   "room": "CREW CABIN 3-PA",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    6.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PB_4",
+   "deck": 3,
+   "room": "CREW CABIN 3-PB",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    2.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PC_6",
+   "deck": 3,
+   "room": "CREW CABIN 3-PC",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -2.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PD_8",
+   "deck": 3,
+   "room": "CREW CABIN 3-PD",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -6.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PE_10",
+   "deck": 3,
+   "room": "CREW CABIN 3-PE",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -10.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PF_12",
+   "deck": 3,
+   "room": "CREW CABIN 3-PF",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -14.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PG_14",
+   "deck": 3,
+   "room": "CREW CABIN 3-PG",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -18.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PH_16",
+   "deck": 3,
+   "room": "CREW CABIN 3-PH",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -22.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PI_18",
+   "deck": 3,
+   "room": "CREW CABIN 3-PI",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -26.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_CREW CABIN 3-PJ_20",
+   "deck": 3,
+   "room": "CREW CABIN 3-PJ",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    7.0,
+    -30.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_TURBOLIFT S_24",
+   "deck": 3,
+   "room": "TURBOLIFT S",
+   "style": "turbolift",
+   "pos": [
+    2.0,
+    7.0,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_TURBOLIFT P_26",
+   "deck": 3,
+   "room": "TURBOLIFT P",
+   "style": "turbolift",
+   "pos": [
+    -2.0,
+    7.0,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_HEAD_28",
+   "deck": 3,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    4.0,
+    7.0,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_HEAD_29",
+   "deck": 3,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    -4.0,
+    7.0,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_JEFFERIES ACCESS_30",
+   "deck": 3,
+   "room": "JEFFERIES ACCESS",
+   "style": "standard",
+   "pos": [
+    6.0,
+    7.0,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_JEFFERIES ACCESS_31",
+   "deck": 3,
+   "room": "JEFFERIES ACCESS",
+   "style": "standard",
+   "pos": [
+    -6.0,
+    7.0,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_ODN JUNCTION_32",
+   "deck": 3,
+   "room": "ODN JUNCTION",
+   "style": "standard",
+   "pos": [
+    5.0,
+    7.0,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_ODN JUNCTION_33",
+   "deck": 3,
+   "room": "ODN JUNCTION",
+   "style": "standard",
+   "pos": [
+    -5.0,
+    7.0,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_DAMAGE CTRL LOCKER_34",
+   "deck": 3,
+   "room": "DAMAGE CTRL LOCKER",
+   "style": "standard",
+   "pos": [
+    7.0,
+    7.0,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_DAMAGE CTRL LOCKER_35",
+   "deck": 3,
+   "room": "DAMAGE CTRL LOCKER",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    7.0,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D03_MED LAB_36",
+   "deck": 3,
+   "room": "MED LAB",
+   "style": "standard",
+   "pos": [
+    1.0,
+    7.0,
+    -29.5
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_SICKBAY_37",
+   "deck": 3,
+   "room": "SICKBAY",
+   "style": "standard",
+   "pos": [
+    -1.0,
+    7.0,
+    -29.5
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_UPPER ENGINEERING_38",
+   "deck": 3,
+   "room": "UPPER ENGINEERING",
+   "style": "standard",
+   "pos": [
+    0.0,
+    7.0,
+    -12.0
+   ],
+   "rot_y": 0.0,
+   "width": 2.65,
+   "height": 2.45,
+   "open_radius": 3.4
+  },
+  {
+   "label": "D03_EPS CONTROL_39",
+   "deck": 3,
+   "room": "EPS CONTROL",
+   "style": "standard",
+   "pos": [
+    8.0,
+    7.0,
+    6.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D03_DAMAGE CONTROL_40",
+   "deck": 3,
+   "room": "DAMAGE CONTROL",
+   "style": "standard",
+   "pos": [
+    -8.0,
+    7.0,
+    6.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_FORWARD CARGO HOLD_1",
+   "deck": 2,
+   "room": "FORWARD CARGO HOLD",
+   "style": "standard",
+   "pos": [
+    0.0,
+    3.5,
+    -35.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_SCIENCE LAB_2",
+   "deck": 2,
+   "room": "SCIENCE LAB",
+   "style": "standard",
+   "pos": [
+    7.5,
+    3.5,
+    -29.5
+   ],
+   "rot_y": -0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY SD_12",
+   "deck": 2,
+   "room": "CARGO BAY SD",
+   "style": "standard",
+   "pos": [
+    13.0,
+    3.5,
+    -20.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY SC_10",
+   "deck": 2,
+   "room": "CARGO BAY SC",
+   "style": "standard",
+   "pos": [
+    13.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY SB_8",
+   "deck": 2,
+   "room": "CARGO BAY SB",
+   "style": "standard",
+   "pos": [
+    13.0,
+    3.5,
+    -8.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY SA_6",
+   "deck": 2,
+   "room": "CARGO BAY SA",
+   "style": "standard",
+   "pos": [
+    13.0,
+    3.5,
+    -2.95
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY PA_7",
+   "deck": 2,
+   "room": "CARGO BAY PA",
+   "style": "standard",
+   "pos": [
+    -13.0,
+    3.5,
+    -2.95
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY PB_9",
+   "deck": 2,
+   "room": "CARGO BAY PB",
+   "style": "standard",
+   "pos": [
+    -13.0,
+    3.5,
+    -8.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY PC_11",
+   "deck": 2,
+   "room": "CARGO BAY PC",
+   "style": "standard",
+   "pos": [
+    -13.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO BAY PD_13",
+   "deck": 2,
+   "room": "CARGO BAY PD",
+   "style": "standard",
+   "pos": [
+    -13.0,
+    3.5,
+    -20.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_ASTROMETRICS_3",
+   "deck": 2,
+   "room": "ASTROMETRICS",
+   "style": "standard",
+   "pos": [
+    -7.5,
+    3.5,
+    -29.5
+   ],
+   "rot_y": 0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_TURBOLIFT S_18",
+   "deck": 2,
+   "room": "TURBOLIFT S",
+   "style": "turbolift",
+   "pos": [
+    2.0,
+    3.5,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_TURBOLIFT P_20",
+   "deck": 2,
+   "room": "TURBOLIFT P",
+   "style": "turbolift",
+   "pos": [
+    -2.0,
+    3.5,
+    -21.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_HEAD_22",
+   "deck": 2,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    4.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_HEAD_23",
+   "deck": 2,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    -4.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_JEFFERIES ACCESS_24",
+   "deck": 2,
+   "room": "JEFFERIES ACCESS",
+   "style": "standard",
+   "pos": [
+    6.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_JEFFERIES ACCESS_25",
+   "deck": 2,
+   "room": "JEFFERIES ACCESS",
+   "style": "standard",
+   "pos": [
+    -6.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_ODN JUNCTION_26",
+   "deck": 2,
+   "room": "ODN JUNCTION",
+   "style": "standard",
+   "pos": [
+    8.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_ODN JUNCTION_27",
+   "deck": 2,
+   "room": "ODN JUNCTION",
+   "style": "standard",
+   "pos": [
+    -8.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_DAMAGE CTRL LOCKER_28",
+   "deck": 2,
+   "room": "DAMAGE CTRL LOCKER",
+   "style": "standard",
+   "pos": [
+    10.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_DAMAGE CTRL LOCKER_29",
+   "deck": 2,
+   "room": "DAMAGE CTRL LOCKER",
+   "style": "standard",
+   "pos": [
+    -10.0,
+    3.5,
+    -24.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_HEAD_30",
+   "deck": 2,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    5.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_HEAD_31",
+   "deck": 2,
+   "room": "HEAD",
+   "style": "standard",
+   "pos": [
+    -5.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_JEFFERIES ACCESS_32",
+   "deck": 2,
+   "room": "JEFFERIES ACCESS",
+   "style": "standard",
+   "pos": [
+    7.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_JEFFERIES ACCESS_33",
+   "deck": 2,
+   "room": "JEFFERIES ACCESS",
+   "style": "standard",
+   "pos": [
+    -7.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_ODN JUNCTION_34",
+   "deck": 2,
+   "room": "ODN JUNCTION",
+   "style": "standard",
+   "pos": [
+    9.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_ODN JUNCTION_35",
+   "deck": 2,
+   "room": "ODN JUNCTION",
+   "style": "standard",
+   "pos": [
+    -9.0,
+    3.5,
+    -14.0
+   ],
+   "rot_y": 0.0,
+   "width": 1.45,
+   "height": 2.45,
+   "open_radius": 1.7
+  },
+  {
+   "label": "D04_CARGO HOLD S_38",
+   "deck": 2,
+   "room": "CARGO HOLD S",
+   "style": "standard",
+   "pos": [
+    1.0,
+    3.5,
+    -29.5
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_CARGO HOLD P_39",
+   "deck": 2,
+   "room": "CARGO HOLD P",
+   "style": "standard",
+   "pos": [
+    -1.0,
+    3.5,
+    -29.5
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_MAIN ENGINEERING_40",
+   "deck": 2,
+   "room": "MAIN ENGINEERING",
+   "style": "standard",
+   "pos": [
+    0.0,
+    3.5,
+    -12.0
+   ],
+   "rot_y": 0.0,
+   "width": 2.65,
+   "height": 2.45,
+   "open_radius": 3.4
+  },
+  {
+   "label": "D04_BERTH A-2 AIRLOCK_4",
+   "deck": 2,
+   "room": "BERTH A-2 AIRLOCK",
+   "style": "standard",
+   "pos": [
+    13.0,
+    3.5,
+    3.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_BERTH A-1 AIRLOCK_5",
+   "deck": 2,
+   "room": "BERTH A-1 AIRLOCK",
+   "style": "standard",
+   "pos": [
+    -13.0,
+    3.5,
+    3.0
+   ],
+   "rot_y": 1.5708,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_SUIT LOCKERS_16",
+   "deck": 2,
+   "room": "SUIT LOCKERS",
+   "style": "standard",
+   "pos": [
+    7.5,
+    3.5,
+    10.5
+   ],
+   "rot_y": 0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  },
+  {
+   "label": "D04_EVA PREP_17",
+   "deck": 2,
+   "room": "EVA PREP",
+   "style": "standard",
+   "pos": [
+    -7.5,
+    3.5,
+    10.5
+   ],
+   "rot_y": -0.7854,
+   "width": 1.85,
+   "height": 2.45,
+   "open_radius": 2.6
+  }
+ ],
+ "lights": [
+  {
+   "deck": 5,
+   "color": "cool",
+   "pos": [
+    0.0,
+    17.0,
+    -26.3
+   ],
+   "range": 9.0,
+   "energy": 1.2,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -0.0,
+    13.5,
+    -39.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    5.914,
+    13.5,
+    -30.914
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -5.914,
+    13.5,
+    -30.914
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    9.0,
+    13.5,
+    -5.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -9.0,
+    13.5,
+    -5.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    9.5,
+    13.5,
+    -9.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -9.5,
+    13.5,
+    -9.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    9.5,
+    13.5,
+    -13.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -9.5,
+    13.5,
+    -13.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    9.5,
+    13.5,
+    -17.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -9.5,
+    13.5,
+    -17.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    9.5,
+    13.5,
+    -21.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -9.5,
+    13.5,
+    -21.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    9.0,
+    13.5,
+    -25.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -9.0,
+    13.5,
+    -25.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    5.914,
+    13.5,
+    0.914
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -5.914,
+    13.5,
+    0.914
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -0.0,
+    13.5,
+    6.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    3.0,
+    13.5,
+    -9.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -3.0,
+    13.5,
+    -9.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    2.667,
+    13.5,
+    -3.833
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "warm",
+   "pos": [
+    -2.667,
+    13.5,
+    -3.833
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "cool",
+   "pos": [
+    0.0,
+    13.5,
+    -28.94
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "cool",
+   "pos": [
+    5.74,
+    13.5,
+    -15.0
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "cool",
+   "pos": [
+    0.0,
+    13.5,
+    -1.06
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 4,
+   "color": "cool",
+   "pos": [
+    -5.74,
+    13.5,
+    -15.0
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.0,
+    10.0,
+    6.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.0,
+    10.0,
+    6.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    2.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    2.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -2.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -2.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -6.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -6.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -10.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -10.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -14.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -14.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -18.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -18.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -22.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -22.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.5,
+    10.0,
+    -26.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.5,
+    10.0,
+    -26.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    12.0,
+    10.0,
+    -30.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -12.0,
+    10.0,
+    -30.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    7.414,
+    10.0,
+    13.414
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -7.414,
+    10.0,
+    13.414
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -0.0,
+    10.0,
+    19.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    4.5,
+    10.0,
+    -29.5
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -4.5,
+    10.0,
+    -29.5
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -0.0,
+    10.0,
+    -7.0
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    4.173,
+    10.0,
+    4.413
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -4.173,
+    10.0,
+    4.413
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "warm",
+   "pos": [
+    -0.0,
+    10.0,
+    -42.141
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    1.0,
+    0.9,
+    0.8
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "cool",
+   "pos": [
+    8.2,
+    10.0,
+    -12.055
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "cool",
+   "pos": [
+    0.0,
+    10.0,
+    11.315
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 3,
+   "color": "cool",
+   "pos": [
+    -8.2,
+    10.0,
+    -12.055
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -0.0,
+    6.5,
+    -41.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    8.914,
+    6.5,
+    -30.914
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -8.914,
+    6.5,
+    -30.914
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    15.5,
+    6.5,
+    3.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -15.5,
+    6.5,
+    3.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    17.5,
+    6.5,
+    -2.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -17.5,
+    6.5,
+    -2.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    16.5,
+    6.5,
+    -8.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -16.5,
+    6.5,
+    -8.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    16.0,
+    6.5,
+    -14.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -16.0,
+    6.5,
+    -14.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    15.0,
+    6.5,
+    -20.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -15.0,
+    6.5,
+    -20.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    8.914,
+    6.5,
+    11.914
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -8.914,
+    6.5,
+    11.914
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    3.333,
+    6.5,
+    -28.333
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -3.333,
+    6.5,
+    -28.333
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -0.0,
+    6.5,
+    -7.0
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -0.0,
+    6.5,
+    6.212
+   ],
+   "range": 16.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    0.0,
+    6.5,
+    -31.651
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    10.66,
+    6.5,
+    -13.611
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 2,
+   "color": "cool",
+   "pos": [
+    -10.66,
+    6.5,
+    -13.611
+   ],
+   "range": 12.0,
+   "energy": 0.9,
+   "col": [
+    0.92,
+    0.95,
+    1.0
+   ]
+  },
+  {
+   "deck": 1,
+   "color": "cool",
+   "pos": [
+    -0.0,
+    3.0,
+    -12.0
+   ],
+   "range": 9.0,
+   "energy": 1.1,
+   "col": [
+    0.88,
+    0.94,
+    1.0
+   ]
+  }
+ ],
+ "trinket_anchors": [],
+ "turbolift_boxes": [
+  {
+   "x_min_m": -3.0,
+   "x_max_m": -1.0,
+   "z_min_m": -24.0,
+   "z_max_m": -21.0,
+   "y_min_m": 3.5,
+   "y_max_m": 17.32
+  },
+  {
+   "x_min_m": 1.0,
+   "x_max_m": 3.0,
+   "z_min_m": -24.0,
+   "z_max_m": -21.0,
+   "y_min_m": 3.5,
+   "y_max_m": 17.32
+  }
+ ],
+ "ladder_boxes": [
+  {
+   "x_min_m": -0.5,
+   "x_max_m": 0.5,
+   "z_min_m": -17.0,
+   "z_max_m": -16.0,
+   "y_min_m": 0.0,
+   "y_max_m": 4.9
+  }
+ ],
+ "windows": {},
+ "kit_metrics": {
+  "deck_height_m": 3.5,
+  "slab_h_m": 0.18,
+  "wall_h_m": 3.32,
+  "module_w_m": 2.0,
+  "half_w_m": 1.0,
+  "snap_directions": 16,
+  "snap_step_deg": 22.5,
+  "rib_overlap_m": 0.14
+ },
+ "bridge_anchor": {
+  "bridge_deck": 5,
+  "eye": [
+   0.0,
+   15.36,
+   -26.3
+  ],
+  "stand_pos": [
+   0.62,
+   14.15,
+   -26.3
+  ],
+  "screen_pos": [
+   0.0,
+   16.05,
+   -28.12
+  ],
+  "radar_pos": [
+   0.0,
+   15.05,
+   -27.55
+  ],
+  "starmap_pos": [
+   0.0,
+   15.02,
+   -27.52
+  ],
+  "faces": "nose"
+ },
+ "bridge_deck": 5,
+ "parked_shuttle": {
+  "glb": "res://assets/models/ships/modular/hull_shuttle.glb",
+  "pos": [
+   -0.0,
+   3.52,
+   7.212
+  ],
+  "rot_y": 3.1416,
+  "scale": 1.0
+ },
+ "stern_ramp": {
+  "top": [
+   0.0,
+   3.5,
+   22.2
+  ],
+  "width": 8.0,
+  "deck_level": 2,
+  "aft_z": 23.0
+ },
+ "airlock_spawn": [
+  0.0,
+  3.65,
+  19.0
+ ],
+ "default_boarding_deck": 2,
+ "turbolift_box": {
+  "x_min_m": 1.0,
+  "x_max_m": 3.0,
+  "z_min_m": -24.0,
+  "z_max_m": -21.0,
+  "y_min_m": 3.5,
+  "y_max_m": 17.32
+ },
+ "main_stairs_box": {
+  "x_min_m": -4.0,
+  "x_max_m": -1.0,
+  "z_min_m": -19.0,
+  "z_max_m": -14.0,
+  "land_w_m": 1.5
+ },
+ "warp_core_pos": [
+  -0.0,
+  3.5,
+  -7.0
+ ],
+ "deck_anchor": [
+  [
+   0.0,
+   0.0,
+   1.6395
+  ],
+  [
+   0.0,
+   0.0,
+   0.7184
+  ],
+  [
+   0.0,
+   0.0,
+   -0.2026
+  ],
+  [
+   0.0,
+   0.0,
+   -1.1237
+  ],
+  [
+   0.0,
+   0.0,
+   -2.0447
+  ]
+ ],
+ "room_basis": "trek",
+ "generated_at_utc": "2026-11-29T08:40:35+00:00"
+}

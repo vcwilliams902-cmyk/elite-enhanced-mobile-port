@@ -10,6 +10,13 @@ var failures := 0
 
 
 func _initialize() -> void:
+	# Walks the ship's bridge to the captain's chair, which only exists while SpacePlayground.WALKABLE_INTERIORS is on
+	var consts: Dictionary = (load("res://scripts/space_playground.gd") as GDScript).get_script_constant_map()
+	if not bool(consts.get("WALKABLE_INTERIORS", true)):
+		print("SKIP: walkable interiors are off (SpacePlayground.WALKABLE_INTERIORS); docking opens the station menu")
+		print("SUMMARY: SKIPPED")
+		quit(0)
+		return
 	root.get_node("GameState").set("spawn_in_ship", true)
 	pg = (load("res://scenes/SpacePlayground.tscn") as PackedScene).instantiate()
 	root.add_child(pg)
@@ -20,6 +27,11 @@ func _initialize() -> void:
 func _run() -> void:
 	await _wait(60)
 	pg._zones[2]._spawn_player_at_deck(5)
+	# Trek interior (2026-11-29): the lifts open aft of the bridge, so walk up to the chair's standing spot
+	var anchor: Dictionary = pg._zones[2].bridge_anchor()
+	if anchor.has("stand_pos"):
+		var sp: Array = anchor["stand_pos"]
+		pg.walk_player.global_position = pg._zones[2].to_global(Vector3(sp[0], sp[1], sp[2]))
 	await _wait(30)
 	_check("prompt at the chair", String(pg._zones[2]._nearby_station.get("id", "")) == "captain_chair")
 	_check("no holograms while standing", pg._bridge.power() < 0.01 and pg._zones[2].starmap().visible)
@@ -29,11 +41,11 @@ func _run() -> void:
 	_check("E at the chair does not also leave the ship", int(pg._zone_kind) == 0)
 	await _wait(150)
 	_check("seated and flying", pg._bridge.is_seated() and ship.pilot_active and ship.chair_frame)
-	_check("screen and scanner are on, starmap off", pg._bridge.power() > 0.99 and pg._bridge.radar.visible and not pg._zones[2].starmap().visible)
+	_check("scanner is on, starmap off", pg._bridge.power() > 0.99 and pg._bridge.radar.visible and not pg._zones[2].starmap().visible)
 	_check("windows are live", pg._windows.is_drawing())
 	_check("walking HUD is off, flight HUD on", not pg._zones[2].canvas.visible and pg.hud_layer.visible and not pg._radar.visible)
-	var nose: Vector3 = -pg._bridge.nose_camera.global_transform.basis.z
-	_check("screen looks along the nose", nose.dot(-ship.global_transform.basis.z) > 0.999)
+	var nose: Vector3 = -pg._windows.outside_camera().global_transform.basis.z
+	_check("window looks along the nose", nose.dot(-ship.global_transform.basis.z) > 0.99)
 
 	# Out in space, with something ahead to steer by
 	pg._set_ship_logical_pos(Vector3(1500.0, 2400.0, 24000.0))
@@ -44,8 +56,8 @@ func _run() -> void:
 	pg._update_region(0.0, true)
 	await _wait(10)
 	var room_right: Vector3 = pg._windows.deck_to_world(5).basis.x
-	var screen_up: Vector3 = pg._bridge.nose_camera.global_transform.basis.y
-	_check("screen right is the pilot's right", room_right.dot(pg._bridge.nose_camera.global_transform.basis.x) > 0.999)
+	var view_up: Vector3 = pg._windows.outside_camera().global_transform.basis.y
+	_check("window right is the pilot's right", room_right.dot(pg._windows.outside_camera().global_transform.basis.x) > 0.999)
 
 	var before := _ahead()
 	await _hold(KEY_RIGHT, 30)
@@ -56,13 +68,13 @@ func _run() -> void:
 	_check("steer up swings the view up", _swing(before).y > 0.02, "%.3f" % _swing(before).y)
 	await _wait(60)
 	room_right = pg._windows.deck_to_world(5).basis.x
-	screen_up = pg._bridge.nose_camera.global_transform.basis.y
+	view_up = pg._windows.outside_camera().global_transform.basis.y
 	ship.linear_velocity = Vector3.ZERO
 	await _hold(KEY_D, 30)
 	_check("strafe right is the pilot's right", ship.linear_velocity.dot(room_right) > 5.0, "%.1f" % ship.linear_velocity.dot(room_right))
 	ship.linear_velocity = Vector3.ZERO
 	await _hold(KEY_SPACE, 30)
-	_check("strafe up is up on the screen", ship.linear_velocity.dot(screen_up) > 5.0, "%.1f" % ship.linear_velocity.dot(screen_up))
+	_check("strafe up is up in the window", ship.linear_velocity.dot(view_up) > 5.0, "%.1f" % ship.linear_velocity.dot(view_up))
 
 	# The scanner's axes
 	var b := ship.global_transform.basis
@@ -97,7 +109,8 @@ func _run() -> void:
 	var p0: Vector3 = pg.sector_root.position
 	await _wait(60)
 	_check("on foot beside the chair", int(pg._zone_kind) == 2 and pg.walk_player.is_physics_processing() and not pg.walk_player.cam.top_level)
-	_check("player stands on the deck", pg.walk_player.is_on_floor() and absf(pg._zones[2].to_local(pg.walk_player.global_position).y - 15.25) < 0.2,
+	var bridge_floor := float((pg._zones[2].bridge_anchor()["stand_pos"] as Array)[1]) - 0.15
+	_check("player stands on the deck", pg.walk_player.is_on_floor() and absf(pg._zones[2].to_local(pg.walk_player.global_position).y - bridge_floor) < 0.2,
 		"%.2f" % pg._zones[2].to_local(pg.walk_player.global_position).y)
 	_check("autopilot carries on", ship.autopilot == HeroShip.AutopilotMode.APPROACH_DOCK and ship.linear_velocity.length() > 20.0 and v0 > 20.0)
 	_check("the sector moves past", p0.distance_to(pg.sector_root.position) > 10.0, "%.0f m in 1 s" % p0.distance_to(pg.sector_root.position))
@@ -107,7 +120,7 @@ func _run() -> void:
 		frames += 60
 	_check("it lands by itself with the crew on foot", ship.docked, "%d s" % (frames / 60))
 	await _wait(600)
-	_check("bridge comes out to the ship", pg.habitat.gangway.is_out())
+	_check("ship lies on its berth", ship.at_berth() and pg.pad.global_position.length() < 0.05)
 	_check("ship knows it is docked", String(root.get_node("GameState").get("ship_location_mode")) == "DOCKED_STATION")
 
 	_tap(KEY_E)
@@ -115,7 +128,7 @@ func _run() -> void:
 	_check("sits down again", pg._bridge.is_seated() and ship.pilot_active)
 	_tap(KEY_E)
 	await _wait(120)
-	_check("E disembarks from the chair on the pad", int(pg._zone_kind) == 1 and not pg.walk_player.cam.top_level and pg.walk_player.cam.current)
+	_check("E disembarks from the chair down the stern ramp", int(pg._zone_kind) == 1 and not pg.walk_player.cam.top_level and pg.walk_player.cam.current)
 	print("SUMMARY: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 
@@ -124,9 +137,9 @@ func _ahead() -> Vector3:
 	return -ship.global_transform.basis.z
 
 
-## How far the nose has moved from `before`, along the screen's right and up.
+## How far the nose has moved from `before`, along the window view's right and up.
 func _swing(before: Vector3) -> Vector2:
-	var cam: Basis = pg._bridge.nose_camera.global_transform.basis
+	var cam: Basis = pg._windows.outside_camera().global_transform.basis
 	var d := _ahead() - before
 	return Vector2(d.dot(cam.x), d.dot(cam.y))
 

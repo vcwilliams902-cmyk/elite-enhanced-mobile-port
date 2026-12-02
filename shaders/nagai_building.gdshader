@@ -29,6 +29,12 @@ uniform float house_bay_m = 4.0;
 uniform float cylinder_radial_light = 0.32;
 uniform vec2 snap_resolution = vec2(640.0, 480.0);
 uniform float snap_strength : hint_range(0.0, 1.0) = 0.0;
+// 2000s Dreamcast/PS2 photo-sourced architectural textures (Screaming Brain Studios)
+uniform sampler2D tex_brick : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_wall : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_roof_tile : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_roof_flat : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool has_photo_tex = false;
 
 varying flat float roof;
 varying flat float v_id;
@@ -83,8 +89,14 @@ void fragment() {
 	uint building = uint(round(id * 65535.0));
 
 	if (kind > 5.5) {
-		// Solid trim, parapet, pool water, or awning
-		ALBEDO = mix(wall, night_wall * (0.5 + 0.5 * wall), 0.78 * night);
+		// Solid trim, parapet, pool water, foundation plinth, or awning
+		vec3 trim_col = wall;
+		if (has_photo_tex) {
+			vec2 tuv = vec2(atan(v_local_pos.y, v_local_pos.x) * 3560.0, v_local_pos.z) * 0.14;
+			vec3 pt = texture(tex_wall, tuv).rgb;
+			trim_col = mix(trim_col, trim_col * (0.55 + pt * 0.90), 0.45);
+		}
+		ALBEDO = mix(trim_col, night_wall * (0.5 + 0.5 * trim_col), 0.78 * night);
 	} else if (kind > 4.5) {
 		// Neon / Nagai fascia sign band
 		vec3 neon_col = mix(wall, vec3(1.0, 0.97, 0.92), 0.22);
@@ -98,7 +110,21 @@ void fragment() {
 	} else {
 		vec3 body = mix(wall, night_wall * (0.6 + 0.4 * wall), 0.8 * night);
 		if (roof > 0.5) {
-			ALBEDO = body * 0.84;
+			vec3 rcol = body * 0.88;
+			if (has_photo_tex) {
+				vec2 ruv = vec2(atan(v_local_pos.y, v_local_pos.x) * 3560.0, v_local_pos.z) * 0.22;
+				if (kind < 0.5) {
+					// Pitched house roof: SBS clay/shingle tile grain tinted by the house's roof palette
+					vec3 rt = texture(tex_roof_tile, ruv).rgb;
+					float lum = dot(rt, vec3(0.299, 0.587, 0.114));
+					rcol = mix(rcol * (0.55 + lum * 0.95), rt * 0.85, 0.32);
+				} else {
+					// Flat commercial/tower roof: gritty industrial concrete/tar gravel
+					vec3 rf = texture(tex_roof_flat, ruv * 0.65).rgb;
+					rcol = mix(rcol, rcol * (0.45 + rf * 1.10), 0.65);
+				}
+			}
+			ALBEDO = rcol;
 		} else {
 			float bay = kind < 0.5 ? house_bay_m : bay_m;
 			vec2 cell = vec2(UV.x / bay, UV.y / storey_m);
@@ -134,6 +160,15 @@ void fragment() {
 			vec3 civic_col = band_pick < 0.49 ? vec3(0.82, 0.64, 0.24) : (band_pick < 0.66 ? vec3(0.86, 0.40, 0.16) : (band_pick < 0.83 ? vec3(0.14, 0.34, 0.72) : vec3(0.74, 0.18, 0.22)));
 
 			vec3 wall_col = mix(body, body * 1.10, parapet);
+			if (has_photo_tex) {
+				// 2000s PS2/Dreamcast photo-sourced masonry/concrete wall texture (Sonic Adventure Station Square feel)
+				vec2 wuv = UV * (kind < 0.5 ? 0.26 : 0.14);
+				vec3 ptex = (kind < 0.5 || (kind > 1.5 && kind < 2.5))
+					? texture(tex_brick, wuv).rgb
+					: texture(tex_wall, wuv).rgb;
+				float plum = dot(ptex, vec3(0.299, 0.587, 0.114));
+				wall_col = mix(wall_col * (0.58 + plum * 0.84), ptex * wall_col * 1.55, 0.52);
+			}
 			float panel_tone = (window_hash(ivec2(floor(cell)), building, 11u) - 0.5) * 0.08 * (1.0 - far);
 			float grit = (window_hash(ivec2(floor(UV * 6.0)), building, 13u) - 0.5) * 0.045 * (1.0 - far);
 			wall_col = max(vec3(0.02), wall_col + vec3(panel_tone + grit));

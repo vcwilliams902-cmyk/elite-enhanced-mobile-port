@@ -14,13 +14,23 @@ static func load_stars(path: String = STARS_PATH) -> Array[Dictionary]:
 	for row in _rows(path):
 		out.append({
 			"id": row["id"],
-			"name": row["name"],
+			"name": _clean_name(String(row["name"])),
 			"pos": Vector3(float(row["x"]), float(row["y"]), float(row["z"])),
 			"spect": row["spect"],
 			"mag": float(row["mag"]) if row["mag"] != "" else 99.0,
 			"absmag": float(row["absmag"]) if row["absmag"] != "" else 0.0,
 		})
 	return out
+
+
+## The catalog doubles its Gliese prefixes ("Gl GJ 3001", "Gl Gl 4B"). Shown as the proper designations instead:
+## "GJ 3001" and "Gl 4B" (visual polish pass F).
+static func _clean_name(n: String) -> String:
+	if n.begins_with("Gl GJ "):
+		return "GJ " + n.substr(6)
+	if n.begins_with("Gl Gl "):
+		return "Gl " + n.substr(6)
+	return n
 
 
 static func load_planets(path: String = PLANETS_PATH) -> Dictionary:

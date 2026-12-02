@@ -85,7 +85,12 @@ void fragment() {
 	float fw_rip = fwidth(ripple_phase);
 	float ripple = smoothstep(0.45 - fw_rip, 0.58 + fw_rip, fract(ripple_phase));
 	float rip_fade = 1.0 - smoothstep(800.0, 3400.0, cam_dist);
-	col = mix(col, vec3(1.0, 0.96, 0.84), shimmer_band * mix(0.42, ripple, rip_fade) * (1.0 - night) * 0.72);
+	col = mix(col, vec3(1.0, 0.96, 0.84), shimmer_band * mix(0.48, ripple, rip_fade) * (1.0 - night) * 0.82);
+
+	// Subtle distance aerial horizon glow across the curved cylinder sea
+	float haze_t = smoothstep(2800.0, 14500.0, cam_dist);
+	vec3 sea_haze = mix(vec3(0.32, 0.66, 0.92), vec3(0.04, 0.08, 0.22), night);
+	col = mix(col, sea_haze, haze_t * 0.28);
 
 	ALBEDO = col;
 }

@@ -2,11 +2,10 @@ class_name BridgeStation
 extends Node3D
 
 ## The captain's chair: the ship is flown from inside its own bridge. Sitting down glides the walk camera into the
-## chair, opens a holographic screen with the view along the nose, and turns the starmap into a scanner.
+## chair and turns the starmap into a 3D holographic scanner while looking straight out the panoramic bridge windows.
 ##
-## The decks are stacked along the ship's nose, so the nose is straight up from the chair. The screen is that view,
-## with its lower edge toward the windows: what slides off the bottom of the screen comes into the tops of the
-## windows. Seen from the chair the hull's own flight axes are half a turn round (see HeroShip.chair_frame).
+## Trek-orientation interior (2026-11-29): the bridge is the dorsal dome on Deck 1 and the chair faces the nose, so
+## the chair shares the hull's flight axes (HeroShip.CHAIR_FLIPPED is false).
 
 signal glide_done(seated: bool)
 
@@ -18,11 +17,6 @@ const LOOK_YAW := 1.25
 const LOOK_PITCH := 0.75
 const LOOK_SENSITIVITY := 0.0032
 
-const SCREEN_SIZE := Vector2(3.6, 1.8)
-const SCREEN_POS := Vector3(0.0, 17.30, -2.45)
-const SCREEN_TILT := 0.16
-const SCREEN_CURVE_R := 3.8
-const SCREEN_FOV := 58.0
 const RADAR_POS := Vector3(0.0, 16.24, -1.48)   # over the projector between helm and ops
 const RADAR_TILT := 0.36
 const BRIDGE_DECK := 5
@@ -30,8 +24,6 @@ const BRIDGE_DECK := 5
 enum State { UP, SITTING, SEATED, RISING }
 
 var radar: HoloRadar
-var nose_camera: Camera3D
-var reticle: ShibuyaLcarsUI.FlightReticleOverlay
 
 var _state := State.UP
 var _t := 0.0
@@ -40,63 +32,53 @@ var _cam: Camera3D
 var _windows: ShipWindows
 var _ship: HeroShip
 var _starmap: Node3D
-var _viewport: SubViewport
-var _screen: MeshInstance3D
-var _screen_mat: ShaderMaterial
 var _power := 0.0
 var _shown := false
 var _look := Vector2.ZERO
 var _looking := false
+
+var _eye: Vector3 = EYE
+var _stand_pos: Vector3 = STAND_POS
+var _radar_pos: Vector3 = RADAR_POS
+var _bridge_deck: int = BRIDGE_DECK
 
 
 func _init() -> void:
 	name = "BridgeStation"
 
 
+func configure(anchor: Dictionary) -> void:
+	if anchor.is_empty():
+		return
+	if anchor.has("bridge_deck"):
+		_bridge_deck = int(anchor["bridge_deck"])
+	if anchor.get("eye", null) is Array and (anchor["eye"] as Array).size() >= 3:
+		var a: Array = anchor["eye"]
+		_eye = Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if anchor.get("stand_pos", null) is Array and (anchor["stand_pos"] as Array).size() >= 3:
+		var a: Array = anchor["stand_pos"]
+		_stand_pos = Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if anchor.get("radar_pos", null) is Array and (anchor["radar_pos"] as Array).size() >= 3:
+		var a: Array = anchor["radar_pos"]
+		_radar_pos = Vector3(float(a[0]), float(a[1]), float(a[2]))
+		if radar != null:
+			radar.position = _radar_pos
+
+
+func stand_pos() -> Vector3:
+	return _stand_pos
+
+
 ## Call with this node already in the interior. `starmap` is the hologram that the scanner replaces.
-func setup(cam: Camera3D, ship: HeroShip, windows: ShipWindows, starmap: Node3D, outside_env: Environment) -> void:
+func setup(cam: Camera3D, ship: HeroShip, windows: ShipWindows, starmap: Node3D, _outside_env: Environment = null) -> void:
 	_cam = cam
 	_ship = ship
 	_windows = windows
 	_starmap = starmap
 	process_priority = 900  # after the ship and the player have moved, before the windows
 
-	_viewport = SubViewport.new()
-	_viewport.name = "NoseView"
-	_viewport.use_hdr_2d = true
-	_viewport.msaa_3d = get_viewport().msaa_3d
-	_viewport.gui_disable_input = true
-	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_viewport.size = Vector2i(640, 320)
-	add_child(_viewport)
-	nose_camera = Camera3D.new()
-	nose_camera.near = 0.3
-	nose_camera.far = ship.cockpit_cam.far
-	nose_camera.environment = outside_env
-	nose_camera.cull_mask = ShipWindows.ALL_LAYERS & ~(ShipWindows.ROOM_LAYER | ShipWindows.OWN_HULL_LAYER)
-	_viewport.add_child(nose_camera)
-	nose_camera.current = true
-	reticle = ShibuyaLcarsUI.FlightReticleOverlay.new()
-	_viewport.add_child(reticle)
-	reticle.set_anchors_preset(Control.PRESET_TOP_LEFT)
-
-	_screen_mat = ShaderMaterial.new()
-	_screen_mat.shader = preload("res://shaders/holo_screen.gdshader")
-	_screen_mat.set_shader_parameter("view_tex", _viewport.get_texture())
-	_screen_mat.set_shader_parameter("aspect", SCREEN_SIZE.x / SCREEN_SIZE.y)
-	_screen = MeshInstance3D.new()
-	_screen.name = "HoloScreen"
-	_screen.mesh = _curved_quad()
-	_screen.material_override = _screen_mat
-	_screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_screen.layers = ShipWindows.ROOM_LAYER
-	_screen.position = SCREEN_POS
-	_screen.rotation.x = SCREEN_TILT
-	_screen.visible = false
-	add_child(_screen)
-
 	radar = HoloRadar.new()
-	radar.position = RADAR_POS
+	radar.position = _radar_pos
 	radar.rotation.x = RADAR_TILT
 	radar.visible = false
 	add_child(radar)
@@ -148,12 +130,10 @@ func release() -> void:
 ## Chase view keeps the pilot seated, but nothing on the bridge needs drawing.
 func set_shown(shown: bool) -> void:
 	_shown = shown
-	if not shown:
-		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func seat_transform() -> Transform3D:
-	var eye := EYE
+	var eye := _eye
 	var roll := 0.0
 	if _ship != null:
 		# Flight axes to room axes: x right to left, y up to ahead, nose to up
@@ -212,54 +192,15 @@ func _pose_seated() -> void:
 
 
 func _apply_power() -> void:
-	var on := _power > 0.001
-	_screen.visible = on
-	_screen_mat.set_shader_parameter("power", _power)
 	radar.visible = _power > 0.35
 	radar.scale = Vector3.ONE * maxf(0.01, smoothstep(0.35, 1.0, _power))
 	if _starmap != null:
 		_starmap.visible = _power < 0.45
 		_starmap.scale = Vector3.ONE * maxf(0.01, 1.0 - smoothstep(0.0, 0.45, _power))
-	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on and _shown else SubViewport.UPDATE_DISABLED
-	if not on:
-		return
-	var root := get_viewport()
-	var h := maxi(160, roundi(float(get_tree().root.size.y) * root.scaling_3d_scale * 0.52))
-	var want := Vector2i(roundi(float(h) * SCREEN_SIZE.x / SCREEN_SIZE.y), h)
-	if _viewport.size != want:
-		_viewport.size = want
-	# Marks keep a readable size whatever the video preset
-	var k := maxf(1.0, float(h) / 230.0)
-	reticle.mark_scale = k
-	reticle.scale = Vector2(k, k)
-	reticle.position = Vector2.ZERO
-	reticle.size = Vector2(want) / k
-	# Straight up through the ceiling, lower edge toward the windows
-	var up_through := Transform3D(Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN), EYE)
-	nose_camera.global_transform = _windows.deck_to_world(BRIDGE_DECK) * up_through
-	nose_camera.fov = SCREEN_FOV + (_ship.cockpit_cam.fov - HeroShip.BASE_COCKPIT_FOV)
 
 
-## Ship space (x right, y dorsal, -z nose) as seen from the chair (x right, y up, -z ahead on the screen).
+## Ship space (x right, y dorsal, -z nose) as seen from the chair (x right, y up, -z ahead).
 static func to_chair(v: Vector3) -> Vector3:
+	if not HeroShip.CHAIR_FLIPPED:
+		return v
 	return Vector3(-v.x, -v.y, v.z)
-
-
-func _curved_quad() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const N := 16
-	var col := func(i: int) -> Array:
-		var u := float(i) / float(N)
-		var a := (u - 0.5) * SCREEN_SIZE.x / SCREEN_CURVE_R
-		return [u, Vector3(sin(a) * SCREEN_CURVE_R, 0.0, (1.0 - cos(a)) * SCREEN_CURVE_R)]
-	for i in N:
-		var a: Array = col.call(i)
-		var b: Array = col.call(i + 1)
-		var up := Vector3(0.0, SCREEN_SIZE.y * 0.5, 0.0)
-		var quad := [[a, -up, 1.0], [a, up, 0.0], [b, up, 0.0], [a, -up, 1.0], [b, up, 0.0], [b, -up, 1.0]]
-		for q: Array in quad:
-			st.set_normal(Vector3.BACK)
-			st.set_uv(Vector2(q[0][0], q[2]))
-			st.add_vertex((q[0][1] as Vector3) + (q[1] as Vector3))
-	return st.commit()
