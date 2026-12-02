@@ -118,6 +118,10 @@ func _ensure_env() -> void:
 		away_env.background_mode = Environment.BG_COLOR
 		away_env.background_color = Color(0.03, 0.02, 0.025)
 		away_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		away_env.glow_enabled = true
+		away_env.glow_hdr_threshold = 1.08
+		away_env.glow_intensity = 0.35
+		away_env.glow_bloom = 0.08
 	_apply_env_lighting("emergency")
 
 

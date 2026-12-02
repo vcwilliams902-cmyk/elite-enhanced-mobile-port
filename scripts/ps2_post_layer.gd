@@ -99,7 +99,8 @@ func _apply_preset() -> void:
 				_mat.set_shader_parameter("target_resolution", Vector2(roundf(480.0 * aspect), 480.0))
 				_mat.set_shader_parameter("dither_strength", dither_strength)
 				_mat.set_shader_parameter("color_levels", color_levels)
-				_mat.set_shader_parameter("scanline_strength", scanline_strength)
+				# Scanlines beat against non-integer desktop heights (1080p = 2.25x): only on exact multiples of 480.
+				_mat.set_shader_parameter("scanline_strength", scanline_strength if int(win_h) % 480 == 0 else 0.0)
 			if _rect != null:
 				_rect.visible = true
 		RenderPreset.EMU_2X_960P:

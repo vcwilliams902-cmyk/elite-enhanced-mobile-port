@@ -197,6 +197,11 @@ var _log_shell: SpaceUI.TerminalShell
 func _ready() -> void:
 	GameInput.ensure_actions()
 	_space_env = world_env.environment
+	# Subtle bloom so engine bells, phaser beams and emergency beacons bloom cleanly (Pass E).
+	_space_env.glow_enabled = true
+	_space_env.glow_hdr_threshold = 1.08
+	_space_env.glow_intensity = 0.35
+	_space_env.glow_bloom = 0.08
 	_live_env = _space_env.duplicate() as Environment
 	world_env.environment = _live_env
 	if ship != null and ship.cockpit_holo != null:

@@ -117,7 +117,7 @@ var star_routes: Array[String] = [
 	"40 Eridani (16.30 LY — Erani Enclave)",
 ]
 
-var video_preset: int = 0
+var video_preset: int = 2  # 2 = EMU_2X_960P (was 0 = DREAMCAST_480P, blurry for Label3D); F3 cycles to the others
 var spawn_in_ship: bool = false  # entry flags for SpacePlayground: start on foot with the ship docked on its pad
 var spawn_in_promenade: bool = false
 var spawn_at_berth: bool = false
