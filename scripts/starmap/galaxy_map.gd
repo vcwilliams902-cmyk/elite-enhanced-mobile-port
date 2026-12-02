@@ -60,6 +60,7 @@ var _target: Vector3 = Vector3.ZERO
 var _target_goal: Vector3 = Vector3.ZERO
 
 var _galaxy_root: Control
+var _hex: HexChart = null
 var _system_map_view: SystemMapView
 var _viewport_container: SubViewportContainer
 var _viewport: SubViewport
@@ -105,6 +106,7 @@ func _ready() -> void:
 	add_child(_galaxy_root)
 
 	_build_3d_viewport()
+	_build_hex_chart()
 	_build_sidebar()
 
 	_system_map_view = SystemMapView.new()
@@ -132,9 +134,8 @@ func set_overlay_active(active: bool) -> void:
 
 
 func _sync_viewport_activity() -> void:
-	var show_gal := visible and _galaxy_root != null and _galaxy_root.visible
 	if _viewport != null:
-		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if show_gal else SubViewport.UPDATE_DISABLED
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED  # hex chart is the galaxy view (pass F)
 	if _system_map_view != null:
 		_system_map_view.sync_viewport_activity(visible and _system_map_view.visible)
 
@@ -201,6 +202,20 @@ func _on_system_body_targeted(target_kind: String, target_name: String) -> void:
 # ---------------------------------------------------------------------------
 # 3D Galaxy Viewport (Milky Way Sky + Powerplay Territory Bubbles + Stars)
 # ---------------------------------------------------------------------------
+
+## Pass F: the 2D hex subsector chart is the galaxy view. The 3D viewport stays built but idle (not rendered).
+func _build_hex_chart() -> void:
+	_viewport_container.visible = false
+	if _viewport != null:
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_hex = HexChart.new()
+	_hex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hex.offset_left = SIDEBAR_W
+	_hex.color_fn = func(n: String) -> Color: return _star_display_color(galaxy["systems"][n] as Dictionary)
+	_hex.set_data(galaxy["systems"], _order)
+	_hex.system_picked.connect(_on_hex_picked)
+	_galaxy_root.add_child(_hex)
+
 
 func _build_3d_viewport() -> void:
 	var bg := ColorRect.new()
@@ -1030,6 +1045,8 @@ func _center_on(star_name: String, instant: bool) -> void:
 	var systems: Dictionary = galaxy["systems"]
 	if not systems.has(star_name):
 		return
+	if _hex != null:
+		_hex.center_on(star_name)
 	var p := _map_pos(systems[star_name]["pos"] as Vector3)
 	_target_goal = p
 	if instant:
@@ -1048,10 +1065,32 @@ func _select_system(star_name: String) -> void:
 		cur_name, star_name, float(st["jump_range_ly"]), galaxy, fastest_routes,
 		st["jump"], float(st["mass"]), float(st["fuel_cap_t"])
 	)
+	_sync_hex(cur_name, float(st["jump_range_ly"]))
 	_rebuild_sidebar_content()
 	_rebuild_edges_and_stems()
 	_rebuild_route_mesh()
 	_label_overlay.queue_redraw()
+
+
+func _sync_hex(cur_name: String, jump_ly: float) -> void:
+	if _hex == null:
+		return
+	var active := _preview_route if not _preview_route.is_empty() else _preview_drive_route
+	_hex.set_state(selected_name, cur_name, jump_ly, active.get("hops", []))
+
+
+## Hex click: a second click on the same star within 0.38 s opens its System Map.
+func _on_hex_picked(star_name: String) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if star_name == _last_click_star and (now - _last_click_time) < 0.38:
+		_select_system(star_name)
+		open_system_map(star_name)
+		_last_click_star = ""
+		return
+	_last_click_star = star_name
+	_last_click_time = now
+	_select_system(star_name)
+	Sfx.ui("select")
 
 
 func _on_plot_pressed() -> void:
@@ -1135,6 +1174,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not _galaxy_root.visible:
 		return
 	var typing := (_search_edit != null and is_instance_valid(_search_edit) and _search_edit.has_focus())
+	# Arrows / D-pad walk the hex cursor: up/down = N/S, right/left = NE/NW. Landing on a star selects it.
+	if _hex != null and not typing:
+		var dir := ""
+		if event.is_action_pressed("ui_up"):
+			dir = "N"
+		elif event.is_action_pressed("ui_down"):
+			dir = "S"
+		elif event.is_action_pressed("ui_right"):
+			dir = "NE"
+		elif event.is_action_pressed("ui_left"):
+			dir = "NW"
+		if dir != "":
+			var pick := _hex.move_cursor(dir)
+			if pick != "":
+				_select_system(pick)
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			get_viewport().set_input_as_handled()

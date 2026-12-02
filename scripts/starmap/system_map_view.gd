@@ -817,6 +817,8 @@ func _draw_schematic_fg() -> void:
 			lbl = lbl.to_upper() if kind == "star" else _short_label(lbl)
 			var col := ED_ORANGE_HI if is_sel else (ED_CYAN if kind == "station" else Color(0.76, 0.82, 0.90, 0.78))
 			var y_off := -(r + 10.0) if kind == "station" else (r + (maxf(10.0, 12.0 * _zoom) + 18.0 if is_sel else 15.0))
+			if kind == "belt":
+				y_off = 56.0  # below the asteroid glyph (it reaches +46), not across its bottom rocks
 			if kind == "moon":
 				_fg_canvas.draw_string(font, sp + Vector2(r + 8.0, 4.0), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, col)
 			else:

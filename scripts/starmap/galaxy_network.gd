@@ -19,7 +19,7 @@ const SYSTEM_LABELS := {
 	"61    Cyg": "61 Cygni",
 	"Eps Ind": "Epsilon Indi",
 	"82 G. Eri": "82 Eridani",
-	"Gl Gl 65A": "Luyten 726-8",
+	"Gl 65A": "Luyten 726-8",
 	"Struve 2398 A": "Struve 2398",
 }
 

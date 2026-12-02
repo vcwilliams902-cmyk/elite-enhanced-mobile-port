@@ -241,6 +241,53 @@ static func build_parked_ship_for_hull(hull_id: String = "", pad_lift_y: float =
 	return node
 
 
+## Pass F polish, at runtime so the GLB is untouched: a gradient horizon dome instead of the flat sky void, and
+## warm recessed backwalls with a dim amber lamp at each shop, so the counters stop sitting on #000000.
+static func _polish_plaza(root: Node3D, plaza_meta: Dictionary) -> void:
+	var dome := MeshInstance3D.new()
+	dome.name = "HorizonDome"
+	var sph := SphereMesh.new()
+	sph.radius = 320.0
+	sph.height = 640.0
+	sph.radial_segments = 32
+	sph.rings = 16
+	dome.mesh = sph
+	var dm := ShaderMaterial.new()
+	dm.shader = preload("res://shaders/horizon_dome.gdshader")
+	dome.material_override = dm
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(dome)
+
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.34, 0.21, 0.12)
+	wall_mat.roughness = 0.9
+	wall_mat.emission_enabled = true
+	wall_mat.emission = Color(1.0, 0.6, 0.28)
+	wall_mat.emission_energy_multiplier = 0.18
+	for st: Dictionary in plaza_meta.get("stations", []):
+		var p := _vec3(st.get("pos", [0.0, 0.0, 0.0]))
+		var out := Vector3(p.x, 0.0, p.z).normalized()
+		if out.length_squared() < 0.01:
+			continue
+		var wall := MeshInstance3D.new()
+		wall.name = "ShopBackwall_%s" % String(st.get("id", "shop"))
+		var bm := BoxMesh.new()
+		bm.size = Vector3(3.8, 3.0, 0.25)
+		wall.mesh = bm
+		wall.material_override = wall_mat
+		wall.position = Vector3(p.x, 1.5, p.z) + out * 2.2
+		wall.rotation.y = atan2(out.x, out.z)  # thin side faces the shop, 'out' is the normal
+		root.add_child(wall)
+		var lamp := OmniLight3D.new()
+		lamp.name = "ShopFill_%s" % String(st.get("id", "shop"))
+		lamp.position = Vector3(p.x, 2.4, p.z) + out * 0.6
+		lamp.light_color = Color(1.0, 0.74, 0.42)
+		lamp.light_energy = 0.7
+		lamp.omni_range = 7.0
+		lamp.shadow_enabled = false
+		root.add_child(lamp)
+
+
 static func build(
 	parent: Node3D,
 	station_name: String,
@@ -266,6 +313,7 @@ static func build(
 			root.add_child(plaza_inst)
 			var lscale: float = float(plaza_meta.get("light_scale", 2.15))
 			_apply_v4_vertex_lit(plaza_inst, "StarportPlaza_Lit", lscale, 0.18)
+			_polish_plaza(root, plaza_meta)
 
 	# 2. Spawn station-themed trees on the 9 turf planter slots
 	_spawn_themed_trees(root, plaza_meta.get("tree_slots", []), style)
