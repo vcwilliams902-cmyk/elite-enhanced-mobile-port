@@ -124,20 +124,147 @@ const STYLES := {
 		"screen": Color(0.32, 0.88, 1.0),
 		"beacon": Color(1.0, 0.72, 0.24),
 	},
+	"office": {
+		"label": "Modern Office",
+		"tex": "panel",
+		"panel": Color(0.85, 0.88, 0.90),          # cool precast architectural panel
+		"panel_alt": Color(0.40, 0.46, 0.52),      # crisp slate flat roof / parapet
+		"floor": Color(0.80, 0.82, 0.84),
+		"trim": Color(0.28, 0.44, 0.54),           # anodized steel-blue mullions
+		"trim_dark": Color(0.18, 0.24, 0.30),
+		"wood": Color(0.56, 0.58, 0.60),
+		"accent": Color(0.28, 0.48, 0.62),
+		"awning": Color(0.32, 0.48, 0.58),
+		"emissive": Color(0.86, 0.94, 1.0),
+		"glass": Color(0.34, 0.56, 0.70, 0.74),    # cool office curtain-wall glass
+		"crate": Color(0.62, 0.65, 0.68),
+		"screen": Color(0.32, 0.78, 0.96),
+		"beacon": Color(0.36, 0.80, 0.98),
+	},
+	"brick": {
+		"label": "Brick Building",
+		"tex": "brick",
+		"panel": Color(0.62, 0.31, 0.24),          # warm kilned red-ochre brick
+		"panel_alt": Color(0.34, 0.32, 0.32),      # dark slate shingle roof
+		"floor": Color(0.76, 0.73, 0.68),
+		"trim": Color(0.84, 0.80, 0.72),           # limestone cornices & quoins
+		"trim_dark": Color(0.30, 0.27, 0.25),
+		"wood": Color(0.38, 0.24, 0.16),           # painted timber frames
+		"accent": Color(0.86, 0.81, 0.72),
+		"awning": Color(0.24, 0.42, 0.34),         # classic shopfront green awning
+		"emissive": Color(1.0, 0.82, 0.48),
+		"glass": Color(0.28, 0.46, 0.54, 0.78),
+		"crate": Color(0.64, 0.50, 0.36),
+		"screen": Color(0.92, 0.74, 0.36),
+		"beacon": Color(1.0, 0.80, 0.38),
+	},
+	"suburban": {
+		"label": "Suburban Colony",
+		"tex": "clapboard",
+		"panel": Color(0.91, 0.89, 0.84),          # warm cream clapboard siding
+		"panel_alt": Color(0.38, 0.42, 0.40),      # sage-charcoal shingle roof
+		"floor": Color(0.74, 0.64, 0.52),          # warm porch decking
+		"trim": Color(0.95, 0.94, 0.91),           # crisp white wood trim
+		"trim_dark": Color(0.42, 0.40, 0.38),
+		"wood": Color(0.36, 0.48, 0.40),           # sage-green shutters & doors
+		"accent": Color(0.36, 0.48, 0.40),
+		"awning": Color(0.40, 0.52, 0.44),
+		"emissive": Color(1.0, 0.86, 0.56),
+		"glass": Color(0.38, 0.60, 0.68, 0.76),
+		"crate": Color(0.68, 0.56, 0.42),
+		"screen": Color(0.46, 0.82, 0.68),
+		"beacon": Color(1.0, 0.86, 0.52),
+	},
+	"industrial": {
+		"label": "Industrial Yard",
+		"tex": "metal",
+		"panel": Color(0.49, 0.53, 0.56),          # corrugated steel cladding
+		"panel_alt": Color(0.34, 0.37, 0.40),      # heavy ribbed roof deck
+		"floor": Color(0.44, 0.46, 0.48),
+		"trim": Color(0.24, 0.26, 0.28),           # dark I-beam girders
+		"trim_dark": Color(0.15, 0.16, 0.18),
+		"wood": Color(0.42, 0.40, 0.36),
+		"accent": Color(0.84, 0.61, 0.16),         # hazard yellow-ochre stripe
+		"awning": Color(0.36, 0.39, 0.42),
+		"emissive": Color(1.0, 0.72, 0.22),
+		"glass": Color(0.34, 0.46, 0.50, 0.82),
+		"crate": Color(0.58, 0.50, 0.34),
+		"screen": Color(0.96, 0.72, 0.22),
+		"beacon": Color(1.0, 0.64, 0.16),
+	},
+	"medieval": {
+		"label": "Medieval / European",
+		"tex": "stucco",
+		"panel": Color(0.87, 0.83, 0.74),          # warm limewash plaster
+		"panel_alt": Color(0.58, 0.30, 0.22),      # clay roof tiles
+		"floor": Color(0.64, 0.60, 0.54),          # cobblestone / flagstone
+		"trim": Color(0.35, 0.25, 0.17),           # dark oak half-timber beams
+		"trim_dark": Color(0.44, 0.42, 0.38),      # rough fieldstone plinth
+		"wood": Color(0.42, 0.29, 0.19),           # carved oak shutters & inlays
+		"accent": Color(0.52, 0.36, 0.22),
+		"awning": Color(0.58, 0.28, 0.20),
+		"emissive": Color(1.0, 0.74, 0.34),        # warm lantern glow
+		"glass": Color(0.40, 0.52, 0.56, 0.80),
+		"crate": Color(0.56, 0.42, 0.28),
+		"screen": Color(1.0, 0.76, 0.36),
+		"beacon": Color(1.0, 0.70, 0.26),
+	},
+	"corridor": {
+		"label": "Space Ship Corridor",
+		"tex": "panel",
+		"panel": Color(0.75, 0.78, 0.82),          # brushed starship deck bulkhead
+		"panel_alt": Color(0.46, 0.50, 0.56),
+		"floor": Color(0.52, 0.56, 0.60),          # non-slip deck plating
+		"trim": Color(0.24, 0.28, 0.34),           # heavy bulkhead frame ribs
+		"trim_dark": Color(0.14, 0.17, 0.22),
+		"wood": Color(0.34, 0.38, 0.44),
+		"accent": Color(0.31, 0.71, 0.77),         # cyan-teal deck stripe
+		"awning": Color(0.30, 0.35, 0.42),
+		"emissive": Color(0.36, 0.86, 0.96),       # cool starship status strip
+		"glass": Color(0.24, 0.64, 0.76, 0.72),
+		"crate": Color(0.56, 0.60, 0.64),
+		"screen": Color(0.30, 0.88, 0.96),
+		"beacon": Color(0.36, 0.88, 1.0),
+	},
+}
+
+## Granular architectural detail profiles per pack (ported from Block-Kit-Idea b38a82e).
+const PACK_PROFILES := {
+	"frontier": {"sci_fi_door": true, "transom_door": false, "masonry_base": false, "timber_fascia": false, "glow_rib_slot": true, "divided_window": false, "window_shutters": false, "sci_fi_viewport": true, "wood_inlay": false},
+	"coastal": {"sci_fi_door": false, "transom_door": true, "masonry_base": true, "timber_fascia": true, "glow_rib_slot": false, "divided_window": false, "window_shutters": false, "sci_fi_viewport": false, "wood_inlay": true},
+	"office": {"sci_fi_door": false, "transom_door": true, "masonry_base": false, "timber_fascia": false, "glow_rib_slot": false, "divided_window": false, "window_shutters": false, "sci_fi_viewport": false, "wood_inlay": false},
+	"brick": {"sci_fi_door": false, "transom_door": true, "masonry_base": true, "timber_fascia": false, "glow_rib_slot": false, "divided_window": true, "window_shutters": false, "sci_fi_viewport": false, "wood_inlay": false},
+	"suburban": {"sci_fi_door": false, "transom_door": true, "masonry_base": true, "timber_fascia": true, "glow_rib_slot": false, "divided_window": true, "window_shutters": true, "sci_fi_viewport": false, "wood_inlay": false},
+	"industrial": {"sci_fi_door": true, "transom_door": false, "masonry_base": true, "timber_fascia": false, "glow_rib_slot": true, "divided_window": true, "window_shutters": false, "sci_fi_viewport": false, "wood_inlay": false},
+	"medieval": {"sci_fi_door": false, "transom_door": false, "masonry_base": true, "timber_fascia": true, "glow_rib_slot": false, "divided_window": true, "window_shutters": true, "sci_fi_viewport": false, "wood_inlay": true},
+	"corridor": {"sci_fi_door": true, "transom_door": false, "masonry_base": false, "timber_fascia": false, "glow_rib_slot": true, "divided_window": false, "window_shutters": false, "sci_fi_viewport": true, "wood_inlay": false},
+	"crimson": {"sci_fi_door": true, "transom_door": false, "masonry_base": false, "timber_fascia": false, "glow_rib_slot": true, "divided_window": true, "window_shutters": false, "sci_fi_viewport": true, "wood_inlay": false},
+	"erani": {"sci_fi_door": true, "transom_door": true, "masonry_base": false, "timber_fascia": false, "glow_rib_slot": true, "divided_window": false, "window_shutters": false, "sci_fi_viewport": true, "wood_inlay": false},
+	"freeport": {"sci_fi_door": true, "transom_door": false, "masonry_base": true, "timber_fascia": false, "glow_rib_slot": true, "divided_window": true, "window_shutters": false, "sci_fi_viewport": false, "wood_inlay": false},
+	"cryo": {"sci_fi_door": true, "transom_door": false, "masonry_base": false, "timber_fascia": false, "glow_rib_slot": true, "divided_window": false, "window_shutters": false, "sci_fi_viewport": true, "wood_inlay": false},
 }
 
 static var _mat_cache: Dictionary = {}  # style_id -> Dictionary[slot_name -> StandardMaterial3D]
-static var _grain_tex: ImageTexture = null
+static var _tex_cache: Dictionary = {}  # pattern_name -> ImageTexture
 
 
-## Pick an architectural style automatically for any star system / Traveller World Card.
+## Pick an architectural style automatically for any star system / Traveller World Card across all 12 packs.
 static func style_for_system(system_name: String) -> String:
 	var wc := SystemLore.world_card(system_name)
 	var tag_ids: Array = wc.get("tag_ids", [])
+	var tl := int(wc.get("tech_level", 6))
 	if tag_ids.has("ICE_HARVESTERS"):
 		return "cryo"
-	if tag_ids.has("CIVIC_GARDENS") or tag_ids.has("TERRAFORMING_RING"):
+	if tag_ids.has("CIVIC_GARDENS"):
 		return "coastal"
+	if tag_ids.has("PILGRIMAGE_SHRINE") or tl <= 3:
+		return "medieval"
+	if tag_ids.has("TERRAFORMING_RING"):
+		return "suburban"
+	if tag_ids.has("CORPORATE_CHARTER") or tag_ids.has("AVIONICS_HUB"):
+		return "office"
+	if tag_ids.has("ORBITAL_RINGYARDS") or tag_ids.has("DEBT_COLONY"):
+		return "industrial"
 	var meta := GalaxyNetwork.system_info(system_name)
 	var fac := String(meta.get("faction", "TERRAN")).to_upper()
 	match fac:
@@ -151,22 +278,39 @@ static func style_for_system(system_name: String) -> String:
 			return "frontier"
 
 
-static func _get_grain_texture() -> ImageTexture:
-	if _grain_tex != null:
-		return _grain_tex
+static func _get_pattern_texture(pattern: String = "panel") -> ImageTexture:
+	if _tex_cache.has(pattern):
+		return _tex_cache[pattern] as ImageTexture
 	var s := 64
 	var img := Image.create(s, s, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 20010519
+	rng.seed = absi(hash("outpost_tex|" + pattern))
 	for y in s:
 		for x in s:
-			var n := rng.randf_range(-0.045, 0.045)
-			var seam := -0.05 if (x == 0 or y == 0 or y == s / 2) else 0.0
-			var v := clampf(0.96 + n + seam, 0.80, 1.0)
+			var n := rng.randf_range(-0.04, 0.04)
+			var line := 0.0
+			match pattern:
+				"brick":
+					var row := int(y / 8)
+					var mortar_h := (y % 8 == 0)
+					var x_off := (x + (row % 2) * 8) % 16
+					var mortar_v := (x_off == 0)
+					line = -0.14 if (mortar_h or mortar_v) else rng.randf_range(-0.06, 0.04)
+				"clapboard":
+					var slat := y % 8
+					line = -0.10 if slat == 0 else (0.03 if slat == 1 else 0.0)
+				"metal":
+					line = -0.09 if (x % 8 == 0) else (0.04 if (x % 8 == 2) else 0.0)
+				"stucco":
+					line = rng.randf_range(-0.05, 0.05)
+				_:
+					line = -0.05 if (x == 0 or y == 0 or y == s / 2) else 0.0
+			var v := clampf(0.96 + n + line, 0.72, 1.0)
 			img.set_pixel(x, y, Color(v, v, v, 1.0))
 	img.generate_mipmaps()
-	_grain_tex = ImageTexture.create_from_image(img)
-	return _grain_tex
+	var tex := ImageTexture.create_from_image(img)
+	_tex_cache[pattern] = tex
+	return tex
 
 
 static func get_materials(style_id: String) -> Dictionary:
@@ -174,12 +318,13 @@ static func get_materials(style_id: String) -> Dictionary:
 	if _mat_cache.has(sid):
 		return _mat_cache[sid] as Dictionary
 	var pal: Dictionary = STYLES[sid]
-	var grain := _get_grain_texture()
+	var panel_tex := _get_pattern_texture(String(pal.get("tex", "panel")))
+	var grain := _get_pattern_texture("panel")
 	var mats := {}
 	for slot: String in ["panel", "panel_alt", "floor", "trim", "trim_dark", "wood", "accent", "awning", "crate"]:
 		var m := StandardMaterial3D.new()
 		m.albedo_color = pal[slot] as Color
-		m.albedo_texture = grain
+		m.albedo_texture = panel_tex if slot == "panel" else grain
 		m.uv1_scale = Vector3(1.0, 1.0, 1.0)
 		m.vertex_color_use_as_albedo = true
 		m.roughness = 0.88 if (slot == "panel" or slot == "floor" or slot == "panel_alt") else 0.84
@@ -478,6 +623,16 @@ static func _add_col_box(col_boxes: Array[Dictionary], piece_xform: Transform3D,
 
 static func _emit_piece(pid: String, style_id: String, xf: Transform3D, tools: Dictionary, mat_lookup: Dictionary, col_boxes: Array[Dictionary], col_ramps: Array[Dictionary], interact_markers: Array[Dictionary]) -> void:
 	var H := STORY_HEIGHT
+	var prof: Dictionary = PACK_PROFILES.get(style_id, PACK_PROFILES["frontier"])
+	var p_scifi_door := bool(prof.get("sci_fi_door", false))
+	var p_transom := bool(prof.get("transom_door", false))
+	var p_masonry := bool(prof.get("masonry_base", false))
+	var p_timber := bool(prof.get("timber_fascia", false))
+	var p_glow_rib := bool(prof.get("glow_rib_slot", false))
+	var p_div_win := bool(prof.get("divided_window", false))
+	var p_shutters := bool(prof.get("window_shutters", false))
+	var p_viewport := bool(prof.get("sci_fi_viewport", false))
+	var p_wood_inlay := bool(prof.get("wood_inlay", false))
 	var st_panel := _get_st(style_id, "panel", tools, mat_lookup)
 	var st_alt := _get_st(style_id, "panel_alt", tools, mat_lookup)
 	var st_floor := _get_st(style_id, "floor", tools, mat_lookup)
@@ -558,33 +713,40 @@ static func _emit_piece(pid: String, style_id: String, xf: Transform3D, tools: D
 
 		"wall_flat":
 			_add_box(st_panel, xf, Vector3(2.0, H, 0.22), Vector3(0, H * 0.5, 0), Vector3.ZERO, 0.22, 0.09, 0.08)
-			_add_box(st_alt, xf, Vector3(2.02, 0.22, 0.25), Vector3(0, 0.11, 0), Vector3.ZERO, 0.24, 0.05)
-			_add_box(st_accent, xf, Vector3(1.96, 0.08, 0.25), Vector3(0, H - 0.28, 0), Vector3.ZERO, 0.10, 0.04)
+			_add_box(st_alt if p_masonry else st_dark, xf, Vector3(2.02, 0.26 if p_masonry else 0.20, 0.25), Vector3(0, 0.13 if p_masonry else 0.10, 0), Vector3.ZERO, 0.24, 0.05)
+			_add_box(st_wood if p_timber else st_accent, xf, Vector3(1.96, 0.10 if p_timber else 0.08, 0.25), Vector3(0, H - 0.28, 0), Vector3.ZERO, 0.10, 0.04)
+			if p_wood_inlay:
+				_add_box(st_wood, xf, Vector3(1.56, 0.62, 0.245), Vector3(0, 1.95, 0), Vector3.ZERO, 0.14, 0.05)
 			_add_col_box(col_boxes, xf, Vector3(2.0, H, 0.24), Vector3(0, H * 0.5, 0))
 
 		"wall_half":
 			var hh := 1.18
 			_add_box(st_panel, xf, Vector3(2.0, hh, 0.20), Vector3(0, hh * 0.5, 0), Vector3.ZERO, 0.22, 0.06, 0.06)
-			_add_box(st_accent, xf, Vector3(2.04, 0.12, 0.26), Vector3(0, hh + 0.04, 0), Vector3.ZERO, 0.10, 0.04)
-			_add_box(st_dark, xf, Vector3(2.02, 0.14, 0.23), Vector3(0, 0.07, 0), Vector3.ZERO, 0.24, 0.04)
+			_add_box(st_wood if p_timber else st_accent, xf, Vector3(2.04, 0.12, 0.26), Vector3(0, hh + 0.04, 0), Vector3.ZERO, 0.10, 0.04)
+			_add_box(st_alt if p_masonry else st_dark, xf, Vector3(2.02, 0.14, 0.23), Vector3(0, 0.07, 0), Vector3.ZERO, 0.24, 0.04)
 			_add_col_box(col_boxes, xf, Vector3(2.0, hh + 0.1, 0.24), Vector3(0, (hh + 0.1) * 0.5, 0))
 
 		"wall_door":
 			# Clear doorway opening: 1.24m wide x 2.55m high
 			var door_h := 2.55
 			var jamb_w := 0.38
-			# Left & right wall jambs
+			var frame_st := st_wood if p_timber else st_trim
 			_add_box(st_panel, xf, Vector3(jamb_w, door_h, 0.22), Vector3(-1.0 + jamb_w * 0.5, door_h * 0.5, 0), Vector3.ZERO, 0.22, 0.06)
 			_add_box(st_panel, xf, Vector3(jamb_w, door_h, 0.22), Vector3(1.0 - jamb_w * 0.5, door_h * 0.5, 0), Vector3.ZERO, 0.22, 0.06)
-			# Upper lintel above door
 			var top_h := H - door_h
 			_add_box(st_panel, xf, Vector3(2.0, top_h, 0.22), Vector3(0, door_h + top_h * 0.5, 0), Vector3.ZERO, 0.10, 0.10)
-			# Recessed door frame trim
-			_add_box(st_trim, xf, Vector3(0.08, door_h, 0.28), Vector3(-0.62, door_h * 0.5, 0), Vector3.ZERO, 0.20, 0.05)
-			_add_box(st_trim, xf, Vector3(0.08, door_h, 0.28), Vector3(0.62, door_h * 0.5, 0), Vector3.ZERO, 0.20, 0.05)
-			_add_box(st_trim, xf, Vector3(1.36, 0.12, 0.28), Vector3(0, door_h + 0.04, 0), Vector3.ZERO, 0.12, 0.04)
-			_add_box(st_em, xf, Vector3(0.46, 0.05, 0.29), Vector3(0, door_h + 0.16, 0), Vector3.ZERO, 0.0, 0.0)
-			# Split colliders so player walks straight through the doorway!
+			_add_box(frame_st, xf, Vector3(0.08, door_h, 0.28), Vector3(-0.62, door_h * 0.5, 0), Vector3.ZERO, 0.20, 0.05)
+			_add_box(frame_st, xf, Vector3(0.08, door_h, 0.28), Vector3(0.62, door_h * 0.5, 0), Vector3.ZERO, 0.20, 0.05)
+			_add_box(frame_st, xf, Vector3(1.36, 0.12, 0.28), Vector3(0, door_h + 0.04, 0), Vector3.ZERO, 0.12, 0.04)
+			if p_scifi_door:
+				# Chamfered sci-fi airlock gussets + overhead status strip
+				_add_box(st_dark, xf, Vector3(0.24, 0.24, 0.29), Vector3(-0.56, door_h - 0.12, 0), Vector3(0, 0, PI * 0.25), 0.14, 0.04)
+				_add_box(st_dark, xf, Vector3(0.24, 0.24, 0.29), Vector3(0.56, door_h - 0.12, 0), Vector3(0, 0, PI * 0.25), 0.14, 0.04)
+				_add_box(st_em, xf, Vector3(0.54, 0.05, 0.29), Vector3(0, door_h + 0.18, 0), Vector3.ZERO, 0.0, 0.0)
+			elif p_transom:
+				# Architectural glass transom panel above doorway
+				_add_box(st_glass, xf, Vector3(1.18, 0.36, 0.06), Vector3(0, door_h + 0.32, 0), Vector3.ZERO, 0.06, 0.04)
+				_add_box(frame_st, xf, Vector3(1.26, 0.06, 0.26), Vector3(0, door_h + 0.52, 0), Vector3.ZERO, 0.10, 0.04)
 			_add_col_box(col_boxes, xf, Vector3(jamb_w, H, 0.24), Vector3(-1.0 + jamb_w * 0.5, H * 0.5, 0))
 			_add_col_box(col_boxes, xf, Vector3(jamb_w, H, 0.24), Vector3(1.0 - jamb_w * 0.5, H * 0.5, 0))
 			_add_col_box(col_boxes, xf, Vector3(1.24, top_h, 0.24), Vector3(0, door_h + top_h * 0.5, 0))
@@ -593,15 +755,25 @@ static func _emit_piece(pid: String, style_id: String, xf: Transform3D, tools: D
 			var sill_h := 1.05
 			var win_h := 1.65
 			var head_h := H - sill_h - win_h
+			var wframe_st := st_wood if p_timber else st_trim
 			_add_box(st_panel, xf, Vector3(2.0, sill_h, 0.22), Vector3(0, sill_h * 0.5, 0), Vector3.ZERO, 0.24, 0.05)
 			_add_box(st_panel, xf, Vector3(2.0, head_h, 0.22), Vector3(0, sill_h + win_h + head_h * 0.5, 0), Vector3.ZERO, 0.08, 0.10)
 			_add_box(st_panel, xf, Vector3(0.24, win_h, 0.22), Vector3(-0.88, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.14, 0.06)
 			_add_box(st_panel, xf, Vector3(0.24, win_h, 0.22), Vector3(0.88, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.14, 0.06)
-			# Sill, header & center mullion
-			_add_box(st_trim, xf, Vector3(1.72, 0.08, 0.28), Vector3(0, sill_h + 0.02, 0), Vector3.ZERO, 0.14, 0.04)
-			_add_box(st_trim, xf, Vector3(1.72, 0.08, 0.28), Vector3(0, sill_h + win_h - 0.02, 0), Vector3.ZERO, 0.12, 0.04)
-			_add_box(st_trim, xf, Vector3(0.06, win_h, 0.14), Vector3(0, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.12, 0.04)
-			# Tinted glass pane
+			_add_box(wframe_st, xf, Vector3(1.72, 0.08, 0.28), Vector3(0, sill_h + 0.02, 0), Vector3.ZERO, 0.14, 0.04)
+			_add_box(wframe_st, xf, Vector3(1.72, 0.08, 0.28), Vector3(0, sill_h + win_h - 0.02, 0), Vector3.ZERO, 0.12, 0.04)
+			_add_box(wframe_st, xf, Vector3(0.06, win_h, 0.14), Vector3(0, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.12, 0.04)
+			if p_div_win:
+				# Traditional divided-light horizontal crossbar mullion
+				_add_box(wframe_st, xf, Vector3(1.56, 0.055, 0.14), Vector3(0, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.10, 0.04)
+			if p_shutters:
+				# Side shutters / pilasters framing the window
+				_add_box(st_wood, xf, Vector3(0.22, win_h - 0.04, 0.27), Vector3(-0.86, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.14, 0.04)
+				_add_box(st_wood, xf, Vector3(0.22, win_h - 0.04, 0.27), Vector3(0.86, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.14, 0.04)
+			if p_viewport:
+				# Chamfered sci-fi bezel corners
+				for vx in [-0.72, 0.72]:
+					_add_box(st_dark, xf, Vector3(0.18, 0.18, 0.27), Vector3(vx, sill_h + win_h - 0.12, 0), Vector3(0, 0, PI * 0.25), 0.12, 0.04)
 			_add_box(st_glass, xf, Vector3(1.52, win_h - 0.08, 0.05), Vector3(0, sill_h + win_h * 0.5, 0), Vector3.ZERO, 0.06, 0.04)
 			_add_col_box(col_boxes, xf, Vector3(2.0, H, 0.24), Vector3(0, H * 0.5, 0))
 
@@ -625,13 +797,15 @@ static func _emit_piece(pid: String, style_id: String, xf: Transform3D, tools: D
 
 		"corner_rib":
 			var ph := H + 0.08
-			_add_box(st_trim, xf, Vector3(0.28, ph, 0.28), Vector3(0, ph * 0.5 - 0.04, 0), Vector3.ZERO, 0.20, 0.06)
-			_add_box(st_dark, xf, Vector3(0.34, 0.22, 0.34), Vector3(0, 0.11, 0), Vector3.ZERO, 0.24, 0.04)
+			_add_box(st_wood if p_timber else st_trim, xf, Vector3(0.28, ph, 0.28), Vector3(0, ph * 0.5 - 0.04, 0), Vector3.ZERO, 0.20, 0.06)
+			_add_box(st_alt if p_masonry else st_dark, xf, Vector3(0.34, 0.22, 0.34), Vector3(0, 0.11, 0), Vector3.ZERO, 0.24, 0.04)
 			_add_box(st_accent, xf, Vector3(0.31, 0.08, 0.31), Vector3(0, H - 0.18, 0), Vector3.ZERO, 0.08, 0.04)
+			if p_glow_rib:
+				_add_box(st_em, xf, Vector3(0.05, 0.65, 0.30), Vector3(0, H * 0.58, 0), Vector3.ZERO, 0.0, 0.0)
 			_add_col_box(col_boxes, xf, Vector3(0.32, H, 0.32), Vector3(0, H * 0.5, 0))
 
 		"beam_trim":
-			_add_box(st_trim, xf, Vector3(2.08, 0.24, 0.30), Vector3(0, 0, 0), Vector3.ZERO, 0.16, 0.04)
+			_add_box(st_wood if p_timber else st_trim, xf, Vector3(2.08, 0.24, 0.30), Vector3(0, 0, 0), Vector3.ZERO, 0.16, 0.04)
 			_add_box(st_accent, xf, Vector3(2.04, 0.06, 0.32), Vector3(0, -0.05, 0), Vector3.ZERO, 0.08, 0.04)
 
 		"strut_buttress":

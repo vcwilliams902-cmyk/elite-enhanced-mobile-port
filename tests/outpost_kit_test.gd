@@ -49,18 +49,31 @@ func _initialize() -> void:
 	_check(int(no_trim.get_meta("piece_count", 0)) < compound_pieces.size(), "hide_trim skips structural ribs/trim")
 	no_trim.free()
 
-	# 4. All 6 faction/biome styles + mixed mode build cleanly
+	# 4. All 12 genre/faction styles + mixed mode build cleanly
 	var styles_ok := true
-	for sid: String in ["coastal", "frontier", "crimson", "erani", "freeport", "cryo", "mixed"]:
+	for sid: String in ["coastal", "frontier", "office", "brick", "suburban", "industrial", "medieval", "corridor", "crimson", "erani", "freeport", "cryo", "mixed"]:
 		var n := OutpostKit.build_from_pieces(OutpostPresets.relay_pavilion(), sid)
 		if int(n.get_meta("draw_calls", 0)) <= 0:
 			styles_ok = false
 			print("    failed style: ", sid)
 		n.free()
-	_check(styles_ok, "all 6 faction/biome styles + mixed mode build relay_pavilion cleanly")
+	_check(styles_ok, "all 12 architectural packs + mixed mode build relay_pavilion cleanly")
 
-	# 5. System -> Style mapping matches Traveller World Cards
+	# 4b. Multi-genre street_district & ship_corridor presets
+	var street := OutpostKit.build_from_pieces(OutpostPresets.street_district(), "mixed")
+	_check(int(street.get_meta("piece_count", 0)) > 150 and int(street.get_meta("draw_calls", 0)) > 10,
+		"street_district builds %d multi-genre pieces cleanly" % int(street.get_meta("piece_count", 0)))
+	street.free()
+	var corr := OutpostKit.build_from_pieces(OutpostPresets.ship_corridor(), "corridor")
+	_check(int(corr.get_meta("piece_count", 0)) > 100 and int(corr.get_meta("draw_calls", 0)) <= 13,
+		"ship_corridor builds %d pieces in %d draw calls" % [int(corr.get_meta("piece_count", 0)), int(corr.get_meta("draw_calls", 0))])
+	corr.free()
+
+	# 5. System -> Style mapping matches Traveller World Cards across genres
 	_check(OutpostKit.style_for_system("Sol") == "coastal", "Sol -> coastal style")
+	_check(OutpostKit.style_for_system("Sirius") == "office", "Sirius -> office style")
+	_check(OutpostKit.style_for_system("Rigil Kentaurus") == "suburban", "Alpha Centauri -> suburban style")
+	_check(OutpostKit.style_for_system("52Tau Cet") == "medieval", "Tau Ceti (Pilgrimage Ring) -> medieval style")
 	_check(OutpostKit.style_for_system("Wolf 359") == "crimson", "Wolf 359 -> crimson style")
 	_check(OutpostKit.style_for_system("Ran") == "erani", "Ran -> erani style")
 	_check(OutpostKit.style_for_system("Barnard's Star") == "freeport", "Barnard's Star -> freeport style")
