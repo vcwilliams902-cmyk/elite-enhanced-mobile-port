@@ -30,6 +30,11 @@ var _stick_pitch: float = 0.0
 var _stick_roll: float = 0.0
 var _stick_yaw: float = 0.0
 var _throttle_rest_pos: Vector3 = Vector3(-0.56, -0.51, -0.60)
+var _base_light_col: Color = Color(1.0, 0.86, 0.62)
+var _shield_hit: float = 0.0
+var _shield_hit_uv: Vector2 = Vector2(0.5, 0.5)
+var _hit_time: float = 0.0
+var _hull_ratio: float = 1.0
 var _built: bool = false
 
 
@@ -113,11 +118,21 @@ func build(p_preset: String = "shuttle") -> void:
 	_console_light = OmniLight3D.new()
 	_console_light.name = "ConsoleBounceLight"
 	_console_light.position = Vector3(0.0, -0.18, -0.78)
-	_console_light.light_color = accent_col.lerp(Color(1.0, 0.92, 0.80), 0.45)
+	_base_light_col = accent_col.lerp(Color(1.0, 0.92, 0.80), 0.45)
+	_console_light.light_color = _base_light_col
 	_console_light.light_energy = 0.42
 	_console_light.omni_range = 2.6
 	_console_light.shadow_enabled = false
 	add_child(_console_light)
+
+
+func trigger_shield_hit(intensity: float = 1.0, uv: Vector2 = Vector2(0.5, 0.5)) -> void:
+	_shield_hit = maxf(_shield_hit, clampf(intensity, 0.2, 1.0))
+	_shield_hit_uv = uv
+
+
+func set_hull_ratio(ratio: float) -> void:
+	_hull_ratio = clampf(ratio, 0.0, 1.0)
 
 
 func socket_transform(socket_name: String) -> Transform3D:
@@ -476,12 +491,28 @@ func update_from_ship(ship: HeroShip, delta: float, sun_world_dir: Vector3 = Vec
 	var sc_on := (ship.gear == HeroShip.FlightGear.SUPERCRUISE or ship.supercruise_spool > 0.02)
 	_set_pip("sc", Color("#3CE0F0") if sc_on else Color("#242933"), (1.8 + ship.supercruise_spool * 1.2) if sc_on else 0.15)
 
-	# Update canopy glass shader sun direction (real SpacePlayground._sun_dir) & boost frost
+	# Update canopy glass shader sun direction (real SpacePlayground._sun_dir), boost frost, shield ripple & hull cracks
+	_hit_time += delta
+	if _shield_hit > 0.0:
+		_shield_hit = maxf(0.0, _shield_hit - delta * 1.8)
+	var hull_dmg := clampf((0.45 - _hull_ratio) / 0.45, 0.0, 1.0)
 	if _glass_mat != null:
 		var sun_world := sun_world_dir.normalized() if sun_world_dir.length_squared() > 0.001 else Vector3(0.4, 0.5, -0.76).normalized()
 		var sun_local := ship.global_transform.basis.inverse() * sun_world
 		_glass_mat.set_shader_parameter("sun_dir_local", sun_local)
 		_glass_mat.set_shader_parameter("boost_amount", 1.0 if ship.boost_active else ship.supercruise_spool)
+		_glass_mat.set_shader_parameter("shield_hit_amount", _shield_hit)
+		_glass_mat.set_shader_parameter("shield_hit_uv", _shield_hit_uv)
+		_glass_mat.set_shader_parameter("hit_time", _hit_time)
+		_glass_mat.set_shader_parameter("hull_damage_amount", hull_dmg)
+	if _console_light != null:
+		if hull_dmg > 0.2:
+			var flicker := 0.72 + 0.28 * sin(_hit_time * 19.0) * sin(_hit_time * 7.3)
+			_console_light.light_color = _base_light_col.lerp(Color(1.0, 0.28, 0.18), hull_dmg * 0.65)
+			_console_light.light_energy = 0.42 * flicker
+		else:
+			_console_light.light_color = _base_light_col
+			_console_light.light_energy = 0.42 + _shield_hit * 0.25
 
 
 func _set_pip(key: String, col: Color, energy: float) -> void:

@@ -117,6 +117,8 @@ var _jumping: bool = false
 var _ship_sol := Vec3D.new()         # the ship's place in the Sol frame
 var _sol_to_world := Basis.IDENTITY
 var _saved_docked: bool = false        # for noticing the moment the ship docks
+var _prev_shield_hp: int = -1
+var _prev_hull_hp: int = -1
 var _pause_open: bool = false
 var _pause_layer: CanvasLayer = null
 var _station_menu: StationMenu = null
@@ -3903,6 +3905,14 @@ func _update_flight_hud() -> void:
 	)
 
 	ship.sun_dir_world = _sun_dir
+	var hull_ratio := float(GameState.hull_hp) / maxf(1.0, float(GameState.hull_max))
+	if _prev_shield_hp >= 0 and (GameState.shield_hp < _prev_shield_hp or GameState.hull_hp < _prev_hull_hp):
+		var hit_uv := Vector2(randf_range(0.28, 0.72), randf_range(0.32, 0.68))
+		ship.notify_damage(GameState.shield_hp < _prev_shield_hp, hull_ratio, hit_uv)
+	elif ship.cockpit_rig != null and is_instance_valid(ship.cockpit_rig):
+		ship.cockpit_rig.set_hull_ratio(hull_ratio)
+	_prev_shield_hp = GameState.shield_hp
+	_prev_hull_hp = GameState.hull_hp
 	if ship.chair_frame:
 		_update_scanner(inv_ship, _bridge.radar)
 	var holo := ship.cockpit_holo

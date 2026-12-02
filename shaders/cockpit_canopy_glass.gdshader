@@ -11,6 +11,10 @@ uniform float sun_glare_strength : hint_range(0.0, 2.0) = 0.85;
 uniform float scratch_intensity : hint_range(0.0, 1.0) = 0.42;
 uniform float frost_amount : hint_range(0.0, 1.0) = 0.18;
 uniform float boost_amount : hint_range(0.0, 1.0) = 0.0;
+uniform float shield_hit_amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 shield_hit_uv = vec2(0.5, 0.5);
+uniform float hit_time = 0.0;
+uniform float hull_damage_amount : hint_range(0.0, 1.0) = 0.0;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -64,23 +68,39 @@ void fragment() {
 	float dash_band = smoothstep(0.42, 0.0, uv.y) * (0.35 + 0.65 * noise2d(vec2(uv.x * 14.0, uv.y * 4.0)));
 	vec3 dash_refl = dash_glow_color.rgb * dash_band * 0.14;
 
-	// Combine subtle reflections
+	// Shield-impact expanding ripple ring across the canopy glass
+	float hit_d = length((uv - shield_hit_uv) * vec2(1.45, 1.0));
+	float ring_r = (1.0 - shield_hit_amount) * 1.15;
+	float ring_band = exp(-pow((hit_d - ring_r) * 11.0, 2.0));
+	float hex_shimmer = 0.65 + 0.35 * sin(uv.x * 90.0 + hit_time * 12.0) * sin(uv.y * 72.0 - hit_time * 9.0);
+	float shield_ripple = shield_hit_amount * (ring_band * 0.85 + edge_mask * 0.35) * hex_shimmer;
+	vec3 shield_col = vec3(0.22, 0.86, 1.0) * shield_ripple;
+
+	// Low-hull perimeter stress cracks (kept strictly outside center reticle)
+	float crack_mask = smoothstep(0.58, 1.05, edge_r) * hull_damage_amount;
+	float crack_n = abs(noise2d(uv * 16.0 + vec2(3.1, 1.7)) - 0.5) * 2.0;
+	float crack_line = (1.0 - smoothstep(0.0, 0.045, crack_n)) * crack_mask;
+	vec3 crack_col = vec3(0.95, 0.88, 0.82) * crack_line * 0.75;
+
+	// Combine subtle reflections (dead center stays crystal clear)
 	vec3 sun_col = vec3(1.0, 0.93, 0.80);
-	vec3 col = glass_tint.rgb * (fresnel * 0.24 + edge_mask * 0.06);
-	col += sun_col * scratches * (0.04 + sun_cone * 0.72);
-	col += sun_col * (sun_core * 0.18 + smudge * sun_cone * 0.14);
-	col += vec3(0.75, 0.88, 0.98) * corner_frost * (0.35 + boost_amount * 0.35);
-	col += dash_refl;
+	vec3 col = glass_tint.rgb * (fresnel * 0.20 + edge_mask * 0.05);
+	col += sun_col * scratches * (0.03 + sun_cone * 0.72);
+	col += sun_col * (sun_core * 0.16 + smudge * sun_cone * 0.12);
+	col += vec3(0.75, 0.88, 0.98) * corner_frost * (0.32 + boost_amount * 0.45);
+	col += dash_refl + shield_col + crack_col;
 
 	float alpha = clamp(
-		fresnel * 0.11 +
-		edge_mask * 0.045 +
-		scratches * (0.025 + sun_cone * 0.38) +
-		corner_frost * 0.26 +
-		dash_band * 0.09 +
-		sun_core * 0.08,
+		fresnel * 0.09 +
+		edge_mask * 0.04 +
+		scratches * (0.02 + sun_cone * 0.36) +
+		corner_frost * (0.24 + boost_amount * 0.18) +
+		dash_band * 0.08 +
+		sun_core * 0.07 +
+		shield_ripple * 0.42 +
+		crack_line * 0.38,
 		0.0,
-		0.48
+		0.62
 	);
 
 	ALBEDO = col;

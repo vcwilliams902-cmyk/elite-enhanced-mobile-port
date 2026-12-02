@@ -52,6 +52,8 @@ func _run() -> void:
 		_assert(ship.cockpit_rig != null, "HeroShip mounts CockpitRig on startup")
 		if ship.cockpit_holo != null:
 			_assert(not ship.cockpit_holo.viewscreen_enabled, "direct-view canopy disables overlapping HoloScreen viewscreen")
+			if ship.cockpit_holo.radar != null:
+				_assert(ship.cockpit_holo.radar.position.z > -0.82, "HoloRadar pulled back clear of front dash lip (z=%.2f)" % ship.cockpit_holo.radar.position.z)
 		if ship.cockpit_rig != null:
 			ship.use_cockpit_cam = true
 			ship.walking_interior = false
@@ -63,6 +65,7 @@ func _run() -> void:
 			ship.boost_active = true
 			ship.linear_velocity = Vector3(0, 0, -90)
 			ship.angular_vel_local = Vector3(0.5, -0.4, 0.3)
+			ship.notify_damage(true, 0.25, Vector2(0.4, 0.5))
 			ship.cockpit_rig.update_from_ship(ship, 0.1, Vector3(0.3, 0.6, -0.7))
 			ship.walking_interior = true
 			ship.update_cameras()
@@ -75,6 +78,13 @@ func _run() -> void:
 			_assert(not ship.cockpit_rig.visible, "CockpitRig hidden in chase/orbit view")
 		ship.queue_free()
 		await process_frame
+
+	# Verify Voices of Spring open OGG recording loads through Sfx autoload
+	var sfx := root.get_node_or_null("Sfx")
+	_assert(sfx != null, "Sfx autoload present")
+	if sfx != null:
+		var vos: AudioStream = sfx.call("stream", "voices_of_spring") as AudioStream
+		_assert(vos is AudioStreamOggVorbis, "Sfx loads voices_of_spring.ogg as AudioStreamOggVorbis")
 
 	if _failures == 0:
 		print("PASS: cockpit_rig_test (all assertions passed)")

@@ -117,7 +117,10 @@ var cockpit_holo: StarterCockpitHolo = null
 var cockpit_rig: CockpitRigRef = null
 var sun_dir_world: Vector3 = Vector3(0.4, 0.5, -0.76).normalized()
 var walking_interior: bool = false
+var cockpit_look_yaw: float = 0.0
+var cockpit_look_pitch: float = 0.0
 var _cockpit_shake_t: float = 0.0
+var _damage_shake: float = 0.0
 var _ramp_synced := false
 
 ## Camera rig, per hull. The legacy numbers are for the 126 m hero; the Starter Corvette is 26 m long.
@@ -403,12 +406,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit_dist = clampf(orbit_dist * k, orbit_dist_min, orbit_dist_max)
 			_orbit_idle = 0.0
 			return
-	if event is InputEventMouseMotion and not use_cockpit_cam \
+	if event is InputEventMouseMotion \
 			and (Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) or Input.is_key_pressed(KEY_ALT)):
 		var rel := (event as InputEventMouseMotion).relative
-		orbit_yaw = wrapf(orbit_yaw - rel.x * 0.006, -PI, PI)
-		orbit_pitch = clampf(orbit_pitch - rel.y * 0.005, -1.45, 1.2)
-		_orbit_idle = 0.0
+		if use_cockpit_cam:
+			cockpit_look_yaw = clampf(cockpit_look_yaw - rel.x * 0.0045, -0.95, 0.95)
+			cockpit_look_pitch = clampf(cockpit_look_pitch - rel.y * 0.0042, -0.48, 0.55)
+		else:
+			orbit_yaw = wrapf(orbit_yaw - rel.x * 0.006, -PI, PI)
+			orbit_pitch = clampf(orbit_pitch - rel.y * 0.005, -1.45, 1.2)
+			_orbit_idle = 0.0
 		return
 	if event is InputEventMouseMotion:
 		var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -1193,6 +1200,14 @@ func _update_drive_visuals(delta: float) -> void:
 		chase_cam.fov = lerpf(chase_cam.fov, target_fov_chase, clampf(delta * 4.5, 0.0, 1.0))
 
 
+func notify_damage(shield_hit: bool, hull_ratio: float, hit_uv: Vector2 = Vector2(0.5, 0.5)) -> void:
+	_damage_shake = maxf(_damage_shake, 0.011 if not shield_hit else 0.006)
+	if cockpit_rig != null and is_instance_valid(cockpit_rig):
+		if shield_hit:
+			cockpit_rig.trigger_shield_hit(1.0, hit_uv)
+		cockpit_rig.set_hull_ratio(hull_ratio)
+
+
 func _update_camera_inertia(delta: float) -> void:
 	var local_vel := global_transform.basis.inverse() * linear_velocity
 	var local_accel := (local_vel - _prev_local_vel) / maxf(delta, 0.001)
@@ -1214,19 +1229,24 @@ func _update_camera_inertia(delta: float) -> void:
 
 	if cockpit_cam != null:
 		_cockpit_shake_t += delta * 42.0
-		var rattle := 0.0
+		_damage_shake = maxf(0.0, _damage_shake - delta * 0.025)
+		var rattle := _damage_shake
 		if boost_active:
-			rattle = 0.0038
+			rattle = maxf(rattle, 0.0038)
 		elif supercruise_spool > 0.05:
-			rattle = 0.0028 * supercruise_spool
+			rattle = maxf(rattle, 0.0028 * supercruise_spool)
 		elif local_accel.length() > 35.0:
-			rattle = clampf((local_accel.length() - 35.0) * 0.00004, 0.0, 0.0025)
+			rattle = maxf(rattle, clampf((local_accel.length() - 35.0) * 0.00004, 0.0, 0.0025))
 		var shake_off := Vector3(sin(_cockpit_shake_t * 1.3), cos(_cockpit_shake_t * 1.9), 0.0) * rattle
 		cockpit_cam.position = cockpit_base_pos + _cam_lag_offset * (0.14 if is_starter_ship else 0.45) + shake_off
-		var look_yaw := clampf(angular_vel_local.y * 0.032, -0.045, 0.045)
-		var look_pitch := clampf(angular_vel_local.x * 0.028, -0.04, 0.04)
-		cockpit_cam.rotation.x = lerpf(cockpit_cam.rotation.x, look_pitch, clampf(delta * 7.0, 0.0, 1.0))
-		cockpit_cam.rotation.y = lerpf(cockpit_cam.rotation.y, look_yaw, clampf(delta * 7.0, 0.0, 1.0))
+		var freelooking := Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) or Input.is_key_pressed(KEY_ALT)
+		if not freelooking:
+			cockpit_look_yaw = lerpf(cockpit_look_yaw, 0.0, clampf(delta * 6.5, 0.0, 1.0))
+			cockpit_look_pitch = lerpf(cockpit_look_pitch, 0.0, clampf(delta * 6.5, 0.0, 1.0))
+		var look_yaw := cockpit_look_yaw + clampf(angular_vel_local.y * 0.032, -0.045, 0.045)
+		var look_pitch := cockpit_look_pitch + clampf(angular_vel_local.x * 0.028, -0.04, 0.04)
+		cockpit_cam.rotation.x = lerpf(cockpit_cam.rotation.x, look_pitch, clampf(delta * 10.0, 0.0, 1.0))
+		cockpit_cam.rotation.y = lerpf(cockpit_cam.rotation.y, look_yaw, clampf(delta * 10.0, 0.0, 1.0))
 		cockpit_cam.rotation.z = _cam_lag_roll * 0.75
 	if cockpit_rig != null and is_instance_valid(cockpit_rig) and cockpit_rig.visible:
 		cockpit_rig.update_from_ship(self, delta, sun_dir_world)

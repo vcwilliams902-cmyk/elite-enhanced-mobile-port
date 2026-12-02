@@ -56,7 +56,10 @@ func _ready() -> void:
 func _loop(sound: String, bus_name: String = "Ship") -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = "Loop_" + sound
-	p.stream = _sfx.stream(sound)
+	var st: AudioStream = _sfx.stream(sound)
+	if st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = true
+	p.stream = st
 	p.bus = bus_name
 	p.volume_db = -80.0
 	add_child(p)

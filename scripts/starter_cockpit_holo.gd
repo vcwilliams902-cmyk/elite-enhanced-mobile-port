@@ -11,7 +11,8 @@ extends Node3D
 
 const SCANNER_POS := Vector3(0.0, 1.97, -8.05)
 const SCANNER_TILT := 0.30
-const SCANNER_SCALE := 0.50
+const SCANNER_SCALE := 0.36
+const RIG_RADAR_OFFSET := Vector3(0.0, 0.045, 0.16)  # Pulls the holo disc back & up from the dash lip to prevent clipping
 const SCREEN_SIZE := Vector2(2.45, 1.34)
 const SCREEN_POS := Vector3(0.0, 2.38, -8.38)
 const SCREEN_TILT := 0.08
@@ -122,6 +123,7 @@ func align_to_rig(rig: Node3D) -> void:
 	position = rig.position
 	if radar != null:
 		var rxf: Transform3D = rig.call("socket_transform", "RadarSocket") as Transform3D
+		rxf.origin += RIG_RADAR_OFFSET
 		radar.transform = rxf
 	for pn in _panels:
 		var mi: MeshInstance3D = pn["mesh"] as MeshInstance3D

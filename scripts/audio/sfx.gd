@@ -30,9 +30,19 @@ func _ready() -> void:
 		_pool.append(p)
 
 
-func stream(sound: String) -> AudioStreamWAV:
+const AUDIO_ASSET_DIR := "res://assets/audio/"
+
+
+func stream(sound: String) -> AudioStream:
 	if not _cache.has(sound):
-		_cache[sound] = SfxSynth.make(sound)
+		var loaded: AudioStream = null
+		for ext: String in [".ogg", ".wav"]:
+			var path := AUDIO_ASSET_DIR + sound + ext
+			if ResourceLoader.exists(path):
+				loaded = load(path) as AudioStream
+				if loaded != null:
+					break
+		_cache[sound] = loaded if loaded != null else SfxSynth.make(sound)
 	return _cache[sound]
 
 
