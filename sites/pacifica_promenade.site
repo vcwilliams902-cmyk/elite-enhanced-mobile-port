@@ -40,16 +40,16 @@
     "interactables": [
       { "id": "elevator_hangar", "kind": "elevator", "title": "HANGAR ELEVATOR", "label": "RIDE ELEVATOR TO HANGAR BAY 01", "x": 7.5, "y": 8.4, "yaw": 0.0, "accent": "#3CE0F0" },
       { "id": "bar", "kind": "kiosk", "title": "CANTINA & BBS", "label": "OPEN STARPORT CANTINA & CONTRACTS", "x": 0.8, "y": 3.0, "yaw": 1.5708, "accent": "#F0A832" },
-      { "id": "recruit", "kind": "kiosk", "title": "CREW LOUNGE", "label": "OPEN CREW RECRUITMENT", "x": 0.8, "y": 5.0, "yaw": 1.5708, "accent": "#3CE0F0" },
+      { "id": "recruit", "kind": "kiosk", "title": "PILOT LOG & INTEL", "label": "OPEN PILOT LOG & INTEL", "x": 0.8, "y": 5.0, "yaw": 1.5708, "accent": "#3CE0F0" },
       { "id": "goods", "kind": "kiosk", "title": "COMMODITY EXCHANGE", "label": "OPEN COMMODITY MARKET", "x": 15.2, "y": 3.0, "yaw": -1.5708, "accent": "#52D88A" },
       { "id": "parts", "kind": "kiosk", "title": "OUTFITTER CONCIERGE", "label": "OPEN SHIP OUTFITTER", "x": 15.2, "y": 5.0, "yaw": -1.5708, "accent": "#3CE0F0" },
       { "id": "shipyard", "kind": "kiosk", "title": "SHIPYARD DESK", "label": "OPEN SHIPYARD SHOWROOM", "x": 13.5, "y": 6.5, "yaw": -2.356, "accent": "#C8D2DE" }
     ],
     "npcs": [
-      { "name": "Starport Dockmaster", "x": 5.2, "y": 4.2, "yaw": 0.8, "seed": 311, "role": "coalition_ops", "gender": "female" },
-      { "name": "Free Trader", "x": 10.6, "y": 3.5, "yaw": -1.1, "seed": 418, "role": "civilian_pro", "gender": "male" },
-      { "name": "Coalition Ensign", "x": 7.8, "y": 1.4, "yaw": 3.14, "seed": 522, "role": "coalition_command", "gender": "female" },
-      { "name": "Transit Commuter", "x": 3.4, "y": 5.6, "yaw": 0.4, "seed": 635, "role": "civilian_pro", "gender": "male" }
+      { "name": "Starport Dockmaster", "x": 5.2, "y": 4.2, "yaw": 0.8, "seed": 311, "role": "coalition_ops", "gender": "female", "bark": "Bay queues are backed up to the ring. Keep your transponder on, Commander." },
+      { "name": "Free Trader", "x": 10.6, "y": 3.5, "yaw": -1.1, "seed": 418, "role": "civilian_pro", "gender": "male", "bark": "Berth fees went up again. Half my cargo is paying for the privilege of sitting here." },
+      { "name": "Coalition Ensign", "x": 7.8, "y": 1.4, "yaw": 3.14, "seed": 522, "role": "coalition_command", "gender": "female", "bark": "Stay out of the red lanes past the gate. Patrols are still sweeping for raiders." },
+      { "name": "Transit Commuter", "x": 3.4, "y": 5.6, "yaw": 0.4, "seed": 635, "role": "civilian_pro", "gender": "male", "bark": "Fourteen minutes on the ring line every morning. Earth still looks good from up here." }
     ]
   }
 }

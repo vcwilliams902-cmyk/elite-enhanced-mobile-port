@@ -29,6 +29,10 @@ var _prompt_panel: PanelContainer = null
 var _prompt_label: Label = null
 var _spawn_local: Vector3 = Vector3.ZERO
 var _spawn_yaw: float = 0.0
+var _batch: BoxBatch = null
+var _bark_panel: PanelContainer = null
+var _bark_label: Label = null
+var _bark_t: float = 0.0
 
 
 func load_site(path: String, p_player: PlayerController, p_title: String = "", use_avatars: bool = true, build_hud: bool = true) -> bool:
@@ -113,6 +117,10 @@ func set_active(on: bool) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if _bark_t > 0.0:
+		_bark_t -= _delta
+		if _bark_t <= 0.0 and _bark_panel != null:
+			_bark_panel.visible = false
 	if not active or player == null:
 		return
 	var p_local := to_local(player.global_position) if (is_inside_tree() and player.is_inside_tree()) else player.position
@@ -137,7 +145,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).keycode == KEY_E and not _nearby_terminal.is_empty():
-			activate_terminal(String(_nearby_terminal["id"]))
+			if _nearby_terminal.has("bark"):
+				_show_bark(String(_nearby_terminal["name"]), String(_nearby_terminal["bark"]))
+			else:
+				activate_terminal(String(_nearby_terminal["id"]))
 			if get_viewport() != null:
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -175,6 +186,7 @@ func _rebuild_geometry(use_avatars: bool) -> void:
 	var w := int(g["width_cells"])
 	var h := int(g["height_cells"])
 	var theme: Dictionary = site_data.get("theme", {})
+	_batch = BoxBatch.new()
 
 	var mat_floor := _make_mat(Color.from_string(String(theme.get("floor_color", "#6E5A46")), Color(0.45, 0.36, 0.28)), 0.72, 0.08, TEX_FLOOR, 0.35)
 	var mat_obs_floor := _make_mat(Color(0.24, 0.28, 0.34), 0.58, 0.22, TEX_TRIM, 0.35)
@@ -275,6 +287,7 @@ func _rebuild_geometry(use_avatars: bool) -> void:
 		atmo.material_override = amat
 		atmo.position = earth.position
 		_root_geo.add_child(atmo)
+		_build_starfield()
 
 	# 3. Warm Concourse Lights
 	for lpos: Vector3 in [
@@ -320,7 +333,7 @@ func _rebuild_geometry(use_avatars: bool) -> void:
 			kh.rotation.y = iyaw
 			_root_geo.add_child(kh)
 			_add_box(kh, null, Vector3(0.0, 0.6, 0.0), Vector3(2.0, 1.2, 0.85), mat_trim, false)
-			_add_box(kh, null, Vector3(0.0, 1.38, 0.12), Vector3(1.65, 0.65, 0.12), _make_emit_mat(accent, 1.7), false)
+			_add_box(kh, null, Vector3(0.0, 1.38, 0.12), Vector3(1.65, 0.65, 0.12), BoxBatch.screen_material(accent, 1.7), false)
 			var klbl := Label3D.new()
 			klbl.text = title
 			klbl.font_size = 36
@@ -347,16 +360,30 @@ func _rebuild_geometry(use_avatars: bool) -> void:
 			npc.rotation.y = float(ncfg.get("yaw", 0.0))
 			_root_geo.add_child(npc)
 			npcs.append(npc)
+			if ncfg.has("bark"):
+				terminals.append({
+					"id": "bark_%d" % npcs.size(),
+					"label": "SPEAK TO %s" % String(ncfg.get("name", "CREW")).to_upper(),
+					"pos": npos + Vector3(0.0, 1.0, 0.0),
+					"accent": SpaceUI.COL_CYAN,
+					"name": String(ncfg.get("name", "CREW")),
+					"bark": String(ncfg["bark"]),
+				})
+	_flush_batch()
 
 
 func _add_box(parent: Node3D, col: StaticBody3D, pos: Vector3, sz: Vector3, mat: Material, with_col: bool) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
+	# Structural boxes on the zone root are merged into one batched mesh (see _flush_batch); others stay as nodes.
+	if parent == _root_geo and _batch != null:
+		_batch.add_box(pos, sz, mat, not _is_emissive(mat))
+	else:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		mi.position = pos
+		mi.material_override = mat
+		parent.add_child(mi)
 	if with_col and col != null:
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -364,6 +391,53 @@ func _add_box(parent: Node3D, col: StaticBody3D, pos: Vector3, sz: Vector3, mat:
 		cs.shape = bs
 		cs.position = pos
 		col.add_child(cs)
+
+
+## Merge the structural boxes gathered this rebuild into one mesh under the zone root.
+func _flush_batch() -> void:
+	if _batch == null:
+		return
+	var mi := _batch.build("SiteStructure")
+	if mi != null:
+		_root_geo.add_child(mi)
+	_batch = null
+
+
+func _is_emissive(mat: Material) -> bool:
+	return mat is StandardMaterial3D and (mat as StandardMaterial3D).emission_enabled
+
+
+## Distant starfield seen through the observation windows: unshaded points on a big sphere.
+func _build_starfield() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2121
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_POINTS)
+	for i in 420:
+		var dir := Vector3(rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0), rng.randfn(0.0, 1.0)).normalized()
+		var b := rng.randf_range(0.35, 1.0)
+		st.set_color(Color(b * 0.92, b * 0.96, b))
+		st.add_vertex(dir * 380.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.use_point_size = true
+	mat.point_size = 2.0
+	var mi := MeshInstance3D.new()
+	mi.name = "Starfield"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root_geo.add_child(mi)
+
+
+## Hold-E bark: a short in-world line from a concourse NPC, shown for a few seconds.
+func _show_bark(speaker: String, line: String) -> void:
+	if _bark_label == null:
+		return
+	_bark_label.text = "%s:  \"%s\"" % [speaker, line]
+	_bark_panel.visible = true
+	_bark_t = 4.5
 
 
 func _make_mat(col: Color, rough: float, metal: float, tex_path: String = "", uv_scale: float = 0.3) -> StandardMaterial3D:
@@ -445,3 +519,24 @@ func _build_hud() -> void:
 	ctrl.text = "WASD WALK · SHIFT SPRINT · E INTERACT · ESC PAUSE"
 	ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(ctrl)
+
+	_bark_panel = PanelContainer.new()
+	_bark_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_bark_panel.offset_left = -300
+	_bark_panel.offset_right = 300
+	_bark_panel.offset_top = 86
+	var bstyle := StyleBoxFlat.new()
+	bstyle.bg_color = SpaceUI.COL_BG_DARK
+	bstyle.border_color = SpaceUI.COL_CYAN
+	bstyle.set_border_width_all(2)
+	bstyle.border_width_left = 5
+	bstyle.set_content_margin_all(10)
+	_bark_panel.add_theme_stylebox_override("panel", bstyle)
+	_bark_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bark_panel.visible = false
+	_hud_layer.add_child(_bark_panel)
+	_bark_label = SpaceUI.make_label(13, SpaceUI.COL_TEXT)
+	_bark_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bark_label.custom_minimum_size = Vector2(560, 0)
+	_bark_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bark_panel.add_child(_bark_label)

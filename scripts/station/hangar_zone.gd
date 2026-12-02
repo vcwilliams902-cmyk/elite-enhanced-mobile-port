@@ -40,6 +40,8 @@ var _hud_layer: CanvasLayer = null
 var _hdr_label: Label = null
 var _prompt_panel: PanelContainer = null
 var _prompt_label: Label = null
+var _ship_blob: MultiMeshInstance3D = null
+var _batch: BoxBatch = null
 
 
 func setup(p_player: PlayerController, p_station_name: String, hull_id: String, p_has_promenade: bool = true, build_hud: bool = true) -> void:
@@ -105,6 +107,7 @@ func sync_parked_ship(hull_id: String) -> void:
 				"pos": helm_in_bay,
 				"accent": SpaceUI.COL_AMBER,
 			})
+	_rebuild_ship_blob()
 	_refresh_labels()
 
 
@@ -243,6 +246,7 @@ func _build_bay_architecture() -> void:
 	var col := StaticBody3D.new()
 	col.name = "HangarCollision"
 	_bay_root.add_child(col)
+	_batch = BoxBatch.new()
 
 	var mat_floor := _make_mat(Color(0.38, 0.40, 0.43), 0.76, 0.16, TEX_FLOOR, 0.28)
 	var mat_pad := _make_mat(Color(0.24, 0.26, 0.30), 0.68, 0.25, TEX_FLOOR, 0.35)
@@ -301,12 +305,18 @@ func _build_bay_architecture() -> void:
 	_bay_root.add_child(bay_lbl)
 
 	# Stacked service cargo crates along forward corners for lived-in scale
-	for cpos: Vector3 in [
+	var blob_x: Array[Transform3D] = []
+	var blob_a: Array[float] = []
+	var crate_pts: Array[Vector3] = [
 		Vector3(-17.5, 0.75, -20.0), Vector3(-15.6, 0.55, -20.2), Vector3(-17.4, 2.0, -20.0),
 		Vector3(17.5, 0.75, -20.0), Vector3(15.6, 0.55, -20.2),
 		Vector3(17.5, 0.70, 18.5), Vector3(-17.5, 0.70, 18.5),
-	]:
+	]
+	for cpos: Vector3 in crate_pts:
 		_add_box(_bay_root, col, cpos, Vector3(1.6, 1.4, 1.5), mat_crate, true)
+		if cpos.y < 1.5:
+			blob_x.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.9, 1.0, 1.9)), Vector3(cpos.x, 0.03, cpos.z)))
+			blob_a.append(0.5)
 
 	# 4. Warm bay lights (no shadows for crisp 60fps performance)
 	for lpos: Vector3 in [
@@ -337,6 +347,8 @@ func _build_bay_architecture() -> void:
 	]
 	for sd: Dictionary in service_defs:
 		_build_kiosk(_bay_root, col, sd["pos"] as Vector3, float(sd["yaw"]), String(sd["title"]), sd["col"] as Color, mat_rib)
+		blob_x.append(Transform3D(Basis(Vector3.UP, float(sd["yaw"])).scaled(Vector3(2.6, 1.0, 1.4)), (sd["pos"] as Vector3) + Vector3(0.0, 0.03, 0.0)))
+		blob_a.append(0.5)
 		terminals.append({
 			"id": String(sd["id"]),
 			"label": String(sd["label"]),
@@ -368,6 +380,8 @@ func _build_bay_architecture() -> void:
 		"pos": Vector3(0.0, 1.0, 22.4),
 		"accent": SpaceUI.COL_CYAN,
 	})
+	_flush_batch()
+	GlowHaloLib.build_blob_shadows(_bay_root, "ContactBlobs", blob_x, blob_a)
 
 
 func _build_kiosk(parent: Node3D, col: StaticBody3D, pos: Vector3, yaw: float, title: String, accent: Color, base_mat: Material) -> void:
@@ -377,7 +391,7 @@ func _build_kiosk(parent: Node3D, col: StaticBody3D, pos: Vector3, yaw: float, t
 	parent.add_child(holder)
 
 	_add_box(holder, null, Vector3(0.0, 0.62, 0.0), Vector3(2.2, 1.24, 0.9), base_mat, false)
-	var scr_mat := _make_emit_mat(accent, 1.8)
+	var scr_mat := BoxBatch.screen_material(accent, 1.8)
 	_add_box(holder, null, Vector3(0.0, 1.42, 0.12), Vector3(1.85, 0.72, 0.12), scr_mat, false)
 
 	var shape := BoxShape3D.new()
@@ -397,13 +411,17 @@ func _build_kiosk(parent: Node3D, col: StaticBody3D, pos: Vector3, yaw: float, t
 
 
 func _add_box(parent: Node3D, col: StaticBody3D, pos: Vector3, sz: Vector3, mat: Material, with_col: bool) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
+	# Structural boxes on the bay root are merged into one batched mesh (see _flush_batch); others stay as nodes.
+	if parent == _bay_root and _batch != null:
+		_batch.add_box(pos, sz, mat, not _is_emissive(mat))
+	else:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		mi.position = pos
+		mi.material_override = mat
+		parent.add_child(mi)
 	if with_col and col != null:
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -411,6 +429,35 @@ func _add_box(parent: Node3D, col: StaticBody3D, pos: Vector3, sz: Vector3, mat:
 		cs.shape = bs
 		cs.position = pos
 		col.add_child(cs)
+
+
+## Merge the bay structure gathered this build into one mesh under the bay root.
+func _flush_batch() -> void:
+	if _batch == null:
+		return
+	var mi := _batch.build("BayStructure")
+	if mi != null:
+		_bay_root.add_child(mi)
+	_batch = null
+
+
+func _is_emissive(mat: Material) -> bool:
+	return mat is StandardMaterial3D and (mat as StandardMaterial3D).emission_enabled
+
+
+## Contact shadow under the parked ship, sized from its hull bounds. Rebuilt whenever the hull changes.
+func _rebuild_ship_blob() -> void:
+	if _ship_blob != null and is_instance_valid(_ship_blob):
+		_ship_blob.queue_free()
+	_ship_blob = null
+	if parked_ship == null or not parked_ship.has_meta("bounds"):
+		return
+	var b: AABB = parked_ship.get_meta("bounds") as AABB
+	var c := b.get_center()
+	var xf := Transform3D(Basis.IDENTITY.scaled(Vector3(b.size.x * 1.04, 1.0, b.size.z * 1.04)), SHIP_POS + Vector3(c.x, 0.05, c.z))
+	var xfs: Array[Transform3D] = [xf]
+	var als: Array[float] = [0.62]
+	_ship_blob = GlowHaloLib.build_blob_shadows(self, "ShipContactBlob", xfs, als)
 
 
 func _make_mat(col: Color, rough: float, metal: float, tex_path: String = "", uv_scale: float = 0.25) -> StandardMaterial3D:
