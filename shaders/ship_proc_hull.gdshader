@@ -16,7 +16,7 @@ uniform float sun_strength : hint_range(0.0, 2.0) = 0.82;
 uniform float terminator : hint_range(-1.0, 1.0) = 0.02;
 uniform float halftone_at : hint_range(-1.0, 1.0) = 0.48;
 uniform float halftone_level : hint_range(0.0, 1.0) = 0.78;
-uniform float band_softness : hint_range(0.001, 0.3) = 0.025;
+uniform float band_softness : hint_range(0.001, 0.3) = 0.14;  // was 0.025 (hard anime bands); soft satin now
 
 uniform float spec_size : hint_range(0.5, 1.0) = 0.965;
 uniform float spec_strength : hint_range(0.0, 2.0) = 0.50;
@@ -38,29 +38,13 @@ void vertex() {
 	v_color = COLOR;
 }
 
-void fragment() {
-	// Pick dominant local axis for crisp, unstretched armor plates on chines, wings, and belly.
-	vec3 an = abs(normalize(v_local_norm));
-	vec2 uv_p;
-	float face_id = 0.0;
-	if (an.y >= an.x && an.y >= an.z) {
-		uv_p = v_local.xz;
-		face_id = 13.0;
-	} else if (an.x >= an.z) {
-		uv_p = v_local.zy;
-		face_id = 37.0;
-	} else {
-		uv_p = v_local.xy;
-		face_id = 71.0;
-	}
-
-	// Primary hull armor grid (~1.8 m panels)
+// One projection's plate pattern: x = colour multiplier, y = seam mask, z = sub-panel seam mask.
+vec3 plate_pattern(vec2 uv_p, float face_id) {
 	vec2 g = uv_p * vec2(panel_scale, panel_scale * 0.75);
 	vec2 cell = floor(g);
 	vec2 d = abs(fract(g) - 0.5);
 	float seam = max(smoothstep(0.5 - seam_width, 0.5, d.x), smoothstep(0.5 - seam_width, 0.5, d.y));
 
-	// Finer sub-panel Aztec seams
 	vec2 g2 = uv_p * vec2(panel_scale * 2.5, panel_scale * 2.0);
 	vec2 cell2 = floor(g2);
 	vec2 d2 = abs(fract(g2) - 0.5);
@@ -71,8 +55,23 @@ void fragment() {
 	float jitter = (h1 - 0.5) * 2.0 * tint_jitter;
 	float sub_jit = (h2 - 0.5) * 0.04;
 	float dark_plate = step(0.89, plate_hash(cell + vec2(19.0, 7.0))) * 0.13;
+	return vec3(1.0 + jitter + sub_jit - dark_plate, seam, sub_seam);
+}
 
-	vec3 col = v_color.rgb * (1.0 + jitter + sub_jit - dark_plate);
+void fragment() {
+	// Smooth triplanar blend between the three plate projections (was a hard switch at 45 deg, which popped).
+	vec3 an = abs(normalize(v_local_norm));
+	vec3 w = pow(an, vec3(6.0));
+	w /= max(w.x + w.y + w.z, 0.0001);
+
+	vec3 py = plate_pattern(v_local.xz, 13.0);
+	vec3 px = plate_pattern(v_local.zy, 37.0);
+	vec3 pz = plate_pattern(v_local.xy, 71.0);
+	float mod_ = py.x * w.y + px.x * w.x + pz.x * w.z;
+	float seam = py.y * w.y + px.y * w.x + pz.y * w.z;
+	float sub_seam = py.z * w.y + px.z * w.x + pz.z * w.z;
+
+	vec3 col = v_color.rgb * mod_;
 	col *= (1.0 - seam * seam_darkness) * (1.0 - sub_seam * 0.14);
 
 	ALBEDO = col;

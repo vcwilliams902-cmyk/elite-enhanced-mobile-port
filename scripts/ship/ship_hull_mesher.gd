@@ -669,7 +669,8 @@ static func _add_aft_engine_cowlings(
 			outer_grid.append(o_row)
 			inner_grid.append(i_row)
 
-		# Outer curved shroud + crimson stripe band on slice 1..2
+		# Outer curved shroud + crimson stripe band on slice 1..2 (smooth grid normals, not per-facet)
+		var outer_n: Array = _grid_normals(outer_grid, y_c)
 		for si in range(z_slices.size() - 1):
 			var col_slice := c_acc if si == 1 else c_pri
 			var o0: Array = outer_grid[si]
@@ -678,7 +679,10 @@ static func _add_aft_engine_cowlings(
 			var i1: Array = inner_grid[si + 1]
 			for ai in range(ARC_STEPS - 1):
 				var mid_o: Vector3 = (o0[ai] + o1[ai] + o1[ai + 1] + o0[ai + 1]) * 0.25
-				_push_quad_outward(st, o0[ai], o1[ai], o1[ai + 1], o0[ai + 1], col_slice, mid_o - Vector3(0.0, y_c, mid_o.z))
+				var on: Array = outer_n[si]
+				var on1: Array = outer_n[si + 1]
+				_push_quad_smooth(st, o0[ai], o1[ai], o1[ai + 1], o0[ai + 1],
+					on[ai], on1[ai], on1[ai + 1], on[ai + 1], col_slice, mid_o - Vector3(0.0, y_c, mid_o.z))
 				var mid_i: Vector3 = (i0[ai] + i1[ai] + i1[ai + 1] + i0[ai + 1]) * 0.25
 				_push_quad_outward(st, i0[ai], i1[ai], i1[ai + 1], i0[ai + 1], c_sec.darkened(0.25), Vector3(0.0, y_c, mid_i.z) - mid_i)
 
@@ -1175,13 +1179,77 @@ static func _add_dome(st: SurfaceTool, base_center: Vector3, radius: float, heig
 		for i in SEGS:
 			var ni := (i + 1) % SEGS
 			var mid := (prev_ring[i] + cur_ring[i] + cur_ring[ni] + prev_ring[ni]) * 0.25
-			_push_quad_outward(st, prev_ring[i], cur_ring[i], cur_ring[ni], prev_ring[ni], col, mid - base_center)
+			_push_quad_smooth(st,
+				prev_ring[i], cur_ring[i], cur_ring[ni], prev_ring[ni],
+				_dome_normal(prev_ring[i], base_center, radius, height), _dome_normal(cur_ring[i], base_center, radius, height),
+				_dome_normal(cur_ring[ni], base_center, radius, height), _dome_normal(prev_ring[ni], base_center, radius, height),
+				col, mid - base_center)
 		prev_ring = cur_ring
 
 	var apex := base_center + Vector3(0.0, height, 0.0)
 	for i in SEGS:
 		var ni := (i + 1) % SEGS
-		_push_tri_outward(st, apex, prev_ring[i], prev_ring[ni], col, Vector3.UP)
+		_push_tri_smooth(st, apex, prev_ring[i], prev_ring[ni],
+			Vector3.UP, _dome_normal(prev_ring[i], base_center, radius, height), _dome_normal(prev_ring[ni], base_center, radius, height),
+			col, Vector3.UP)
+
+
+## Smooth normal on an ellipsoidal dome (radius across, height up): gradient of x^2/r^2 + y^2/h^2 + z^2/r^2.
+static func _dome_normal(p: Vector3, base_center: Vector3, radius: float, height: float) -> Vector3:
+	var d := p - base_center
+	var r2 := maxf(radius * radius, 1e-6)
+	var h2 := maxf(height * height, 1e-6)
+	return Vector3(d.x / r2, d.y / h2, d.z / r2).normalized()
+
+
+## Triangle with per-vertex normals (smooth shading). Winding is fixed so the face points along `hint`.
+static func _push_tri_smooth(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, col: Color, hint: Vector3) -> void:
+	var n := (c - a).cross(b - a)
+	if n.length_squared() < 1e-8:
+		return
+	if n.dot(hint) < 0.0:
+		var tmp := b
+		b = c
+		c = tmp
+		var tn := nb
+		nb = nc
+		nc = tn
+	for pair: Array in [[a, na], [b, nb], [c, nc]]:
+		var v: Vector3 = pair[0]
+		st.set_normal((pair[1] as Vector3).normalized())
+		st.set_color(col)
+		st.set_uv(Vector2(v.x + v.y, v.z) * 0.08)
+		st.add_vertex(v)
+
+
+static func _push_quad_smooth(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3, col: Color, hint: Vector3) -> void:
+	_push_tri_smooth(st, a, b, c, na, nb, nc, col, hint)
+	_push_tri_smooth(st, a, c, d, na, nc, nd, col, hint)
+
+
+## Finite-difference vertex normals over a grid of points (rows x cols), oriented away from the axis at (0, y_c, z).
+static func _grid_normals(grid: Array, y_c: float) -> Array:
+	var rows := grid.size()
+	var cols := (grid[0] as Array).size()
+	var out: Array = []
+	for si in rows:
+		var row: Array[Vector3] = []
+		for ai in cols:
+			var g_si: Array = grid[si]
+			var p: Vector3 = g_si[ai]
+			var du: Vector3 = (g_si[mini(ai + 1, cols - 1)] as Vector3) - (g_si[maxi(ai - 1, 0)] as Vector3)
+			var dv: Vector3 = (grid[mini(si + 1, rows - 1)] as Array)[ai] - (grid[maxi(si - 1, 0)] as Array)[ai]
+			var n := dv.cross(du)
+			if n.length_squared() < 1e-10:
+				n = Vector3.UP
+			n = n.normalized()
+			var axis_out := p - Vector3(0.0, y_c, p.z)
+			if n.dot(axis_out) < 0.0:
+				n = -n
+			row.append(n)
+		out.append(row)
+	return out
 
 
 static func _add_strut(

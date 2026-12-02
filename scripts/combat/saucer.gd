@@ -100,6 +100,34 @@ func configure(id: String) -> void:
 	muzzle_r = def["muzzle_r"] as Vector3
 
 
+## Canopy / emissive colour per faction, so hostiles read by faction at range. Only the shared pale-cyan
+## emissive is recoloured; the UFO saucers keep it. Faction colours are a mapping chosen for readability.
+const FACTION_EMISSIVE := {
+	"TERRAN": Color(1.0, 0.66, 0.2),    # amber
+	"RAPTOR": Color(1.0, 0.36, 0.18),   # crimson / red-orange
+	"FREEPORT": Color(0.78, 1.0, 0.3),  # gold-lime
+	"ERANI": Color(0.4, 0.95, 0.85),    # teal
+}
+
+
+func _tint_faction_emissive(root: Node) -> void:
+	if not FACTION_EMISSIVE.has(_faction):
+		return
+	var col: Color = FACTION_EMISSIVE[_faction]
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var surfaces := mi.mesh.get_surface_count() if mi.mesh != null else 0
+		for i in surfaces:
+			var mat := mi.get_active_material(i) as StandardMaterial3D
+			if mat == null or not mat.emission_enabled:
+				continue
+			var e := mat.emission
+			if e.r < 0.75 and e.g > 0.7 and e.b > 0.8:
+				var m2 := mat.duplicate() as StandardMaterial3D
+				m2.emission = col
+				mi.set_surface_override_material(i, m2)
+
+
 func _ready() -> void:
 	var def := ShipArchetypes.get_def(archetype_id)
 	if def.has("ship_config") and def["ship_config"] is Dictionary:
@@ -117,6 +145,7 @@ func _ready() -> void:
 			scene = MODEL
 		_model = scene.instantiate() as Node3D
 		add_child(_model)
+	_tint_faction_emissive(_model)
 	_rim = _model.find_child("Saucer_Rim*", true, false) as Node3D
 	_rotor_z = _model.find_child("Saucer_RotorZ*", true, false) as Node3D
 	_rotor_x = _model.find_child("Saucer_RotorX*", true, false) as Node3D
