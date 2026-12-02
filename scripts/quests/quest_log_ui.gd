@@ -1,15 +1,13 @@
 class_name QuestLogUI
 extends CanvasLayer
 
-## Coalition Mission & Quest Log overlay ([L] in flight / ship, or via Pause Menu).
-## Displays Story Quests (Beowulf Phase 1 & Phase 2), Active Patron/BBS Contracts, and Boarded Passengers,
+## Coalition Mission & Operations Log overlay ([I] in flight).
+## Displays Coalition Service Commission standing, Active Patron/BBS Contracts, and Boarded Passengers,
 ## with one-click TARGET WAYPOINT (same system) and PLOT JUMP ROUTE (inter-system) re-targeting.
 
 signal closed
 signal target_waypoint_requested(waypoint_label: String)
 signal plot_system_requested(system_name: String)
-
-const BeowulfMaydayQuestRef := preload("res://scripts/quests/beowulf_mayday.gd")
 
 var is_open: bool = false
 var _shell: SpaceUI.TerminalShell = null
@@ -102,61 +100,38 @@ func refresh() -> void:
 		(gs.get("active_passengers") as Array).size(),
 	]
 
-	# 1. Story Quests
+	# 1. Coalition Service Standing Orders
 	var s_hdr := SpaceUI.make_label(12, SpaceUI.COL_AMBER_HI, true)
-	s_hdr.text = "STORY OPERATIONS"
+	s_hdr.text = "COALITION SERVICE COMMISSION"
 	_list.add_child(s_hdr)
 
-	var entries := BeowulfMaydayQuestRef.quest_entries(gs)
-	var idx := 0
-	for q: Dictionary in entries:
-		var card := _make_card(idx % 2 == 1)
-		idx += 1
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		card.add_child(row)
+	var rp: Dictionary = gs.call("rank_progress")
+	var rank_str := String(rp.get("rank", "ENSIGN"))
+	var next_rank := String(rp.get("next", ""))
+	var pts_left := maxi(0, int(rp.get("need", 0)) - int(rp.get("score", 0)))
+	var cmd_name := String(gs.get("commander_name"))
 
-		var done := bool(q.get("completed", false))
-		var badge := SpaceUI.make_badge("COMPLETE" if done else "ACTIVE", SpaceUI.COL_GREEN if done else SpaceUI.COL_AMBER_HI, SpaceUI.COL_INK, 10, 6, 2)
-		badge.custom_minimum_size = Vector2(78, 0)
-		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(badge)
-
-		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var title := SpaceUI.make_label(13, SpaceUI.COL_GREEN if done else SpaceUI.COL_TEXT, true)
-		title.text = String(q.get("title", ""))
-		col.add_child(title)
-		var desc := SpaceUI.make_label(11, SpaceUI.COL_SILVER, false)
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.text = String(q.get("summary", ""))
-		col.add_child(desc)
-		row.add_child(col)
-
-		if not done:
-			var t_sys := String(q.get("target_system", ""))
-			var wp_lbl := String(q.get("waypoint_label", ""))
-			if t_sys == cur_sys and wp_lbl != "":
-				var btn := Button.new()
-				btn.text = "TARGET WAYPOINT"
-				btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				SpaceUI.style_button(btn, SpaceUI.COL_CYAN, true)
-				btn.pressed.connect(func() -> void:
-					target_waypoint_requested.emit(wp_lbl)
-					close()
-				)
-				row.add_child(btn)
-			elif t_sys != "" and t_sys != cur_sys:
-				var btn := Button.new()
-				btn.text = "PLOT ROUTE (%s)" % StarSystems.system_label(t_sys).to_upper()
-				btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				SpaceUI.style_button(btn, SpaceUI.COL_AMBER, true)
-				btn.pressed.connect(func() -> void:
-					plot_system_requested.emit(t_sys)
-					close()
-				)
-				row.add_child(btn)
-		_list.add_child(card)
+	var comm_card := _make_card(false)
+	var comm_row := HBoxContainer.new()
+	comm_row.add_theme_constant_override("separation", 10)
+	comm_card.add_child(comm_row)
+	var comm_badge := SpaceUI.make_badge(rank_str, SpaceUI.COL_AMBER_HI, SpaceUI.COL_INK, 10, 6, 2)
+	comm_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	comm_row.add_child(comm_badge)
+	var comm_col := VBoxContainer.new()
+	comm_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var comm_title := SpaceUI.make_label(13, SpaceUI.COL_TEXT, true)
+	comm_title.text = "%s %s  ·  OPEN-ENDED FRONTIER CHARTER" % [rank_str, cmd_name.to_upper()]
+	comm_col.add_child(comm_title)
+	var comm_desc := SpaceUI.make_label(11, SpaceUI.COL_SILVER, false)
+	comm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if next_rank != "":
+		comm_desc.text = "Standing orders: run contracts, catalog systems, and investigate saucer anomalies. %d pts to %s." % [pts_left, next_rank]
+	else:
+		comm_desc.text = "Highest Coalition rank achieved. Command authority across the entire subsector."
+	comm_col.add_child(comm_desc)
+	comm_row.add_child(comm_col)
+	_list.add_child(comm_card)
 
 	# 2. Active Patron & BBS Contracts
 	var contracts: Array = gs.get("active_contracts") as Array

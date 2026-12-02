@@ -234,6 +234,8 @@ func _ready() -> void:
 		station_ext.flight_volume.set_ship_hull(-16.0, 14.0, 17.0, 10.0, 0.0, 0.0, 15.0)
 	ship.view_changed.connect(_refresh_view)
 	ship.notice.connect(func(text: String) -> void: _show_toast(text, 4.0))
+	if not GameState.rank_changed.is_connected(_on_rank_changed):
+		GameState.rank_changed.connect(_on_rank_changed)
 
 	var starting_docked := GameState.spawn_docked_in_hangar or GameState.spawn_in_ship or GameState.spawn_in_promenade or GameState.launched_from_dock
 	if starting_docked and GameState.current_system != StarSystems.HOME and GameState.current_system != "":
@@ -243,13 +245,15 @@ func _ready() -> void:
 		GameState.spawn_docked_in_hangar = false
 		_begin_docked()
 	elif GameState.spawn_in_ship or GameState.spawn_in_promenade:
-		# Entry from another scene: ship is on its berth. O'Neill hubs enter the promenade hangar; classic docks open the station menu.
+		# Entry from another scene: ship is on its berth. O'Neill hubs enter the promenade hangar; classic docks open the outpost vista menu.
 		GameState.spawn_in_ship = false
 		GameState.spawn_in_promenade = false
 		_begin_docked()
 		if WALKABLE_INTERIORS and not _uses_classic_dock():
 			_perform_enter_hangar(false)
 		else:
+			ship.use_cockpit_cam = false
+			GameState.land_at_outpost(GameState.station_name, String(_station_host_body().get("name", "")))
 			_open_station_menu()
 	elif not GameState.pending_flight.is_empty():
 		_restore_flight()
@@ -605,8 +609,9 @@ func _request_classic_dock() -> bool:
 	_show_toast("DOCKING GRANTED — %s" % GameState.station_name.to_upper(), 2.5, "chime")
 	var started := SceneFade.fade_then(get_tree(), func() -> void:
 		_begin_docked()
+		ship.use_cockpit_cam = false
 		_refresh_view()
-		GameState.land_at_outpost(GameState.station_name)
+		GameState.land_at_outpost(GameState.station_name, String(_station_host_body().get("name", "")))
 		_open_station_menu())
 	if not started:
 		ship.pilot_active = true
@@ -625,7 +630,7 @@ func _perform_classic_launch() -> void:
 	ship.linear_velocity = Vector3.BACK * 60.0
 	ship.use_cockpit_cam = true
 	ship.pilot_active = true
-	GameState.ship_location_mode = "IN_SPACE"
+	GameState.launch_to_flight()
 	if habitat != null and habitat.gangway != null:
 		habitat.gangway.set_extended(false, true)
 	_update_region(0.0, true)
@@ -2192,7 +2197,13 @@ func _close_galaxy_map() -> void:
 	Sfx.ui("select")
 
 
+func _on_rank_changed(new_rank: String, _old_rank: String) -> void:
+	_show_toast("COALITION PROMOTION: %s %s!" % [new_rank, GameState.commander_name.to_upper()], 5.5, "chime")
+
+
 func _exit_tree() -> void:
+	if GameState.rank_changed.is_connected(_on_rank_changed):
+		GameState.rank_changed.disconnect(_on_rank_changed)
 	if _room_isolate_cb.is_valid() and get_tree() != null and get_tree().node_added.is_connected(_room_isolate_cb):
 		get_tree().node_added.disconnect(_room_isolate_cb)
 	_room_isolate_cb = Callable()
