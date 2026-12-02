@@ -314,15 +314,8 @@ func _open_terminal(station_id: String) -> void:
 	if station_id == "board_starter" and _has_starter_ship():
 		_board_starter_ship(5.5)
 		return
-	if station_id == "ship_helm" and _has_starter_ship():
-		# Sit straight down: the host glides the camera into the seat, no terminal, no fade.
-		transition_requested.emit("sit", 0)
-		return
-	if station_id == "ship":
-		if _has_starter_ship():
-			_board_starter_ship(-2.8)
-		else:
-			transition_requested.emit("ship", TNGShipInteriorScene.default_boarding_deck())
+	if station_id == "ship_helm" or station_id == "ship":
+		transition_requested.emit("flight", 0)
 		return
 	if station_id == PromenadeMahjong.STATION_ID and _mahjong != null:
 		_sit_mahjong()
@@ -537,16 +530,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_terminal(String(nearby_station["id"]))
 	elif event.keycode == KEY_R:
 		_spawn_player_on_promenade()
-	elif event.keycode == KEY_F1:
-		get_tree().change_scene_to_file("res://scenes/Milestone1Demo.tscn")
 	elif event.keycode == KEY_F2:
-		if _has_starter_ship():
-			if _is_in_starter_ship():
-				_spawn_player_on_promenade()
-			else:
-				_board_starter_ship(-2.8)
-		else:
-			transition_requested.emit("ship", TNGShipInteriorScene.default_boarding_deck())
+		transition_requested.emit("flight", 0)
 	elif event.keycode == KEY_F3 and ps2_post != null:
 		ps2_post.cycle_preset()
 	elif event.keycode == KEY_F4:

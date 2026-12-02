@@ -54,7 +54,7 @@ func _build() -> void:
 	title.text = "2KSPACE"
 	col.add_child(title)
 	var sub := SpaceUI.make_label(16, SpaceUI.COL_TEXT_DIM, true)
-	sub.text = "TRADE  ·  FIGHT  ·  RISE TO ELITE"
+	sub.text = "EXPLORE  ·  CONTRACTS  ·  RISE THROUGH COALITION RANKS"
 	col.add_child(sub)
 
 	var spacer := Control.new()
@@ -101,7 +101,6 @@ func _show_page(page: String) -> void:
 				_caption(box, "Last dock: %s" % _slot_text(last))
 			_button(box, "NEW GAME", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("new"))
 			_button(box, "LOAD COMMANDER", SpaceUI.COL_AMBER).pressed.connect(_show_page.bind("load"))
-			_button(box, "DRAFTING TABLE  ·  SHIPS & OUTPOSTS", SpaceUI.COL_CYAN).pressed.connect(_open_drafting_table)
 			_button(box, "QUIT", SpaceUI.COL_SILVER).pressed.connect(func() -> void: get_tree().quit())
 		"load":
 			_caption(box, "LOAD COMMANDER")

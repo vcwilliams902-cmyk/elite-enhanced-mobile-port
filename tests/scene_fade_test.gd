@@ -4,7 +4,7 @@ extends SceneTree
 ## and a second request during a fade is ignored.
 ## Run: godot --headless --path <project> --script res://tests/scene_fade_test.gd
 
-const TARGET := "res://scenes/Milestone1Demo.tscn"
+const TARGET := "res://scenes/MainMenu.tscn"
 
 var elapsed := 0.0
 var failures := 0

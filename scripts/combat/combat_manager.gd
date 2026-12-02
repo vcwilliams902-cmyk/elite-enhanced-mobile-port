@@ -571,8 +571,7 @@ func _remove_hostile(s: Saucer) -> void:
 
 func _on_destroyed(s: Saucer) -> void:
 	kills_this_session += 1
-	GameState.kills += 1
-	GameState.credits += s.bounty
+	GameState.record_kill(s.bounty)
 	_spawn_blast(s.sol, Saucer.RADIUS_M * 3.2)
 	var d := s.sol.minus(_ship_sol()).length()
 	Sfx.play("impact", clampf(-3.0 - d / 600.0, -24.0, -3.0), 0.55)

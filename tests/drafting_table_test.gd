@@ -123,7 +123,8 @@ func _test_scene_and_menu() -> void:
 		root.add_child(mm)
 		await process_frame
 		var found_btn := _find_button_containing(mm, "DRAFTING TABLE")
-		_assert(found_btn, "MainMenu contains DRAFTING TABLE menu button")
+		# Player-facing block building is cut (GDD scope guardrails); the Drafting Table stays a dev-only scene.
+		_assert(not found_btn, "MainMenu has no DRAFTING TABLE button (dev-only tool)")
 		mm.queue_free()
 		await process_frame
 

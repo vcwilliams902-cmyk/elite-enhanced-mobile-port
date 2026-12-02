@@ -256,7 +256,7 @@ static func apply(gs: Node, d: Dictionary) -> bool:
 	if sq is Dictionary and not (sq as Dictionary).is_empty():
 		gs.set("story_quests", (sq as Dictionary).duplicate(true))
 	else:
-		gs.set("story_quests", {"beowulf_mayday": {"stage": "NOT_STARTED", "saucer_telemetry": false, "captain_recruited": false}})
+		gs.set("story_quests", {})
 	var pax: Variant = d.get("active_passengers", [])
 	var pax_out: Array[Dictionary] = []
 	if pax is Array:
