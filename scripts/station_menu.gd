@@ -13,7 +13,10 @@ signal quit_to_menu_requested
 var host_sync: Callable = Callable()
 var is_open := false
 
+const BACKDROP_ALPHA := 0.78
+
 var _shell: SpaceUI.TerminalShell
+var _backdrop: ColorRect
 var _tab_buttons: Array[Button] = []
 var _tab_idx := 0
 var _launch_btn: Button
@@ -78,10 +81,17 @@ func current_tab() -> String:
 	return TAB_IDS[_tab_idx]
 
 
+## How much the full-screen dim behind the terminal hides the scene. The Outpost Vista lowers it so the pad shows.
+func set_backdrop_alpha(a: float) -> void:
+	if _backdrop != null:
+		_backdrop.color.a = clampf(a, 0.0, 1.0)
+
+
 func _build() -> void:
 	var backdrop := ColorRect.new()
+	_backdrop = backdrop
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.02, 0.03, 0.06, 0.78)
+	backdrop.color = Color(0.02, 0.03, 0.06, BACKDROP_ALPHA)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(backdrop)
 

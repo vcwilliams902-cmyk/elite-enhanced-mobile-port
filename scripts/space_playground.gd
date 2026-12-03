@@ -105,6 +105,7 @@ var _prev_hull_hp: int = -1
 var _pause_open: bool = false
 var _pause_layer: CanvasLayer = null
 var _station_menu: StationMenu = null
+var _vista: OutpostVistaView = null  # landing-pad view shown behind the station menu at classic docks
 var _pause_resume_btn: Button = null
 var _pause_quit_btn: Button = null
 var _pause_quit_armed := false
@@ -537,6 +538,8 @@ func _open_station_menu(initial_tab: String = "") -> void:
 				_refresh_view()
 			if habitat != null and habitat.has_method("sync_parked_ship_hull"):
 				habitat.sync_parked_ship_hull(hull_id)
+			if outpost_vista_showing():
+				_vista.sync_hull(hull_id)
 			if _hangar_zone != null and is_instance_valid(_hangar_zone):
 				_hangar_zone.sync_parked_ship(hull_id)
 				_isolate_room_node(_hangar_zone, _hangar_zone)
@@ -561,6 +564,7 @@ func _open_station_menu(initial_tab: String = "") -> void:
 	if _station_menu.is_open:
 		return
 	ship.pilot_active = false
+	_station_menu.set_backdrop_alpha(0.32 if outpost_vista_showing() else StationMenu.BACKDROP_ALPHA)
 	_station_menu.open(initial_tab)
 
 
@@ -600,7 +604,24 @@ func _enter_outpost_vista() -> void:
 		_refresh_view()
 	if GameState.view_mode != GameState.ViewMode.OUTPOST_VISTA or GameState.docked_location_id != GameState.station_name:
 		GameState.land_at_outpost(GameState.station_name, String(_station_host_body().get("name", "")))
+	_show_outpost_vista()
 	_open_station_menu()
+
+
+## Bring up the landing-pad vista for the current station. It hides itself when GameState leaves OUTPOST_VISTA.
+func _show_outpost_vista() -> void:
+	if _vista == null or not is_instance_valid(_vista):
+		_vista = OutpostVistaView.new()
+		_vista.name = "OutpostVista"
+		add_child(_vista)
+	if _vista.is_showing() and _vista.station_title == GameState.station_name:
+		return
+	var hull_id := String(GameState.ship_loadout().get("hull", ShipHulls.STARTER))
+	_vista.show_vista(_station_host_body(), hull_id, GameState.station_name)
+
+
+func outpost_vista_showing() -> bool:
+	return _vista != null and is_instance_valid(_vista) and _vista.is_showing()
 
 
 func _uses_classic_dock() -> bool:

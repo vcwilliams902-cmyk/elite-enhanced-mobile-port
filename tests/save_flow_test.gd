@@ -53,6 +53,10 @@ func _run() -> void:
 	await _wait(60)
 	_check("docking wrote the Continue save", SaveGame.slot_exists(0))
 	var at_dock := int(SaveGame.slot_info(0)["credits"])
+	# A new game starts on Pacifica's pad in the cockpit; the pilot opens station services with the station-menu key.
+	pg.call("_open_station_menu")
+	await _wait(2)
+	_check("station menu opens on the pad", pg.station_menu_open())
 	gs.credits = at_dock - 250  # a purchase at the station
 	pg.get("_station_menu").host_sync.call()
 	_check("a deal at the station is saved at once", int(SaveGame.slot_info(0)["credits"]) == at_dock - 250)
